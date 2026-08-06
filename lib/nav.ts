@@ -153,6 +153,59 @@ export const TUTORIAL_PARTS: { part: string; title: string; chapters: { slug: st
   },
 ];
 
+// The probability & statistics series — interview-grade theory, separate from the
+// applied tutorial course. Routes are /probstats/<slug>.
+export const PROBSTATS_PARTS: { part: string; title: string; chapters: { slug: string; title: string }[] }[] = [
+  {
+    part: "I", title: "Probability foundations",
+    chapters: [
+      { slug: "counting-and-combinatorics", title: "Counting & combinatorics" },
+      { slug: "probability-axioms", title: "Axioms, conditioning & Bayes" },
+      { slug: "random-variables", title: "Random variables & moments" },
+      { slug: "common-distributions", title: "The distribution zoo" },
+      { slug: "joint-distributions", title: "Joint distributions & correlation" },
+    ],
+  },
+  {
+    part: "II", title: "Core theorems",
+    chapters: [
+      { slug: "inequalities-and-bounds", title: "Inequalities & tail bounds" },
+      { slug: "lln-and-clt", title: "LLN & the central limit theorem" },
+      { slug: "order-statistics", title: "Order statistics & extremes" },
+      { slug: "martingales-and-stopping", title: "Martingales & optional stopping" },
+    ],
+  },
+  {
+    part: "III", title: "Stochastic processes",
+    chapters: [
+      { slug: "markov-chains", title: "Markov chains" },
+      { slug: "poisson-processes", title: "Poisson processes" },
+      { slug: "random-walks-and-brownian-motion", title: "Random walks & Brownian motion" },
+      { slug: "probability-brainteasers", title: "Classic brainteasers" },
+    ],
+  },
+  {
+    part: "IV", title: "Statistical inference",
+    chapters: [
+      { slug: "estimators-and-sampling", title: "Estimators & sampling theory" },
+      { slug: "maximum-likelihood", title: "Maximum likelihood & method of moments" },
+      { slug: "hypothesis-testing", title: "Hypothesis tests & confidence intervals" },
+      { slug: "bayesian-inference", title: "Bayesian inference" },
+      { slug: "regression-inference", title: "Regression & Gauss-Markov" },
+      { slug: "multiple-testing-and-paradoxes", title: "Multiple testing & paradoxes" },
+    ],
+  },
+  {
+    part: "V", title: "Statistics in practice",
+    chapters: [
+      { slug: "resampling-and-bootstrap", title: "Bootstrap & resampling" },
+      { slug: "time-series-statistics", title: "Time-series statistics" },
+      { slug: "monte-carlo-methods", title: "Simulation & Monte Carlo" },
+      { slug: "interview-drills", title: "Interview drills & strategy" },
+    ],
+  },
+];
+
 // ---- docs sidebar (no tutorials) --------------------------------------------
 export const DOCS_NAV: NavSection[] = [
   {
@@ -216,6 +269,16 @@ export const TUTORIAL_NAV: NavSection[] = [
   })),
 ];
 
+// ---- prob & stats sidebar (its own top-level section) -----------------------
+export const PROBSTATS_NAV: NavSection[] = [
+  { title: "Prob & Stats", items: [{ title: "Overview", href: "/probstats" }] },
+  ...PROBSTATS_PARTS.map((p) => ({
+    title: `${p.part} · ${p.title}`,
+    collapsible: true,
+    items: p.chapters.map((c) => ({ title: c.title, href: `/probstats/${c.slug}` })),
+  })),
+];
+
 // back-compat alias (docs pages import NAV)
 export const NAV = DOCS_NAV;
 
@@ -223,9 +286,13 @@ function flat(sections: NavSection[]): NavLink[] {
   return sections.flatMap((s) => s.items);
 }
 
-// prev/next within the current area (tutorials vs docs), by href prefix
+// prev/next within the current area (tutorials vs probstats vs docs), by href prefix
 export function neighbors(href: string): { prev?: NavLink; next?: NavLink } {
-  const sections = href.startsWith("/tutorials") ? TUTORIAL_NAV : DOCS_NAV;
+  const sections = href.startsWith("/tutorials")
+    ? TUTORIAL_NAV
+    : href.startsWith("/probstats")
+      ? PROBSTATS_NAV
+      : DOCS_NAV;
   const list = flat(sections);
   const i = list.findIndex((p) => p.href === href);
   if (i === -1) return {};

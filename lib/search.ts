@@ -1,4 +1,4 @@
-import { DOCS_NAV, TUTORIAL_NAV } from "./nav";
+import { DOCS_NAV, PROBSTATS_NAV, TUTORIAL_NAV } from "./nav";
 
 export type SearchDoc = {
   title: string;
@@ -264,9 +264,105 @@ const META: Record<string, { keywords: string; description: string }> = {
     keywords: "monitor cusum psr kill switch reconcile live api",
     description: "Drift detection and kill-switch rules for live strategies.",
   },
+  "/probstats": {
+    keywords: "probability statistics quant interview series course theory overview",
+    description: "The complete probability & statistics theory course for quant interviews.",
+  },
+  "/probstats/counting-and-combinatorics": {
+    keywords: "counting combinatorics permutations combinations binomial stars bars inclusion exclusion derangements birthday problem",
+    description: "Permutations, combinations, inclusion-exclusion, derangements, and the birthday problem.",
+  },
+  "/probstats/probability-axioms": {
+    keywords: "axioms kolmogorov conditional probability bayes theorem independence monty hall base rate law total probability",
+    description: "Kolmogorov axioms, conditioning, Bayes, Monty Hall, and the base-rate fallacy.",
+  },
+  "/probstats/random-variables": {
+    keywords: "random variables cdf pmf pdf expectation variance moments mgf lotus indicator tail sum",
+    description: "CDFs, expectation, LOTUS, MGFs, and the indicator-variable trick.",
+  },
+  "/probstats/common-distributions": {
+    keywords: "distributions bernoulli binomial geometric poisson exponential gamma beta normal lognormal student t chi-square pareto memoryless",
+    description: "The distribution zoo — story, moments, and finance role of every distribution.",
+  },
+  "/probstats/joint-distributions": {
+    keywords: "joint marginal conditional covariance correlation bivariate normal convolution tower property law total variance",
+    description: "Joint densities, correlation, the bivariate normal, and the tower property.",
+  },
+  "/probstats/inequalities-and-bounds": {
+    keywords: "markov chebyshev jensen cauchy schwarz hoeffding chernoff union bound tail bounds",
+    description: "Markov, Chebyshev, Jensen, Hoeffding, and the Chernoff method — with proofs.",
+  },
+  "/probstats/lln-and-clt": {
+    keywords: "law large numbers central limit theorem convergence berry esseen delta method fat tails autocorrelation",
+    description: "LLN, CLT with proof sketch, the delta method, and when the CLT fails.",
+  },
+  "/probstats/order-statistics": {
+    keywords: "order statistics min max median uniform beta records german tank probability integral transform extremes",
+    description: "Distributions of min/median/max, records, and the probability integral transform.",
+  },
+  "/probstats/martingales-and-stopping": {
+    keywords: "martingale optional stopping gamblers ruin wald identity ballot abracadabra filtration",
+    description: "Martingales, optional stopping, gambler's ruin, and Wald's identity.",
+  },
+  "/probstats/markov-chains": {
+    keywords: "markov chains transition matrix stationary distribution first step analysis hitting times absorbing hh ht",
+    description: "Transition matrices, stationary distributions, and first-step analysis.",
+  },
+  "/probstats/poisson-processes": {
+    keywords: "poisson process exponential interarrival thinning superposition compound inspection paradox memoryless",
+    description: "Poisson processes, thinning, compound sums, and the inspection paradox.",
+  },
+  "/probstats/random-walks-and-brownian-motion": {
+    keywords: "random walk brownian motion reflection principle first passage arcsine recurrence hitting time quadratic variation",
+    description: "The reflection principle, first-passage times, and Brownian hitting problems.",
+  },
+  "/probstats/probability-brainteasers": {
+    keywords: "brainteasers coupon collector 100 prisoners airplane seat broken stick two envelopes buffon needle interview puzzles",
+    description: "The brainteaser canon — coupon collector, 100 prisoners, airplane seat, and more, fully solved.",
+  },
+  "/probstats/estimators-and-sampling": {
+    keywords: "estimators bias variance mse consistency efficiency cramer rao fisher information sufficiency n-1",
+    description: "Bias-variance-MSE, Cramér-Rao, Fisher information, and why n−1.",
+  },
+  "/probstats/maximum-likelihood": {
+    keywords: "maximum likelihood mle method moments invariance asymptotic normality fisher information uniform non-regular",
+    description: "MLE derivations, asymptotics, and the method of moments.",
+  },
+  "/probstats/hypothesis-testing": {
+    keywords: "hypothesis testing p-value power neyman pearson type I II confidence interval duality sample size peeking",
+    description: "Neyman-Pearson, p-values done right, power, and CI-test duality.",
+  },
+  "/probstats/bayesian-inference": {
+    keywords: "bayesian prior posterior conjugate beta binomial normal normal gamma poisson credible interval map shrinkage",
+    description: "Conjugate priors derived, credible vs confidence, and Bayesian updating.",
+  },
+  "/probstats/regression-inference": {
+    keywords: "regression ols gauss markov blue projection hat matrix omitted variable bias multicollinearity heteroskedasticity attenuation regression to mean",
+    description: "OLS from calculus and geometry, Gauss-Markov, OVB, and regression to the mean.",
+  },
+  "/probstats/multiple-testing-and-paradoxes": {
+    keywords: "multiple testing bonferroni fdr benjamini hochberg p-hacking simpsons paradox berkson survivorship max sharpe",
+    description: "FWER, FDR, Simpson's paradox, and the expected max Sharpe of N random strategies.",
+  },
+  "/probstats/resampling-and-bootstrap": {
+    keywords: "bootstrap jackknife permutation test resampling block bootstrap percentile interval empirical cdf",
+    description: "The bootstrap, jackknife, permutation tests, and when resampling fails.",
+  },
+  "/probstats/time-series-statistics": {
+    keywords: "stationarity autocorrelation ar ma unit root spurious regression effective sample size white noise ljung box",
+    description: "Stationarity, AR(1) worked fully, spurious regression, and effective sample size.",
+  },
+  "/probstats/monte-carlo-methods": {
+    keywords: "monte carlo inverse transform acceptance rejection box muller cholesky importance sampling variance reduction pi",
+    description: "Sampling algorithms, importance sampling, and Monte-Carlo error analysis.",
+  },
+  "/probstats/interview-drills": {
+    keywords: "interview drills strategy practice problems fermi estimation market making dice games expected value communication",
+    description: "A mixed 12-problem gauntlet plus how to run a quant probability interview.",
+  },
 };
 
-export const SEARCH_INDEX: SearchDoc[] = [...DOCS_NAV, ...TUTORIAL_NAV].flatMap((section) =>
+export const SEARCH_INDEX: SearchDoc[] = [...DOCS_NAV, ...TUTORIAL_NAV, ...PROBSTATS_NAV].flatMap((section) =>
   section.items.map((item) => ({
     title: item.title,
     href: item.href,

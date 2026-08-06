@@ -8,13 +8,14 @@ import { SearchButton } from "./Search";
 import { ThemeToggle } from "./ThemeToggle";
 import { NavTree } from "./NavTree";
 import { Portal } from "./Portal";
-import { DOCS_NAV, TUTORIAL_NAV } from "@/lib/nav";
+import { DOCS_NAV, PROBSTATS_NAV, TUTORIAL_NAV } from "@/lib/nav";
 
 const GITHUB = "https://github.com/Atul-Ranjan12/edgekit";
 
 const PRIMARY = [
   { label: "Docs", href: "/docs" },
   { label: "Tutorials", href: "/tutorials" },
+  { label: "Prob & Stats", href: "/probstats" },
   { label: "API", href: "/docs/api" },
   { label: "Examples", href: "/docs/examples/orb-gauntlet" },
 ];
@@ -23,6 +24,7 @@ export function TopNav() {
   const [drawer, setDrawer] = useState(false);
   const pathname = usePathname();
   const isTut = pathname.startsWith("/tutorials");
+  const isPs = pathname.startsWith("/probstats");
 
   useEffect(() => setDrawer(false), [pathname]);
 
@@ -39,11 +41,12 @@ export function TopNav() {
           </svg>
         </button>
         <Logo />
-        <span className="ml-1 hidden rounded-full border border-border px-2 py-0.5 font-mono text-[11px] text-muted sm:inline">v0.1.0</span>
+        <span className="ml-1 hidden rounded-full border border-border px-2 py-0.5 font-mono text-[11px] text-muted sm:inline">v0.2.0</span>
 
         <nav className="ml-4 hidden items-center gap-1 text-sm md:flex">
           <Link href="/docs" className="rounded-lg px-3 py-1.5 text-fg-soft hover:bg-surface">Docs</Link>
           <Link href="/tutorials" className={`rounded-lg px-3 py-1.5 hover:bg-surface ${isTut ? "font-medium text-accent" : "text-fg-soft"}`}>Tutorials</Link>
+          <Link href="/probstats" className={`rounded-lg px-3 py-1.5 hover:bg-surface ${isPs ? "font-medium text-accent" : "text-fg-soft"}`}>Prob &amp; Stats</Link>
           <Link href="/docs/api" className="rounded-lg px-3 py-1.5 text-fg-soft hover:bg-surface">API</Link>
           <Link href="/docs/examples/orb-gauntlet" className="rounded-lg px-3 py-1.5 text-fg-soft hover:bg-surface">Examples</Link>
         </nav>
@@ -79,7 +82,10 @@ export function TopNav() {
               {/* top-level section switcher — the primary links are hidden on mobile, so surface them here */}
               <div className="mb-5 grid grid-cols-2 gap-2">
                 {PRIMARY.map((p) => {
-                  const active = p.href === "/tutorials" ? isTut : !isTut && pathname.startsWith(p.href);
+                  const active =
+                    p.href === "/tutorials" ? isTut
+                    : p.href === "/probstats" ? isPs
+                    : !isTut && !isPs && pathname.startsWith(p.href);
                   return (
                     <Link
                       key={p.href}
@@ -105,9 +111,9 @@ export function TopNav() {
               </div>
 
               <div className="mb-2 border-t border-border pt-4 text-[11px] font-semibold uppercase tracking-wider text-muted">
-                {isTut ? "Tutorials" : "Documentation"}
+                {isTut ? "Tutorials" : isPs ? "Prob & Stats" : "Documentation"}
               </div>
-              <NavTree sections={isTut ? TUTORIAL_NAV : DOCS_NAV} onNavigate={() => setDrawer(false)} />
+              <NavTree sections={isTut ? TUTORIAL_NAV : isPs ? PROBSTATS_NAV : DOCS_NAV} onNavigate={() => setDrawer(false)} />
             </div>
           </div>
         </Portal>

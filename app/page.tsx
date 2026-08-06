@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { CodeBlock } from "@/components/CodeBlock";
 import { Logo } from "@/components/Logo";
-import { MODULES, TUTORIAL_PARTS } from "@/lib/nav";
+import { MODULES, PROBSTATS_PARTS, TUTORIAL_PARTS } from "@/lib/nav";
 
 const HERO_CODE = `import edgekit as ek
 
@@ -196,10 +196,45 @@ export default function Home() {
         </div>
       </section>
 
+      {/* prob & stats series */}
+      <section className="mx-auto max-w-6xl px-6 pb-16">
+        <div className="overflow-hidden rounded-3xl border border-border bg-surface p-8 sm:p-10">
+          <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+            <div className="max-w-xl">
+              <div className="inline-flex items-center gap-2 rounded-full border border-accent/30 bg-accent-soft px-3 py-1 text-xs font-medium text-accent">
+                New · Prob &amp; Stats series
+              </div>
+              <h2 className="mt-4 text-2xl font-bold tracking-tight text-fg">Probability &amp; statistics for quants</h2>
+              <p className="mt-3 text-muted">
+                The interview-grade theory course — 23 chapters of definitions, theorems with proofs, worked examples,
+                simulations, and the classic interview problems on every topic: combinatorics to martingales, Markov
+                chains to the bootstrap.
+              </p>
+              <div className="mt-6 flex flex-wrap gap-3">
+                <Link href="/probstats" className="rounded-lg bg-accent px-5 py-2.5 text-sm font-semibold text-accent-fg transition hover:opacity-90">
+                  Start the theory course →
+                </Link>
+                <Link href="/probstats/probability-brainteasers" className="rounded-lg border border-border bg-bg px-5 py-2.5 text-sm font-semibold text-fg transition hover:border-border-strong">
+                  Jump to brainteasers
+                </Link>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:w-[26rem]">
+              {PROBSTATS_PARTS.map((p) => (
+                <div key={p.part} className="rounded-xl border border-border bg-bg px-3 py-2.5">
+                  <div className="font-mono text-xs text-accent">Part {p.part}</div>
+                  <div className="mt-0.5 text-[13px] font-medium leading-5 text-fg-soft">{p.title}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* modules */}
       <section className="mx-auto max-w-6xl px-6 py-16">
         <div className="mx-auto max-w-2xl text-center">
-          <h2 className="text-2xl font-bold tracking-tight text-fg">Fourteen composable modules</h2>
+          <h2 className="text-2xl font-bold tracking-tight text-fg">Twenty-five composable modules</h2>
           <p className="mt-3 text-muted">
             One clean, tested package — replacing ~280 copy-pasted research scripts. Core is numpy + pandas;
             matplotlib, scikit-learn and friends are lazy extras.
