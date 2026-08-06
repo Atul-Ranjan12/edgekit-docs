@@ -449,6 +449,143 @@ g["forecast"], g["persistence"]   # persistence >= 1 is a degenerate (non-statio
 turbulent = int(np.argmax(h["vars"]))   # the high-vol state
 trade_on = h["states"] != turbulent     # sit out the turbulent regime`} />
 
+      <H2>Memory, breaks &amp; spectra</H2>
+
+      <P>
+        The frontier of the module: <Code>fracdiff</Code> stationarises a series while keeping its
+        memory, <Code>cusum_breaks</Code> samples the moments something actually changed,{" "}
+        <Code>periodogram</Code> / <Code>spectral_density</Code> read the series in the frequency
+        domain, <Code>shannon_entropy</Code> tracks how predictable it is, and{" "}
+        <Code>kalman_filter</Code> / <Code>dynamic_beta</Code> are the scalar state-space filters (the
+        two-legged version lives above as <Code>kalman_hedge</Code>).
+      </P>
+
+      <H3>fracdiff</H3>
+      <P>
+        Fixed-width fractional differencing (Lopez de Prado&apos;s FFD) — difference a series by a
+        non-integer order <Code>d</Code>. Integer differencing (<Code>d=1</Code>, i.e. returns) makes a
+        series stationary but erases all its memory; a fractional <Code>d</Code> in (0,1) is often
+        enough to pass the ADF test while keeping the long-memory structure a model can learn from.
+        Find the smallest such <Code>d</Code> and use that.
+      </P>
+      <CodeBlock code={`fracdiff(series, d, threshold=1e-4) -> pd.Series`} />
+      <Table
+        head={["Param", "Type", "Default", "Meaning"]}
+        rows={[
+          [<Code key="a">series</Code>, "pd.Series", "—", "The level series (e.g. log price)."],
+          [<Code key="b">d</Code>, "float", "—", "Fractional differencing order (0 = identity, 1 = plain diff)."],
+          [<Code key="c">threshold</Code>, "float", "1e-4", "Drop weights below this — sets the fixed window width."],
+        ]}
+      />
+      <P><Strong>Returns:</Strong> a pandas <Code>Series</Code> aligned to the input (leading positions NaN until the weight window fills).</P>
+      <CodeBlock code={`import numpy as np
+lp = np.log(bars.close)
+fd = ek.timeseries.fracdiff(lp, d=0.4)
+ek.timeseries.adf_stat(fd.dropna())   # search the smallest d that passes`} />
+
+      <H3>cusum_breaks</H3>
+      <P>
+        The CUSUM filter — accumulate standardized diffs and emit an event each time the cumulative
+        move exceeds <Code>threshold</Code>, then reset. An event-driven sampler: instead of labelling
+        every bar, label the bars where something happened. The standard candidate generator in the
+        meta-labelling workflow.
+      </P>
+      <CodeBlock code={`cusum_breaks(series, threshold=5.0) -> list`} />
+      <Ul>
+        <Li><Code>series</Code> — the series to watch (price or a spread).</Li>
+        <Li><Code>threshold</Code> — event trigger in standardized-diff units (default 5.0).</Li>
+      </Ul>
+      <P><Strong>Returns:</Strong> a <Code>list</Code> of index labels where the filter fired.</P>
+      <CodeBlock code={`events = ek.timeseries.cusum_breaks(bars.close, threshold=5.0)
+cand_mask = bars.index.isin(events)   # feed to ml.triple_barrier as candidates`} />
+
+      <H3>periodogram</H3>
+      <P>
+        The raw periodogram — power at each frequency, from an rFFT of the demeaned series. Frequencies
+        are in cycles per bar, so a spike at <Code>0.2</Code> is a 5-bar cycle. Raw periodogram
+        ordinates are noisy (variance does not shrink with sample size); eyeball with this, confirm
+        with <Code>spectral_density</Code>.
+      </P>
+      <CodeBlock code={`periodogram(series) -> tuple[np.ndarray, np.ndarray]`} />
+      <Ul>
+        <Li><Code>series</Code> — the series to transform (demeaned internally).</Li>
+      </Ul>
+      <P><Strong>Returns:</Strong> a <Code>(freq, power)</Code> tuple of numpy arrays — frequencies in cycles/bar and the power at each.</P>
+      <CodeBlock code={`f, p = ek.timeseries.periodogram(rets)
+period_bars = 1 / f[p.argmax()]   # the dominant cycle length in bars`} />
+
+      <H3>spectral_density</H3>
+      <P>
+        A smoothed periodogram (Daniell window) — average each ordinate with its <Code>n_smooth</Code>{" "}
+        neighbours to get a consistent spectral-density estimate. The peaks that survive smoothing are
+        the ones worth believing.
+      </P>
+      <CodeBlock code={`spectral_density(series, n_smooth=7) -> tuple[np.ndarray, np.ndarray]`} />
+      <Ul>
+        <Li><Code>series</Code> — the series to transform.</Li>
+        <Li><Code>n_smooth</Code> — width of the Daniell smoothing window (default 7).</Li>
+      </Ul>
+      <P><Strong>Returns:</Strong> a <Code>(freq, density)</Code> tuple of numpy arrays.</P>
+      <CodeBlock code={`f, s = ek.timeseries.spectral_density(rets, n_smooth=9)   # smoother, fewer fake peaks`} />
+
+      <H3>shannon_entropy</H3>
+      <P>
+        Rolling Shannon entropy of binned returns — how uniformly the recent return distribution
+        spreads across <Code>bins</Code>. High entropy reads as noise (max = <Code>log2(bins)</Code>{" "}
+        bits); a drop in entropy means the distribution is concentrating — the series has become more
+        predictable, for better or worse.
+      </P>
+      <CodeBlock code={`shannon_entropy(series, bins=10, window=100) -> pd.Series`} />
+      <Table
+        head={["Param", "Type", "Default", "Meaning"]}
+        rows={[
+          [<Code key="a">series</Code>, "Series / array", "—", "The return series."],
+          [<Code key="b">bins</Code>, "int", "10", "Histogram bins per window."],
+          [<Code key="c">window</Code>, "int", "100", "Rolling lookback in bars."],
+        ]}
+      />
+      <P><Strong>Returns:</Strong> a pandas <Code>Series</Code> of rolling entropy in bits (leading positions NaN).</P>
+      <CodeBlock code={`h = ek.timeseries.shannon_entropy(rets, bins=10, window=100)`} />
+
+      <H3>kalman_filter</H3>
+      <P>
+        A local-level Kalman filter — the optimal adaptive estimate of a noisy series&apos; underlying
+        level. Behaves like an EMA whose gain adjusts itself from the ratio of process to observation
+        noise: raise <Code>process_var</Code> and it tracks faster, raise <Code>obs_var</Code> and it
+        smooths harder.
+      </P>
+      <CodeBlock code={`kalman_filter(y, process_var=1e-5, obs_var=1e-3) -> pd.Series`} />
+      <Table
+        head={["Param", "Type", "Default", "Meaning"]}
+        rows={[
+          [<Code key="a">y</Code>, "Series / array", "—", "The observed series."],
+          [<Code key="b">process_var</Code>, "float", "1e-5", "State (level) noise — larger tracks faster."],
+          [<Code key="c">obs_var</Code>, "float", "1e-3", "Observation noise — larger smooths harder."],
+        ]}
+      />
+      <P><Strong>Returns:</Strong> a pandas <Code>Series</Code> of the filtered level, aligned to the input.</P>
+      <CodeBlock code={`level = ek.timeseries.kalman_filter(bars.close, process_var=1e-5)`} />
+
+      <H3>dynamic_beta</H3>
+      <P>
+        A time-varying regression coefficient of <Code>y</Code> on <Code>x</Code>, estimated by a
+        Kalman filter on the slope — the scalar counterpart to <Code>kalman_hedge</Code> (slope only, no
+        intercept/spread bundle). Use it to watch an exposure drift bar by bar instead of window by
+        window as <Code>factors.rolling_beta</Code> does.
+      </P>
+      <CodeBlock code={`dynamic_beta(y, x, process_var=1e-5, obs_var=1e-3) -> pd.Series`} />
+      <Table
+        head={["Param", "Type", "Default", "Meaning"]}
+        rows={[
+          [<Code key="a">y</Code>, "Series / array", "—", "Dependent series (e.g. strategy returns)."],
+          [<Code key="b">x</Code>, "Series / array", "—", "Explanatory series (e.g. market returns)."],
+          [<Code key="c">process_var</Code>, "float", "1e-5", "Beta-drift noise — larger adapts faster."],
+          [<Code key="d">obs_var</Code>, "float", "1e-3", "Observation noise."],
+        ]}
+      />
+      <P><Strong>Returns:</Strong> a pandas <Code>Series</Code> of the filtered beta per bar.</P>
+      <CodeBlock code={`b = ek.timeseries.dynamic_beta(strat_rets, mkt_rets)   # per-bar market exposure`} />
+
       <H2>See also</H2>
       <Ul>
         <Li><A href="/docs/api/indicators">edgekit.indicators</A> — the <Code>atr</Code> / <Code>rsi</Code> / <Code>zscore</Code> primitives <Code>make_features</Code> reuses.</Li>

@@ -267,6 +267,120 @@ take = meta.take(X_live)                                   # boolean take/skip, 
 cs_source = emit_csharp({"orb": blob}, feature_names=feat_names)   # drop into a cTrader cBot`}
       />
 
+      <H2>Feature importance &amp; bet sizing (ml.importance)</H2>
+
+      <P>
+        Which features actually carry the signal, and how much to bet on a probability. The importance
+        trio implements the Lopez de Prado triptych — <Code>mdi</Code> (in-sample, fast, biased),{" "}
+        <Code>mda</Code> (out-of-sample permutation, the honest one), <Code>sfi</Code> (each feature
+        alone) — and the sizing pair turns a classifier&apos;s <Code>P(win)</Code> into a position size
+        you can defend: <Code>bet_size_from_prob</Code> and <Code>calibration_curve</Code>. sklearn is
+        lazy-imported here, same as <Code>ml.models</Code>.
+      </P>
+
+      <H3>mdi</H3>
+      <P>
+        Mean decrease in impurity — the tree-native importance read straight off a fitted forest.
+        Fast and free, but in-sample and biased toward high-cardinality features; treat it as a first
+        look, then confirm with <Code>mda</Code> before dropping or keeping anything.
+      </P>
+      <CodeBlock code={`mdi(model, feature_names) -> pd.Series`} />
+      <Ul>
+        <Li><Code>model</Code> — a fitted tree ensemble exposing per-tree feature importances.</Li>
+        <Li><Code>feature_names</Code> — column names to index the result by.</Li>
+      </Ul>
+      <P><Strong>Returns:</Strong> a pandas <Code>Series</Code> of importances (summing to 1), indexed by feature.</P>
+      <CodeBlock code={`from edgekit.ml import mdi
+imp = mdi(m.estimator, X.columns)
+imp.sort_values(ascending=False).head(10)`} />
+
+      <H3>mda</H3>
+      <P>
+        Mean decrease in accuracy — permutation importance under purged cross-validation. For each
+        split, fit on train, score on test, then shuffle one feature at a time and measure how much the
+        out-of-sample score drops. A feature whose permutation costs nothing carries no{" "}
+        <em>out-of-sample</em> signal, whatever MDI said. The purged <Code>splits</Code> keep the
+        estimate leak-free.
+      </P>
+      <CodeBlock code={`mda(model_factory, X, y, splits, rng=None) -> pd.DataFrame`} />
+      <Table
+        head={["Param", "Type", "Default", "Meaning"]}
+        rows={[
+          [<Code key="a">model_factory</Code>, "callable", "—", "Zero-arg callable returning a fresh unfitted model (e.g. lambda: make_model(\"rf\"))."],
+          [<Code key="b">X</Code>, "pd.DataFrame", "—", "Feature matrix."],
+          [<Code key="c">y</Code>, "array-like", "—", "Labels."],
+          [<Code key="d">splits</Code>, "iterable", "—", "(train_idx, test_idx) pairs — use PurgedKFold / walk-forward positions."],
+          [<Code key="e">rng</Code>, "Generator | None", "None", "numpy Generator for the permutations; defaults to bootstrap_rng()."],
+        ]}
+      />
+      <P><Strong>Returns:</Strong> a <Code>DataFrame</Code> indexed by feature with columns <Code>mean</Code> and <Code>std</Code> of the score drop across splits.</P>
+      <CodeBlock code={`from edgekit.ml import mda, make_model, PurgedKFold
+splits = list(PurgedKFold(n_splits=4).split(labels))
+imp = mda(lambda: make_model("rf"), X, y, splits)
+imp[imp["mean"] > 0].index   # features that carry OOS signal`} />
+
+      <H3>sfi</H3>
+      <P>
+        Single-feature importance — fit the model on <em>one feature at a time</em> and record its
+        out-of-sample score. Immune to the substitution effect that plagues MDI/MDA (two correlated
+        features splitting credit until both look useless): here each feature stands alone.
+      </P>
+      <CodeBlock code={`sfi(model_factory, X, y, splits) -> pd.Series`} />
+      <Table
+        head={["Param", "Type", "Default", "Meaning"]}
+        rows={[
+          [<Code key="a">model_factory</Code>, "callable", "—", "Zero-arg callable returning a fresh unfitted model."],
+          [<Code key="b">X</Code>, "pd.DataFrame", "—", "Feature matrix."],
+          [<Code key="c">y</Code>, "array-like", "—", "Labels."],
+          [<Code key="d">splits</Code>, "iterable", "—", "(train_idx, test_idx) pairs (purged)."],
+        ]}
+      />
+      <P><Strong>Returns:</Strong> a pandas <Code>Series</Code> — mean OOS score per feature, fitted alone.</P>
+      <CodeBlock code={`from edgekit.ml import sfi
+solo = sfi(lambda: make_model("hgb"), X, y, splits)
+solo.sort_values(ascending=False)   # complements mda: no substitution masking`} />
+
+      <H3>bet_size_from_prob</H3>
+      <P>
+        Turn a predicted probability into a position size in [−1, 1] — standardise the probability
+        against the no-information rate (<Code>z = (p − 1/n) / sqrt(p(1−p))</Code>) and squash through
+        the normal CDF (<Code>size = 2·Φ(z) − 1</Code>). A 0.51 barely moves the size; conviction has
+        to be real before the bet gets big. The Lopez de Prado bet-sizing rule.
+      </P>
+      <CodeBlock code={`bet_size_from_prob(p, n_classes=2) -> np.ndarray`} />
+      <Ul>
+        <Li><Code>p</Code> — predicted probability (scalar or array), e.g. <Code>predict_proba</Code> output.</Li>
+        <Li><Code>n_classes</Code> — number of classes (sets the 1/n no-information baseline; default 2).</Li>
+      </Ul>
+      <P><Strong>Returns:</Strong> a numpy array of sizes in [−1, 1] (0 at <Code>p = 1/n</Code>).</P>
+      <CodeBlock code={`from edgekit.ml import bet_size_from_prob
+size = bet_size_from_prob(m.predict_proba(X_live))   # scale your unit risk by this`} />
+
+      <H3>calibration_curve</H3>
+      <P>
+        Reliability diagram data — bin the predicted probabilities and compare each bin&apos;s mean
+        prediction to its realised win rate. Sizing by probability (above) is only defensible if the
+        probabilities are calibrated: a model that says 70% should be right about 70% of the time, and
+        this is the table that checks.
+      </P>
+      <CodeBlock code={`calibration_curve(y_true, p_pred, bins=10) -> pd.DataFrame`} />
+      <Table
+        head={["Param", "Type", "Default", "Meaning"]}
+        rows={[
+          [<Code key="a">y_true</Code>, "array-like", "—", "Realised binary outcomes."],
+          [<Code key="b">p_pred</Code>, "array-like", "—", "Predicted probabilities."],
+          [<Code key="c">bins</Code>, "int", "10", "Probability bins."],
+        ]}
+      />
+      <P>
+        <Strong>Returns:</Strong> a <Code>DataFrame</Code> with columns <Code>p_mean</Code> (mean
+        predicted probability per bin), <Code>frac_pos</Code> (realised positive rate), and{" "}
+        <Code>n</Code> (samples per bin). Calibrated ⇔ <Code>frac_pos ≈ p_mean</Code>.
+      </P>
+      <CodeBlock code={`from edgekit.ml import calibration_curve
+cal = calibration_curve(y_test, test_proba, bins=10)
+(cal["frac_pos"] - cal["p_mean"]).abs().max()   # big gap => don't size by these probabilities`} />
+
       <H2>See also</H2>
       <Ul>
         <Li><A href="/docs/api/strategy">edgekit.strategy</A> — the <Code>ORB</Code> edge this meta-label sits on top of.</Li>

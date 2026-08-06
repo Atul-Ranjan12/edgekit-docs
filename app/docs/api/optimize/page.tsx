@@ -211,6 +211,112 @@ r = ek.optimize.portfolio_return(w, mu)
 v = ek.optimize.portfolio_vol(w, cov)
 sharpe = r / v`} />
 
+      <H2>Views, denoising &amp; turnover</H2>
+
+      <P>
+        The classic optimizers above are only as good as the <Code>μ</Code> and <Code>Σ</Code> you feed
+        them. This block attacks the estimation problem from three sides: <Code>black_litterman</Code>{" "}
+        blends market-implied returns with your views, <Code>mp_denoise</Code> strips random-matrix
+        noise out of a correlation matrix, <Code>michaud_resample</Code> averages the optimizer over
+        bootstrap worlds, and <Code>turnover_penalized</Code> stops the rebalance itself from eating the
+        edge.
+      </P>
+
+      <H3>black_litterman</H3>
+      <P>
+        The Black-Litterman blend — start from the equilibrium returns implied by market weights
+        (reverse optimization), then tilt them toward your views <Code>P·μ = q</Code> in proportion to
+        the confidence <Code>omega</Code>. The cure for max-Sharpe&apos;s garbage-in-garbage-out: the
+        posterior <Code>mu_bl</Code> is anchored to something sane and only moves where you actually
+        have a view.
+      </P>
+      <CodeBlock code={`black_litterman(w_mkt, cov, views_p, views_q, tau=0.05, delta=2.5, omega=None) -> dict`} />
+      <Table
+        head={["Param", "Type", "Default", "Meaning"]}
+        rows={[
+          [<Code key="a">w_mkt</Code>, "array (n,)", "—", "Market-cap (equilibrium) weights."],
+          [<Code key="b">cov</Code>, "array (n, n)", "—", "Covariance matrix."],
+          [<Code key="c">views_p</Code>, "array (k, n)", "—", "Pick matrix — one row per view, selecting/weighting assets."],
+          [<Code key="d">views_q</Code>, "array (k,)", "—", "The expected return of each view portfolio."],
+          [<Code key="e">tau</Code>, "float", "0.05", "Uncertainty scalar on the equilibrium prior."],
+          [<Code key="f">delta</Code>, "float", "2.5", "Market risk-aversion used in reverse optimization."],
+          [<Code key="g">omega</Code>, "array (k, k) | None", "None", "View-uncertainty matrix; default tau · diag(P Σ Pᵀ)."],
+        ]}
+      />
+      <P>
+        <Strong>Returns:</Strong> a <Code>dict</Code> with keys <Code>&quot;mu_bl&quot;</Code> (the
+        posterior expected returns) and <Code>&quot;w_bl&quot;</Code> (the weights they imply).
+      </P>
+      <CodeBlock code={`import numpy as np
+P = np.array([[1, -1, 0]])        # view: asset 0 outperforms asset 1
+q = np.array([0.02])              # ... by 2%
+bl = ek.optimize.black_litterman(w_mkt, cov, P, q, tau=0.05)
+bl["mu_bl"], bl["w_bl"]`} />
+
+      <H3>mp_denoise</H3>
+      <P>
+        Marchenko-Pastur denoising of a correlation matrix — eigenvalues below the random-matrix upper
+        edge <Code>λ₊</Code> are indistinguishable from noise, so they are clipped to their average
+        while the signal eigenvalues are kept. Feed the result (rescaled back to covariance) to any
+        optimizer above; it is the single cheapest fix for unstable weights when assets are many and
+        history is short.
+      </P>
+      <CodeBlock code={`mp_denoise(corr, n_obs) -> np.ndarray`} />
+      <Table
+        head={["Param", "Type", "Default", "Meaning"]}
+        rows={[
+          [<Code key="a">corr</Code>, "array (n, n)", "—", "Correlation matrix to denoise."],
+          [<Code key="b">n_obs</Code>, "int", "—", "Number of observations behind it (sets the MP edge λ₊)."],
+        ]}
+      />
+      <P><Strong>Returns:</Strong> the denoised <Code>(n, n)</Code> correlation matrix (unit diagonal preserved).</P>
+      <CodeBlock code={`corr = np.corrcoef(rets_panel.T)
+clean = ek.optimize.mp_denoise(corr, n_obs=len(rets_panel))
+cov_clean = clean * np.outer(vols, vols)   # back to covariance for the optimizers`} />
+
+      <H3>michaud_resample</H3>
+      <P>
+        Michaud resampled efficiency — bootstrap <Code>n_boot</Code> alternative <Code>(μ, Σ)</Code>{" "}
+        worlds, optimize in each, and average the weights. The averaging smooths away the corner
+        solutions a single noisy estimate produces, at the cost of some optimality in the (unknowable)
+        true world. Deterministic given a seeded <Code>rng</Code>.
+      </P>
+      <CodeBlock code={`michaud_resample(mu, cov, n_boot=200, long_only=True, rng=None) -> np.ndarray`} />
+      <Table
+        head={["Param", "Type", "Default", "Meaning"]}
+        rows={[
+          [<Code key="a">mu</Code>, "array (n,)", "—", "Expected returns per asset."],
+          [<Code key="b">cov</Code>, "array (n, n)", "—", "Covariance matrix."],
+          [<Code key="c">n_boot</Code>, "int", "200", "Number of bootstrap resamples."],
+          [<Code key="d">long_only</Code>, "bool", "True", "Clip each resampled solution to non-negative weights."],
+          [<Code key="e">rng</Code>, "Generator | None", "None", "numpy Generator; defaults to bootstrap_rng()."],
+        ]}
+      />
+      <P><Strong>Returns:</Strong> an <Code>(n,)</Code> averaged weight vector summing to 1.</P>
+      <CodeBlock code={`w = ek.optimize.michaud_resample(mu, cov, n_boot=500)   # smoother than max_sharpe(mu, cov)`} />
+
+      <H3>turnover_penalized</H3>
+      <P>
+        Mean-variance utility with an L1 penalty on the trade away from your <em>current</em> weights —
+        maximise <Code>wᵀμ − (risk_aversion/2)·wᵀΣw − gamma_tc·|w − w_prev|₁</Code>, solved by an
+        iterative proximal (projected-gradient) scheme. The penalty creates a no-trade zone: small
+        signal changes leave the book alone, and only moves worth more than their cost happen.
+      </P>
+      <CodeBlock code={`turnover_penalized(mu, cov, w_prev, gamma_tc=1.0, risk_aversion=2.5) -> np.ndarray`} />
+      <Table
+        head={["Param", "Type", "Default", "Meaning"]}
+        rows={[
+          [<Code key="a">mu</Code>, "array (n,)", "—", "Expected returns per asset."],
+          [<Code key="b">cov</Code>, "array (n, n)", "—", "Covariance matrix."],
+          [<Code key="c">w_prev</Code>, "array (n,)", "—", "The weights you currently hold."],
+          [<Code key="d">gamma_tc</Code>, "float", "1.0", "L1 transaction-cost penalty per unit of turnover."],
+          [<Code key="e">risk_aversion</Code>, "float", "2.5", "Risk penalty λ in the utility."],
+        ]}
+      />
+      <P><Strong>Returns:</Strong> an <Code>(n,)</Code> weight vector — close to <Code>w_prev</Code> when the signal change is small relative to <Code>gamma_tc</Code>.</P>
+      <CodeBlock code={`w_new = ek.optimize.turnover_penalized(mu, cov, w_prev=w_now, gamma_tc=2.0)
+np.abs(w_new - w_now).sum()   # the turnover you actually pay for`} />
+
       <H2>See also</H2>
       <Ul>
         <Li><A href="/docs/api/factors">edgekit.factors</A> — estimate the <Code>μ</Code> and betas that feed the optimizers.</Li>

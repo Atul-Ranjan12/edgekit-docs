@@ -202,6 +202,145 @@ info["dollar_per_r"]   # dollars to risk per 1R so historical DD == budget
 info["binding"]        # "daily" if the worst-day cap bound tighter than max-DD`}
       />
 
+      <H2>Trade forensics &amp; capacity</H2>
+
+      <P>
+        Beyond the headline summary: <Code>mae_mfe</Code> dissects each trade&rsquo;s excursion path,{" "}
+        <Code>edge_decay</Code> watches the edge fade in time, <Code>probabilistic_sharpe</Code> and{" "}
+        <Code>omega</Code> are the distribution-aware performance numbers, and <Code>turnover</Code> /{" "}
+        <Code>capacity_estimate</Code> ask whether the edge survives being traded at size.
+      </P>
+
+      <H3>mae_mfe</H3>
+      <P>
+        Maximum adverse / favourable excursion per trade, in R — scan the bars each trade was open and
+        record how far it went against you (MAE) and for you (MFE) before it closed. The forensic pair
+        behind stop and target placement: an edge whose winners see little MAE supports a tighter stop;
+        big MFE given back argues for a nearer target.
+      </P>
+      <CodeBlock code={`mae_mfe(trades, bars) -> pd.DataFrame`} />
+      <Table
+        head={["Param", "Type", "Default", "Meaning"]}
+        rows={[
+          [<Code key="a">trades</Code>, "pd.DataFrame", "—", "The canonical trade frame from a backtest (entry/exit/stop columns)."],
+          [<Code key="b">bars</Code>, "pd.DataFrame", "—", "The OHLC frame the trades were generated on."],
+        ]}
+      />
+      <P>
+        <Strong>Returns:</Strong> a <Code>DataFrame</Code> aligned to <Code>trades</Code> with columns{" "}
+        <Code>mae_r</Code> and <Code>mfe_r</Code> — worst and best excursion per trade, in R.
+      </P>
+      <CodeBlock
+        code={`from edgekit.metrics import mae_mfe
+ex = mae_mfe(trades, bars)
+ex["mae_r"].quantile(0.9)   # 90% of trades never went worse than this — stop-tightening evidence`}
+      />
+
+      <H3>edge_decay</H3>
+      <P>
+        Rolling expectancy with a confidence band — the mean R over a trailing <Code>window</Code> of
+        trades, plus its CI, so you can see an edge fading <em>while it fades</em> instead of in the
+        post-mortem. The frame&rsquo;s <Code>attrs</Code> carry a <Code>slope_t</Code> — the t-stat of
+        the time trend in expectancy (significantly negative = the edge is decaying, not just noisy).
+      </P>
+      <CodeBlock code={`edge_decay(r, dates=None, window=50) -> pd.DataFrame`} />
+      <Table
+        head={["Param", "Type", "Default", "Meaning"]}
+        rows={[
+          [<Code key="a">r</Code>, "array-like", "—", "Per-trade net R-multiples, in order."],
+          [<Code key="b">dates</Code>, "array-like | None", "None", "Trade dates for the index (integer index if None)."],
+          [<Code key="c">window</Code>, "int", "50", "Rolling trade-count window."],
+        ]}
+      />
+      <P>
+        <Strong>Returns:</Strong> a <Code>DataFrame</Code> with columns <Code>mean_r</Code>,{" "}
+        <Code>ci_lo</Code>, <Code>ci_hi</Code>, and <Code>attrs[&quot;slope_t&quot;]</Code> — the trend
+        t-stat.
+      </P>
+      <CodeBlock
+        code={`from edgekit.metrics import edge_decay
+dec = edge_decay(trades.r, dates=trades.date, window=50)
+dec.attrs["slope_t"]   # < -2: the edge is measurably decaying — retire it before the market does`}
+      />
+
+      <H3>probabilistic_sharpe</H3>
+      <P>
+        The probabilistic Sharpe ratio (Bailey &amp; Lopez de Prado) — the probability that the{" "}
+        <em>true</em> Sharpe exceeds <Code>sr_benchmark</Code>, given the observed Sharpe, the sample
+        size, and the skew/kurtosis of the returns. It answers what a point-estimate Sharpe cannot:
+        fat tails and short samples widen the estimate&rsquo;s own distribution, and PSR prices that
+        in.
+      </P>
+      <CodeBlock code={`probabilistic_sharpe(r, sr_benchmark=0.0) -> float`} />
+      <Table
+        head={["Param", "Type", "Default", "Meaning"]}
+        rows={[
+          [<Code key="a">r</Code>, "array-like", "—", "Per-period return series."],
+          [<Code key="b">sr_benchmark</Code>, "float", "0.0", "The per-period Sharpe to beat (0 = “any edge at all”)."],
+        ]}
+      />
+      <P><Strong>Returns:</Strong> a <Code>float</Code> probability in [0, 1] — want <Code>&gt; 0.95</Code> before you believe the Sharpe.</P>
+      <CodeBlock
+        code={`from edgekit.metrics import probabilistic_sharpe
+psr = probabilistic_sharpe(daily_r, sr_benchmark=0.0)
+psr   # P(true Sharpe > 0); 0.97 is evidence, 0.60 is a coin flip dressed up`}
+      />
+
+      <H3>omega</H3>
+      <P>
+        The Omega ratio — probability-weighted gains above <Code>threshold</Code> divided by
+        probability-weighted losses below it. Uses the <em>entire</em> return distribution (every
+        moment, not just mean and variance), so it ranks skewed strategies fairly where Sharpe
+        penalises upside volatility.
+      </P>
+      <CodeBlock code={`omega(r, threshold=0.0) -> float`} />
+      <Ul>
+        <Li><Code>r</Code> — per-period return series.</Li>
+        <Li><Code>threshold</Code> — the per-period return that counts as &ldquo;good enough&rdquo; (default 0).</Li>
+      </Ul>
+      <P><Strong>Returns:</Strong> a <Code>float</Code> — <Code>&gt; 1</Code> means gains above the threshold outweigh losses below it.</P>
+
+      <H3>turnover</H3>
+      <P>
+        Average one-period turnover of a weights panel — the mean of <Code>sum |Δw|</Code> across
+        rebalances. The number you multiply by your cost-per-unit-traded to see how much of the gross
+        edge the rebalancing itself burns.
+      </P>
+      <CodeBlock code={`turnover(weights) -> float`} />
+      <Ul>
+        <Li><Code>weights</Code> — a <Code>(T, n)</Code> DataFrame of portfolio weights over time.</Li>
+      </Ul>
+      <P><Strong>Returns:</Strong> a <Code>float</Code> — mean total absolute weight change per period.</P>
+      <CodeBlock
+        code={`from edgekit.metrics import turnover
+to = turnover(weights_panel)
+annual_cost = to * periods_per_year * cost_per_unit   # what rebalancing costs the book`}
+      />
+
+      <H3>capacity_estimate</H3>
+      <P>
+        The order size at which square-root market impact eats the entire daily edge —{" "}
+        <Code>adv · (edge / (c·sigma))²</Code>. A deliberately blunt ceiling: above this quantity the
+        strategy pays its own alpha away in impact. Small edges on volatile assets have brutally small
+        capacity, and it pays to know that before scaling.
+      </P>
+      <CodeBlock code={`capacity_estimate(edge_daily, sigma_daily, adv, c=1.0) -> float`} />
+      <Table
+        head={["Param", "Type", "Default", "Meaning"]}
+        rows={[
+          [<Code key="a">edge_daily</Code>, "float", "—", "Expected daily edge as a return fraction."],
+          [<Code key="b">sigma_daily</Code>, "float", "—", "Daily volatility of the asset."],
+          [<Code key="c">adv</Code>, "float", "—", "Average daily volume (same units the answer comes back in)."],
+          [<Code key="d">c</Code>, "float", "1.0", "Impact coefficient of the sqrt-impact model."],
+        ]}
+      />
+      <P><Strong>Returns:</Strong> a <Code>float</Code> — the break-even quantity, in <Code>adv</Code>&rsquo;s units.</P>
+      <CodeBlock
+        code={`from edgekit.metrics import capacity_estimate
+q_max = capacity_estimate(edge_daily=0.001, sigma_daily=0.02, adv=5_000_000)
+q_max / 5_000_000   # the fraction of ADV you can trade before impact eats the edge`}
+      />
+
       <H2>See also</H2>
       <Ul>
         <Li><A href="/docs/api/sizing">edgekit.sizing</A> — <Code>size_to_dd</Code> wraps <Code>dd_matched_size</Code> and returns the sized dollar series.</Li>

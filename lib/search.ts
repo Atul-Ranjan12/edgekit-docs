@@ -164,6 +164,106 @@ const META: Record<string, { keywords: string; description: string }> = {
     keywords: "expectancy r-multiple win rate kelly criterion risk of ruin law of large numbers payoff ratio",
     description: "Expectancy, Kelly, and the math of a real edge.",
   },
+  "/tutorials/information-theory": {
+    keywords: "information theory entropy mutual information kl divergence information coefficient kelly bits channel capacity",
+    description: "Entropy, mutual information, and edge measured in bits.",
+  },
+  "/tutorials/kalman-and-state-space": {
+    keywords: "kalman filter state space smoothing dynamic beta hedge ratio particle filter predict update gain",
+    description: "The predict-update loop, dynamic betas, and why Kalman beats rolling OLS.",
+  },
+  "/tutorials/numerical-methods": {
+    keywords: "numerical methods root finding newton bisection binomial tree finite difference variance reduction antithetic control variate sobol halton quasi monte carlo",
+    description: "Root-finding, trees, and Monte-Carlo variance reduction.",
+  },
+  "/tutorials/random-matrix-theory": {
+    keywords: "random matrix theory marchenko pastur eigenvalue clipping denoising covariance shrinkage ledoit wolf eigenportfolio",
+    description: "Marchenko-Pastur, eigenvalue clipping, and cleaning noisy correlation matrices.",
+  },
+  "/tutorials/copulas-and-dependence": {
+    keywords: "copula dependence kendall spearman rank correlation tail dependence sklar gaussian t-copula diversification crash",
+    description: "Rank correlation, copulas, and why diversification fails in the tails.",
+  },
+  "/tutorials/extreme-value-theory": {
+    keywords: "extreme value theory evt gev gpd peaks over threshold hill estimator tail index var extrapolation",
+    description: "GEV, GPD, the Hill estimator, and VaR beyond the sample.",
+  },
+  "/tutorials/jumps-and-stochastic-vol": {
+    keywords: "jump diffusion merton heston stochastic volatility poisson smile fat tails leverage effect",
+    description: "Merton jumps and Heston stochastic vol — where GBM breaks.",
+  },
+  "/tutorials/fourier-and-cycles": {
+    keywords: "fourier spectral analysis periodogram spectral density cycles seasonality frequency dft white noise",
+    description: "The periodogram, spectral density, and honest cycle detection.",
+  },
+  "/tutorials/factor-investing": {
+    keywords: "cross-sectional factor investing momentum value quality fama macbeth newey west portfolio sorts deciles factor zoo",
+    description: "Portfolio sorts, Fama-MacBeth, and the cross-sectional toolkit.",
+  },
+  "/tutorials/event-studies": {
+    keywords: "event study car aar abnormal return seasonality calendar effects bootstrap null estimation window",
+    description: "CAR/AAR methodology and testing calendar effects honestly.",
+  },
+  "/tutorials/carry-and-term-structure": {
+    keywords: "carry term structure contango backwardation roll yield futures curve funding rate basis perp crypto fx",
+    description: "Roll yield, futures curves, and funding-rate carry.",
+  },
+  "/tutorials/volatility-surface": {
+    keywords: "volatility surface smile skew svi implied vol variance swap delta hedging gamma realized implied",
+    description: "The smile, SVI, variance swaps, and delta-hedging P&L.",
+  },
+  "/tutorials/optimal-execution": {
+    keywords: "optimal execution almgren chriss market impact square root law twap vwap implementation shortfall participation",
+    description: "Almgren-Chriss, the square-root law, and execution scheduling.",
+  },
+  "/tutorials/microstructure-estimators": {
+    keywords: "microstructure roll spread corwin schultz amihud illiquidity kyle lambda vpin tick rule bid ask bounce",
+    description: "Spread, impact, and toxicity estimated from OHLCV alone.",
+  },
+  "/tutorials/bandits-and-allocation": {
+    keywords: "bandits multi-armed thompson sampling ucb explore exploit regret online allocation strategy book",
+    description: "UCB, Thompson sampling, and allocating capital across strategies.",
+  },
+  "/tutorials/live-monitoring": {
+    keywords: "live monitoring cusum drift detection probabilistic sharpe kill switch reconciliation sequential testing",
+    description: "CUSUM, PSR monitoring, and kill switches set before going live.",
+  },
+  "/tutorials/deep-learning-skeptic": {
+    keywords: "deep learning neural networks lstm transformer overfitting signal to noise non-stationarity leakage skeptic",
+    description: "Why deep learning struggles on daily bars, and where it earns its keep.",
+  },
+  "/docs/guides/pairs-gauntlet": {
+    keywords: "pairs trading cointegration kalman hedge spread z-score gauntlet permutation guide",
+    description: "A pairs strategy taken end-to-end through the validation gauntlet.",
+  },
+  "/docs/guides/event-study": {
+    keywords: "event study guide car bootstrap null band multiple testing honest",
+    description: "Build an event study that survives its own null.",
+  },
+  "/docs/api/dependence": {
+    keywords: "dependence copula kendall spearman tail dependence mst api",
+    description: "Rank correlations, copulas, and tail dependence.",
+  },
+  "/docs/api/sim": {
+    keywords: "simulation gbm merton heston garch regime paths antithetic halton api",
+    description: "Path simulators and variance-reduction tools.",
+  },
+  "/docs/api/microstructure": {
+    keywords: "microstructure roll spread corwin schultz amihud kyle vpin tick rule api",
+    description: "Liquidity and spread estimators from OHLCV.",
+  },
+  "/docs/api/execution": {
+    keywords: "execution almgren chriss impact twap vwap shortfall api",
+    description: "Optimal execution schedules and cost decomposition.",
+  },
+  "/docs/api/allocate": {
+    keywords: "allocate bandits thompson ucb ewma regret api",
+    description: "Online allocation across a book of strategies.",
+  },
+  "/docs/api/monitor": {
+    keywords: "monitor cusum psr kill switch reconcile live api",
+    description: "Drift detection and kill-switch rules for live strategies.",
+  },
 };
 
 export const SEARCH_INDEX: SearchDoc[] = [...DOCS_NAV, ...TUTORIAL_NAV].flatMap((section) =>

@@ -150,6 +150,85 @@ r["var"], r["cvar"]`} />
       <P><Strong>Returns:</Strong> a <Code>float</Code> — right-tail / |left-tail| ratio.</P>
       <CodeBlock code={`ek.risk.tail_ratio(rets, q=0.05)   # >1 is the shape a trend edge should have`} />
 
+      <H2>Extreme value theory</H2>
+
+      <P>
+        Historical VaR runs out of data exactly where it matters — there are only a handful of
+        observations in the far tail. Extreme value theory fits a parametric model to the exceedances
+        over a high threshold (peaks-over-threshold), letting you extrapolate to quantiles beyond the
+        sample. <Code>gpd_fit</Code> fits the generalized Pareto tail, <Code>evt_var_es</Code> turns it
+        into VaR/ES numbers, and <Code>hill</Code> is the classic tail-index estimator.
+      </P>
+
+      <H3>gpd_fit</H3>
+      <P>
+        Fit a generalized Pareto distribution to the losses exceeding the <Code>q</Code>-quantile
+        threshold — the peaks-over-threshold (POT) method, estimated by probability-weighted moments
+        (no scipy). The shape <Code>xi</Code> is the number to stare at: <Code>xi &gt; 0</Code> means a
+        genuinely fat (power-law) tail; near 0 is exponential; negative is a bounded tail.
+      </P>
+      <CodeBlock code={`gpd_fit(losses, q=0.95) -> dict`} />
+      <Table
+        head={["Param", "Type", "Default", "Meaning"]}
+        rows={[
+          [<Code key="a">losses</Code>, "array-like", "—", "Loss series as positive magnitudes (e.g. -returns clipped to losses)."],
+          [<Code key="b">q</Code>, "float", "0.95", "Threshold quantile — losses above it are the exceedances fitted."],
+        ]}
+      />
+      <P>
+        <Strong>Returns:</Strong> a <Code>dict</Code> with keys <Code>&quot;xi&quot;</Code> (GPD shape),{" "}
+        <Code>&quot;beta&quot;</Code> (GPD scale), <Code>&quot;threshold&quot;</Code> (the loss level at{" "}
+        <Code>q</Code>), and <Code>&quot;n_exceed&quot;</Code> (how many losses exceeded it).
+      </P>
+      <CodeBlock code={`import edgekit as ek
+fit = ek.risk.gpd_fit(losses, q=0.95)
+fit["xi"]   # > 0 => power-law tail; historical VaR will understate the extremes`} />
+
+      <H3>evt_var_es</H3>
+      <P>
+        EVT-based VaR and expected shortfall at level <Code>alpha</Code>, from a GPD tail fitted above
+        the <Code>q</Code>-threshold. The point of the exercise: an honest 99% or 99.9% number even when
+        the sample barely contains any observations that deep. Follows the module&rsquo;s sign
+        convention — both come back as positive loss magnitudes.
+      </P>
+      <CodeBlock code={`evt_var_es(returns, alpha=0.01, q=0.95) -> tuple[float, float]`} />
+      <Table
+        head={["Param", "Type", "Default", "Meaning"]}
+        rows={[
+          [<Code key="a">returns</Code>, "array-like", "—", "Per-period return series (losses extracted internally)."],
+          [<Code key="b">alpha</Code>, "float", "0.01", "Tail probability of the VaR/ES level (0.01 = 99%)."],
+          [<Code key="c">q</Code>, "float", "0.95", "POT threshold quantile for the tail fit."],
+        ]}
+      />
+      <P>
+        <Strong>Returns:</Strong> a <Code>(var, es)</Code> tuple of floats — positive loss numbers with{" "}
+        <Code>es &gt;= var</Code>, same convention as <Code>value_at_risk</Code> /{" "}
+        <Code>expected_shortfall</Code>.
+      </P>
+      <CodeBlock code={`var99, es99 = ek.risk.evt_var_es(rets, alpha=0.01, q=0.95)
+# compare against the historical estimate — EVT usually reads higher, and is usually right
+ek.risk.value_at_risk(rets, alpha=0.01)`} />
+
+      <H3>hill</H3>
+      <P>
+        The Hill estimator of the tail index <Code>alpha</Code> from the <Code>k</Code> largest losses —
+        the classic answer to &ldquo;how fat is this tail?&rdquo;. Smaller alpha = fatter tail; roughly,
+        moments above order <Code>alpha</Code> do not exist (alpha &lt; 4 and kurtosis is meaningless,
+        alpha &lt; 2 and even the variance is suspect). Note it estimates <Code>alpha ≈ 1/xi</Code>, the
+        reciprocal of the GPD shape.
+      </P>
+      <CodeBlock code={`hill(losses, k=None) -> float`} />
+      <Table
+        head={["Param", "Type", "Default", "Meaning"]}
+        rows={[
+          [<Code key="a">losses</Code>, "array-like", "—", "Loss series as positive magnitudes."],
+          [<Code key="b">k</Code>, "int | None", "None", "Number of top order statistics to use (default ~sqrt(n))."],
+        ]}
+      />
+      <P><Strong>Returns:</Strong> a <Code>float</Code> tail index (smaller = fatter tail).</P>
+      <CodeBlock code={`a = ek.risk.hill(losses)         # ~3 is typical for daily equity returns
+a = ek.risk.hill(losses, k=100)  # sensitivity-check across k before trusting it`} />
+
       <H2>See also</H2>
       <Ul>
         <Li><A href="/docs/api/metrics">edgekit.metrics</A> — <Code>max_drawdown</Code> / <Code>sharpe</Code> / <Code>sortino</Code> alongside these tail numbers.</Li>

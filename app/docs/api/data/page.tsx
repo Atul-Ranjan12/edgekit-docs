@@ -379,6 +379,102 @@ h1  = data.fetch_coinbase("ETH-USD", 3600, start="2024-01-01")   # hourly`} />
     "cache/",
 )`} />
 
+      <H2>Alternative bars &amp; funding</H2>
+
+      <P>
+        Clock-time bars sample the market at a constant rate whether anything is happening or not.
+        Information-driven bars resample by <em>activity</em> instead — one bar per fixed amount of
+        volume, dollars, or order-flow imbalance — which makes the per-bar return distribution closer
+        to i.i.d. Gaussian, exactly what downstream statistics assume. Plus a keyless funding-rate
+        fetcher for the crypto carry trade.
+      </P>
+
+      <H3>fetch_funding_rates</H3>
+      <P>
+        Fetch perpetual-futures funding-rate history from the Binance public futures API — keyless,
+        stdlib <Code>urllib</Code>, same conventions as the other fetchers. Funding is the carry of the
+        perp: the rate longs pay shorts (or vice versa) every 8 hours, and the natural{" "}
+        <Code>carry</Code> input for the <A href="/docs/api/strategy">Carry</A> template on crypto.
+        Offline or blocked, it raises a clear error rather than returning junk.
+      </P>
+      <CodeBlock code={`fetch_funding_rates(symbol: str = "BTCUSDT", limit: int = 1000) -> pd.DataFrame`} />
+      <Table
+        head={["Param", "Type", "Default", "Meaning"]}
+        rows={[
+          [<Code key="a">symbol</Code>, "str", '"BTCUSDT"', "Binance USDT-perp symbol."],
+          [<Code key="b">limit</Code>, "int", "1000", "Number of most-recent funding events to fetch."],
+        ]}
+      />
+      <P>
+        <Strong>Returns:</Strong> a <Code>DataFrame</Code> with a <Code>rate</Code> column, indexed by a
+        tz-naive UTC <Code>DatetimeIndex</Code> (one row per 8-hour funding event).
+      </P>
+      <CodeBlock code={`fr = data.fetch_funding_rates("ETHUSDT", limit=1000)
+fr.rate.mean() * 3 * 365   # rough annualised funding — the carry a short perp earns`} />
+
+      <H3>volume_bars</H3>
+      <P>
+        Aggregate OHLCV rows into bars of constant traded <em>volume</em> — a new bar closes each time
+        cumulative volume crosses <Code>threshold</Code>. Busy sessions produce many bars, dead ones
+        few, so each bar carries roughly the same amount of trading.
+      </P>
+      <CodeBlock code={`volume_bars(df: pd.DataFrame, threshold: float) -> pd.DataFrame`} />
+      <Table
+        head={["Param", "Type", "Default", "Meaning"]}
+        rows={[
+          [<Code key="a">df</Code>, "pd.DataFrame", "—", "A fine (e.g. 1-minute) OHLCV frame."],
+          [<Code key="b">threshold</Code>, "float", "—", "Volume per bucket, in the frame's volume units."],
+        ]}
+      />
+      <P>
+        <Strong>Returns:</Strong> an OHLCV <Code>DataFrame</Code> — first open, max high, min low, last
+        close, summed volume per bucket, stamped with each bucket&apos;s opening timestamp.
+      </P>
+      <CodeBlock code={`import edgekit as ek
+vb = data.volume_bars(m1, threshold=m1.tick_volume.sum() / 5000)   # ~5000 bars
+ek.timeseries.acf(ek.timeseries.returns(vb.close), 20)   # closer to i.i.d. than clock bars`} />
+
+      <H3>dollar_bars</H3>
+      <P>
+        Same idea, bucketed by cumulative <em>dollar value</em> traded (<Code>close × volume</Code>).
+        Usually the best-behaved of the three: dollar activity is comparable across price regimes,
+        where a fixed share/coin volume means very different things at $10 and at $100.
+      </P>
+      <CodeBlock code={`dollar_bars(df: pd.DataFrame, threshold: float) -> pd.DataFrame`} />
+      <Table
+        head={["Param", "Type", "Default", "Meaning"]}
+        rows={[
+          [<Code key="a">df</Code>, "pd.DataFrame", "—", "A fine OHLCV frame."],
+          [<Code key="b">threshold</Code>, "float", "—", "Dollar value per bucket (close × volume units)."],
+        ]}
+      />
+      <P><Strong>Returns:</Strong> an OHLCV <Code>DataFrame</Code>, same aggregation contract as <Code>volume_bars</Code>.</P>
+      <CodeBlock code={`db = data.dollar_bars(m1, threshold=50_000_000)   # one bar per $50M traded`} />
+
+      <H3>imbalance_bars</H3>
+      <P>
+        Bucket by cumulative <em>absolute signed volume</em> — each row&apos;s volume is signed by the
+        tick rule (<Code>microstructure.tick_rule</Code> on the closes), and a bar closes when the
+        accumulated |signed volume| crosses <Code>threshold</Code>. Bars form fastest when order flow
+        is one-sided — the informed-trading moments the other bar types average away.
+      </P>
+      <CodeBlock code={`imbalance_bars(df: pd.DataFrame, threshold: float) -> pd.DataFrame`} />
+      <Table
+        head={["Param", "Type", "Default", "Meaning"]}
+        rows={[
+          [<Code key="a">df</Code>, "pd.DataFrame", "—", "A fine OHLCV frame."],
+          [<Code key="b">threshold</Code>, "float", "—", "Cumulative |signed volume| per bucket."],
+        ]}
+      />
+      <P><Strong>Returns:</Strong> an OHLCV <Code>DataFrame</Code>, same aggregation contract as <Code>volume_bars</Code>.</P>
+      <Callout kind="warn" title="Alternative bars are for analysis, not the session engine">
+        These bars have irregular timestamps by construction — session masks, <Code>bars_per_day</Code>{" "}
+        swap accounting, and anything else that assumes a fixed bar interval no longer applies. Use
+        them for feature building and label studies; keep the engine on clock bars unless you know
+        exactly what you are doing.
+      </Callout>
+      <CodeBlock code={`ib = data.imbalance_bars(m1, threshold=10_000)   # bars form fastest in one-sided flow`} />
+
       <H2>Module constants</H2>
       <Ul>
         <Li><Code>REQUIRED_COLUMNS = [&quot;open&quot;,&quot;high&quot;,&quot;low&quot;,&quot;close&quot;,&quot;tick_volume&quot;]</Code> — the loader schema.</Li>

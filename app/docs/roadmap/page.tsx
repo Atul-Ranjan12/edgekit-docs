@@ -14,8 +14,14 @@ export default function RoadmapPage() {
 
       <Callout kind="note" title="Status">
         Items below are <Strong>proposed</Strong>, not implemented, unless a page in the API reference already documents
-        them. The <A href="/docs/api/viz">viz</A> / <A href="/docs/api/report">report</A> expansion (tear sheets, the
-        gauntlet charts, rolling metrics, and more) has <em>already landed</em> — see those pages.
+        them. Two waves have <em>already landed</em>: the <A href="/docs/api/viz">viz</A> /{" "}
+        <A href="/docs/api/report">report</A> expansion (tear sheets, the gauntlet charts, rolling metrics), and the
+        math-and-microstructure expansion — six new modules (<A href="/docs/api/dependence">dependence</A>,{" "}
+        <A href="/docs/api/sim">sim</A>, <A href="/docs/api/microstructure">microstructure</A>,{" "}
+        <A href="/docs/api/execution">execution</A>, <A href="/docs/api/allocate">allocate</A>,{" "}
+        <A href="/docs/api/monitor">monitor</A>), EVT and copulas in the risk stack, Fama-MacBeth and event studies in{" "}
+        <A href="/docs/api/factors">factors</A>, five new strategy templates, alternative bars, and tutorial parts
+        VI (expanded) plus IX&ndash;XI.
       </Callout>
 
       <H2>Performance</H2>
@@ -27,10 +33,10 @@ export default function RoadmapPage() {
 
       <H2>Breadth — strategies & data</H2>
       <Ul>
-        <Li><Strong>More reference strategies.</Strong> Flesh out the vectorised sleeves (residual momentum, cross-sectional momentum) to first-class bar-loop citizens with tests.</Li>
-        <Li><Strong>A regime layer.</Strong> HMM / change-point (BOCPD) regime detection as reusable overlays that any strategy can gate on — surfaced through <A href="/docs/api/validation">validation</A> as a regime split.</Li>
-        <Li><Strong>Unified data connectors.</Strong> One <A href="/docs/api/data">data</A> fetch interface across venues (beyond Binance klines), plus futures roll / continuous-contract stitching and corporate-action handling for equities.</Li>
-        <Li><Strong>Alternative bar types.</Strong> Volume, dollar, and imbalance bars (López de Prado) alongside time bars.</Li>
+        <Li><Strong>More reference strategies — landed.</Strong> Five new templates shipped in <A href="/docs/api/strategy">strategy</A>: <Code>BollingerRevert</Code>, <Code>HawkesBreakout</Code>, <Code>PairsCoint</Code>, <Code>CsMomentum</Code>, <Code>Carry</Code>. Next: residual momentum as a first-class bar-loop citizen.</Li>
+        <Li><Strong>A regime layer.</Strong> HMM / change-point (BOCPD) regime detection as reusable overlays that any strategy can gate on — surfaced through <A href="/docs/api/validation">validation</A> as a regime split. (<Code>cusum_breaks</Code> in <A href="/docs/api/timeseries">timeseries</A> is the first brick.)</Li>
+        <Li><Strong>Unified data connectors.</Strong> One <A href="/docs/api/data">data</A> fetch interface across venues (funding rates landed; more venues next), plus futures roll / continuous-contract stitching and corporate-action handling for equities.</Li>
+        <Li><Strong>Alternative bar types — landed.</Strong> Volume, dollar, and imbalance bars (López de Prado) shipped in <A href="/docs/api/data">data</A>.</Li>
       </Ul>
 
       <H2>Live & deployment</H2>

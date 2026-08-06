@@ -298,7 +298,7 @@ size = ek.sizing.size_to_dd(daily_r, dd_budget=0.10, account=100_000)
       </Callout>
 
       <P>
-        Next: <A href="/tutorials/backtest-to-live">From backtest to live</A> (Part IX) — how the validated,
+        Next: <A href="/tutorials/backtest-to-live">From backtest to live</A> (Part XII) — how the validated,
         risk-managed strategy you have built survives contact with real execution: slippage, latency, capital limits,
         and the operational discipline of running it in production.
       </P>
