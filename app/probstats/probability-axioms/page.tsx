@@ -23,7 +23,7 @@ export default function Page() {
           The axioms are bookkeeping: they guarantee probabilities behave like consistent proportions of belief, so
           you can compute without contradiction. The <em>action</em> is in conditioning. Every practical question —
           what is the chance of an edge <em>given</em> this backtest, of a fill <em>given</em> this book, of a crash{" "}
-          <em>given</em> this vol regime — is a conditional probability. Interview problems in this area are rarely
+          <em>given</em> this vol regime — is a conditional probability. Problems in this area are rarely
           hard mathematically; they are hard because it is easy to condition on the wrong event, or to silently
           swap <MathInline>{"P(A \\mid B)"}</MathInline> for <MathInline>{"P(B \\mid A)"}</MathInline>. The cure is
           mechanical: write the sample space, write what you learned, cut down, renormalise.
@@ -327,7 +327,7 @@ print(f"switch wins: {switch_wins.mean():.4f}   (theory 2/3 = 0.6667)")
           Change the host&rsquo;s protocol and the answer changes. If the host opens a random unpicked door and it{" "}
           <em>happens</em> to show a goat, the likelihood ratio is 1 and switching is worth exactly{" "}
           <MathInline>{"1/2"}</MathInline> — the &ldquo;Monty Fall&rdquo; variant. If the host only offers switches
-          when you picked the car, switching always loses. Interviewers probe precisely this: the answer{" "}
+          when you picked the car, switching always loses. Good prep questions probe precisely this: the answer{" "}
           <MathInline>{"2/3"}</MathInline> is a consequence of the <em>information-generating mechanism</em>, not of
           the doors. Stating the protocol before computing is the mark of someone who actually understands
           conditioning.
@@ -351,7 +351,7 @@ print(f"switch wins: {switch_wins.mean():.4f}   (theory 2/3 = 0.6667)")
         probability above is the tool that resolves it.
       </P>
 
-      <H2>Interview problems</H2>
+      <H2>Practice problems</H2>
       <P>
         Five classics of conditioning — in each, the entire difficulty is identifying what you are conditioning on.
       </P>
@@ -404,7 +404,7 @@ print(f"switch wins: {switch_wins.mean():.4f}   (theory 2/3 = 0.6667)")
           <MathInline>{"2p(1-p)"}</MathInline>, so{" "}
           <MathInline>{"\\mathbb{E}[\\text{flips}] = 2/\\big(2p(1-p)\\big) = 1/\\big(p(1-p)\\big)"}</MathInline> — 4
           flips for a fair coin, worse as bias grows. The design pattern — <em>manufacture symmetry, then condition
-          on the symmetric subset</em> — recurs across interview problems.
+          on the symmetric subset</em> — recurs across probability problems.
         </P>
       </Callout>
       <Callout kind="note" title="Problem 4 — Die with no sixes: the all-even trap">
@@ -442,7 +442,7 @@ print(f"switch wins: {switch_wins.mean():.4f}   (theory 2/3 = 0.6667)")
           <MathInline>{"P = 9/58 \\approx 15.5\\%"}</MathInline> — a passing grade still means{" "}
           <em>probably a dud</em>. A second independent pass multiplies another 9:{" "}
           <MathInline>{"81{:}49"}</MathInline>, giving{" "}
-          <MathInline>{"81/130 \\approx 62\\%"}</MathInline>. Two lessons an interviewer listens for: base rates make
+          <MathInline>{"81/130 \\approx 62\\%"}</MathInline>. Two lessons worth internalising: base rates make
           single confirmations weak, and independent evidence compounds <em>multiplicatively</em> in odds — why{" "}
           <A href="/tutorials/the-gauntlet">the gauntlet</A> stacks tests, and why &ldquo;independent&rdquo; matters:
           re-running a backtest on the same data multiplies by a likelihood ratio of 1.

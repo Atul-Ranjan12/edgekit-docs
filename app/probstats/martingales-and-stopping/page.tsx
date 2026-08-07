@@ -12,8 +12,8 @@ export default function Page() {
       <H1>Martingales &amp; optional stopping</H1>
       <Lead>
         A martingale is a fair game made precise: given everything you know now, the expected next value is the current
-        value. That single definition produces the most elegant machinery in probability — and the most useful in
-        interviews. The optional stopping theorem turns hard-looking questions (ruin probabilities, expected game
+        value. That single definition produces the most elegant machinery in probability — and some of the most
+        useful in practice. The optional stopping theorem turns hard-looking questions (ruin probabilities, expected game
         lengths, waiting times for ABRACADABRA) into one-line equations; and its <em>conditions</em> explain, with full
         rigor, why no stop-loss, take-profit, or doubling scheme can conjure edge from a fair game. This chapter builds
         filtrations in plain language, proves optional stopping for bounded stopping times, solves gambler&rsquo;s ruin
@@ -355,7 +355,7 @@ def wait(pattern, reps=100_000):
 print(f"E[wait HH] = {wait('HH'):.2f} (theory 6)   E[wait HT] = {wait('HT'):.2f} (theory 4)")`}
       />
 
-      <H2>Interview problems</H2>
+      <H2>Practice problems</H2>
       <Callout kind="note" title="Problem 1 — the $10 gambler">
         <P>
           You have $10, your opponent has $90. You bet $1 on fair coin flips until someone is broke. What is the
@@ -451,7 +451,7 @@ print(f"E[wait HH] = {wait('HH'):.2f} (theory 6)   E[wait HT] = {wait('HT'):.2f}
 
       <P>
         <Strong>Next:</Strong> drop the fair-game requirement and keep only the memoryless structure — transition
-        matrices, stationary distributions, and first-step analysis, the single most-used interview technique:{" "}
+        matrices, stationary distributions, and first-step analysis, the single most-used problem-solving technique:{" "}
         <A href="/probstats/markov-chains">Markov chains</A>.
       </P>
     </>

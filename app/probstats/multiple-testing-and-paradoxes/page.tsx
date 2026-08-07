@@ -330,7 +330,7 @@ print(f"share with SR > 2     : {(sr > 2).mean():.3f}")
         no story about complacency — it is what selection on a noisy signal does, mechanically.
       </P>
 
-      <H2>Interview problems</H2>
+      <H2>Practice problems</H2>
       <Callout kind="note" title="Problem 1 — Twenty strategies, one hits p &lt; 0.05">
         <P>
           You test 20 independent strategies against a no-edge null; exactly one comes back with{" "}
@@ -341,7 +341,7 @@ print(f"share with SR > 2     : {(sr > 2).mean():.3f}")
           the expected count is <MathInline>{"20 \\times 0.05 = 1"}</MathInline>, and{" "}
           <MathInline>{"\\mathbb{P}(\\text{at least one}) = 1 - 0.95^{20} \\approx 0.64"}</MathInline>. Observing
           exactly one marginal p-value is therefore the <em>most typical possible outcome of pure noise</em> — it
-          is evidence of nothing. The slick follow-up an interviewer wants: to claim significance you should
+          is evidence of nothing. The slick follow-up: to claim significance you should
           Bonferroni-correct, requiring <MathInline>{"p < 0.05/20 = 0.0025"}</MathInline>; equivalently the
           adjusted p-value is <MathInline>{"\\min(20 \\times 0.04, 1) = 0.80"}</MathInline>. The finding is fully
           consistent with zero true edges.
@@ -376,7 +376,7 @@ print(f"share with SR > 2     : {(sr > 2).mean():.3f}")
           each stratum (90% &gt; 87%, 30% &gt; 28%) yet loses overall (45% &lt; 72%) purely because it was
           deployed mostly in the hard small-cap universe while the old one lived in easy large caps. The stratified comparison is the right one{" "}
           <em>if</em> universe assignment is a confounder (models were routed differently); the causal question —
-          who chose where each model runs, and why — decides, not the arithmetic. Interviewers want the mixing
+          who chose where each model runs, and why — decides, not the arithmetic. The tool to internalise is the mixing
           identity: pooled rate = Σ (stratum rate × stratum weight), and different weights can reverse any
           within-stratum ordering.
         </P>

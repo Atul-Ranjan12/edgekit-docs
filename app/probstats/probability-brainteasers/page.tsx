@@ -11,11 +11,11 @@ export default function Page() {
     <>
       <H1>Classic brainteasers</H1>
       <Lead>
-        Every quant interview loop contains at least one problem from a canon that has been stable for decades: the
-        coupon collector, the hundred prisoners, the drunk passenger, the broken stick. Interviewers use them because
-        each one isolates a single powerful technique — linearity over stages, cycle structure, symmetry, an invariant,
-        a geometric picture. This chapter solves the canon twice over: the thirty-second answer an interviewer wants
-        first, and the rigorous argument they want when they say &ldquo;prove it.&rdquo;
+        Quant probability has a canon of brainteasers that has been stable for decades: the
+        coupon collector, the hundred prisoners, the drunk passenger, the broken stick. The canon endures because
+        each problem isolates a single powerful technique — linearity over stages, cycle structure, symmetry, an invariant,
+        a geometric picture. This chapter solves the canon twice over: the thirty-second answer that nails the
+        number, and the rigorous argument that survives &ldquo;prove it.&rdquo;
       </Lead>
 
       <Callout kind="tip" title="Intuition — classify before you compute">
@@ -26,8 +26,8 @@ export default function Page() {
           an exchangeable structure that makes outcomes equally likely. <Strong>(3) Recursion / first-step
           analysis:</Strong> condition on the first move (<A href="/probstats/markov-chains">Markov chains</A>).{" "}
           <Strong>(4) Invariant:</Strong> find something the randomness cannot change. <Strong>(5) Geometry:</Strong>{" "}
-          map uniform randomness to area or volume. Say which move you are making <em>out loud</em> — interviewers
-          grade the classification as much as the arithmetic.
+          map uniform randomness to area or volume. Say which move you are making <em>out loud</em> — the
+          classification is worth as much as the arithmetic.
         </P>
       </Callout>
 
@@ -38,7 +38,7 @@ export default function Page() {
         <MathInline>{"n"}</MathInline> types?
       </P>
       <P>
-        <Strong>Interview speed.</Strong> Break the collection into stages. While you hold{" "}
+        <Strong>Fast answer.</Strong> Break the collection into stages. While you hold{" "}
         <MathInline>{"i-1"}</MathInline> distinct types, each trial is &ldquo;new&rdquo; with probability{" "}
         <MathInline>{"p_i = (n-i+1)/n"}</MathInline>, so the stage length is geometric with mean{" "}
         <MathInline>{"1/p_i"}</MathInline>. Linearity of expectation sums the stages — no independence between stages
@@ -81,7 +81,7 @@ export default function Page() {
         over 30%.
       </P>
       <P>
-        <Strong>Interview speed.</Strong> The boxes define a permutation <MathInline>{"\\pi"}</MathInline> (box{" "}
+        <Strong>Fast answer.</Strong> The boxes define a permutation <MathInline>{"\\pi"}</MathInline> (box{" "}
         <MathInline>{"i"}</MathInline> contains name <MathInline>{"\\pi(i)"}</MathInline>). Strategy:{" "}
         <Strong>follow the cycle</Strong> — prisoner <MathInline>{"i"}</MathInline> opens box{" "}
         <MathInline>{"i"}</MathInline>, then the box labelled by the name found, and so on. Prisoner{" "}
@@ -204,7 +204,7 @@ print(f"random guessing:          {0.5 ** 100:.1e}")               # 7.9e-31`}
         probability the three pieces form a triangle?
       </P>
       <P>
-        <Strong>Interview speed.</Strong> A triangle forms iff no piece exceeds <MathInline>{"1/2"}</MathInline>{" "}
+        <Strong>Fast answer.</Strong> A triangle forms iff no piece exceeds <MathInline>{"1/2"}</MathInline>{" "}
         (triangle inequality). The three events &ldquo;piece <MathInline>{"i"}</MathInline> exceeds{" "}
         <MathInline>{"1/2"}</MathInline>&rdquo; are disjoint and each has probability <MathInline>{"1/4"}</MathInline>:
         the left piece is long iff both cuts land in the right half (<MathInline>{"\\tfrac12\\cdot\\tfrac12"}</MathInline>),
@@ -240,7 +240,7 @@ print(f"random guessing:          {0.5 ** 100:.1e}")               # 7.9e-31`}
         swapped, the same logic says swap back. Where is the error?
       </P>
       <P>
-        <Strong>Interview speed.</Strong> Work in terms of the pair, not the observed amount: the two envelopes contain{" "}
+        <Strong>Fast answer.</Strong> Work in terms of the pair, not the observed amount: the two envelopes contain{" "}
         <MathInline>{"m"}</MathInline> and <MathInline>{"2m"}</MathInline>, you hold each with probability{" "}
         <MathInline>{"1/2"}</MathInline>, so both &ldquo;keep&rdquo; and &ldquo;swap&rdquo; have expected value{" "}
         <MathInline>{"\\tfrac32 m"}</MathInline>. Swapping gains exactly zero by symmetry.
@@ -270,7 +270,7 @@ print(f"random guessing:          {0.5 ** 100:.1e}")               # 7.9e-31`}
         <MathInline>{"\\mathbb{E}[N]"}</MathInline>.
       </P>
       <P>
-        <Strong>Interview speed.</Strong> Use the tail-sum formula (proved in{" "}
+        <Strong>Fast answer.</Strong> Use the tail-sum formula (proved in{" "}
         <A href="/probstats/random-variables">random variables &amp; moments</A>) plus the simplex volume{" "}
         <MathInline>{"\\mathbb{P}(U_1 + \\cdots + U_n \\le 1) = 1/n!"}</MathInline>:
       </P>
@@ -299,7 +299,7 @@ print(f"random guessing:          {0.5 ** 100:.1e}")               # 7.9e-31`}
         line?
       </P>
       <P>
-        <Strong>Interview speed.</Strong> Quote and verify the answer{" "}
+        <Strong>Fast answer.</Strong> Quote and verify the answer{" "}
         <MathInline>{"2L/(\\pi d)"}</MathInline>: for <MathInline>{"L = d"}</MathInline> it is{" "}
         <MathInline>{"2/\\pi \\approx 0.637"}</MathInline>, and it scales linearly in <MathInline>{"L"}</MathInline> —
         as it must, since for a short needle the expected number of crossings is additive over segments (linearity
@@ -400,7 +400,7 @@ print(f"random guessing:          {0.5 ** 100:.1e}")               # 7.9e-31`}
           <MathInline>{"(1/2)^2 = 1/4"}</MathInline>. So the answer is <MathInline>{"3 \\cdot 1/4 = 3/4"}</MathInline>.
           For <MathInline>{"n"}</MathInline> points the same disjoint-union argument gives{" "}
           <MathInline>{"n/2^{n-1}"}</MathInline>. The slick move — turning &ldquo;some semicircle&rdquo; into a
-          disjoint union indexed by which point leads — is the one the interviewer wants.
+          disjoint union indexed by which point leads — is the insight worth articulating.
         </P>
       </Callout>
       <Callout kind="note" title="Problem 2 — First six wins">

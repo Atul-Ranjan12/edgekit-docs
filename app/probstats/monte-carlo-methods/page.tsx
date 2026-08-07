@@ -116,7 +116,7 @@ export default function Page() {
         <MathInline>{"\\lambda = 2"}</MathInline>: <MathInline>{"u = 0.30 \\Rightarrow x = -\\ln(0.70)/2 = 0.178"}</MathInline>;{" "}
         <MathInline>{"u = 0.95 \\Rightarrow x = -\\ln(0.05)/2 = 1.498"}</MathInline>. The method also covers discrete
         distributions (step through cumulative probabilities until they exceed <MathInline>{"u"}</MathInline>) — which
-        is the honest answer to the interview staple &ldquo;simulate from an arbitrary CDF.&rdquo;
+        is the honest answer to the classic exercise &ldquo;simulate from an arbitrary CDF.&rdquo;
       </P>
       <ChartFigure
         name="ps/inverse_transform"
@@ -311,7 +311,7 @@ for name, s in [("naive", naive), ("importance", weighted)]:
         likelihood-ratio method takes over).
       </Callout>
 
-      <H2>Interview problems</H2>
+      <H2>Practice problems</H2>
       <Callout kind="note" title="Problem 1 — Simulate from an arbitrary CDF">
         <P>
           You have a uniform random generator and a CDF <MathInline>{"F"}</MathInline> (possibly with jumps and flat
@@ -379,7 +379,7 @@ for name, s in [("naive", naive), ("importance", weighted)]:
           <MathInline>{"p = \\pi/4"}</MathInline>, so{" "}
           <MathInline>{"\\operatorname{se}(\\hat\\pi) = 4\\sqrt{p(1-p)/n} = \\sqrt{\\pi(4-\\pi)/n} \\approx 1.642/\\sqrt{n}"}</MathInline>.
           Setting <MathInline>{"1.642/\\sqrt{n} = 0.001"}</MathInline> gives{" "}
-          <MathInline>{"n \\approx 2.7 \\times 10^6"}</MathInline>. The follow-up interviewers like: each extra decimal
+          <MathInline>{"n \\approx 2.7 \\times 10^6"}</MathInline>. The instructive follow-up: each extra decimal
           digit multiplies <MathInline>{"n"}</MathInline> by 100 (the <MathInline>{"1/\\sqrt{n}"}</MathInline> law), so
           Monte Carlo is the wrong tool for computing <MathInline>{"\\pi"}</MathInline> to ten digits but the right tool
           for a 100-dimensional integral — the error rate never sees the dimension.
@@ -407,9 +407,9 @@ for name, s in [("naive", naive), ("importance", weighted)]:
       </Callout>
 
       <P>
-        <Strong>Next:</Strong> the mathematics is complete — now train it under fire. A method for classifying interview
-        problems on sight, the canonical constants, and a twelve-problem gauntlet spanning the whole series:{" "}
-        <A href="/probstats/interview-drills">Interview drills &amp; strategy</A>.
+        <Strong>Next:</Strong> the mathematics is complete — now train it under fire. A playbook for attacking any
+        probability problem on sight, the canonical constants, and a mixed problem gauntlet spanning the whole
+        series: <A href="/probstats/problem-solving-drills">Problem-solving drills</A>.
       </P>
     </>
   );

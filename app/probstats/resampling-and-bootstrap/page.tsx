@@ -331,7 +331,7 @@ print(f"block bootstrap : {blk.std():.5f}   (close to the truth)")`}
         <A href="/tutorials/monte-carlo">Monte Carlo &amp; risk</A> for the applied treatment.
       </Callout>
 
-      <H2>Interview problems</H2>
+      <H2>Practice problems</H2>
       <Callout kind="note" title="Problem 1 — Bootstrap standard error of the median">
         <P>
           You have 101 daily P&amp;L observations and want a standard error for the <em>median</em>. Explain why
@@ -367,7 +367,7 @@ print(f"block bootstrap : {blk.std():.5f}   (close to the truth)")`}
           studentised methods. (2) <em>Dependence.</em> Daily returns are autocorrelated and
           volatility-clustered; the iid bootstrap under-disperses the resampled Sharpes (variance-inflation
           factor silently set to 1), shrinking the interval. The fix is the block bootstrap — and even then,
-          two years is little data for a ratio statistic. The interviewer wants both failure modes named:
+          two years is little data for a ratio statistic. A complete answer names both failure modes:
           interval <em>construction</em> error and resampling-<em>scheme</em> error.
         </P>
       </Callout>
@@ -430,8 +430,8 @@ print(f"block bootstrap : {blk.std():.5f}   (close to the truth)")`}
           <MathInline>{"\\tfrac14(9) + \\tfrac12(0) + \\tfrac14(9) = 4.5"}</MathInline>, so bootstrap se{" "}
           <MathInline>{"\\approx 2.12"}</MathInline>. Check against theory: plug-in variance{" "}
           <MathInline>{"\\widehat{\\sigma}^2 = \\tfrac12(9+9) = 9"}</MathInline>, and{" "}
-          <MathInline>{"\\widehat{\\sigma}^2/n = 4.5"}</MathInline> ✓. This tiny example is worth carrying into
-          interviews: it shows the bootstrap is a deterministic object (Monte Carlo only approximates it) and
+          <MathInline>{"\\widehat{\\sigma}^2/n = 4.5"}</MathInline> ✓. This tiny example is worth carrying with
+          you: it shows the bootstrap is a deterministic object (Monte Carlo only approximates it) and
           that its centre is <MathInline>{"\\widehat{\\theta}"}</MathInline>, not{" "}
           <MathInline>{"\\theta"}</MathInline> — the whole reason basic/t intervals recentre.
         </P>

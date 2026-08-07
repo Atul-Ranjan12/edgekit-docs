@@ -183,7 +183,7 @@ export default function Page() {
       </P>
       <Math>{"\\rho(1) = \\frac{\\theta}{1+\\theta^2}, \\qquad \\rho(h) = 0 \\ (h \\ge 2), \\qquad |\\rho(1)| \\le \\tfrac{1}{2} \\text{ (max at } \\theta = \\pm 1)."}</Math>
       <P>
-        That bound is an interview classic in itself: no MA(1) can have first-lag autocorrelation above one half
+        That bound is a classic result in itself: no MA(1) can have first-lag autocorrelation above one half
         (maximise <MathInline>{"\\theta/(1+\\theta^2)"}</MathInline> by calculus, or note{" "}
         <MathInline>{"(1-\\theta)^2 \\ge 0"}</MathInline>). The identification signatures, read off any pair of
         ACF/PACF plots:
@@ -300,7 +300,7 @@ print(f"median R^2            : {np.median(r2s):.2f}   (truth: zero relationship
         dependence your standard errors ignored.
       </P>
 
-      <H2>Interview problems</H2>
+      <H2>Practice problems</H2>
       <Callout kind="note" title="Problem 1 — Derive the ACF of AR(1)">
         <P>
           For stationary <MathInline>{"X_t = \\varphi X_{t-1} + \\varepsilon_t"}</MathInline>,{" "}
@@ -318,7 +318,7 @@ print(f"median R^2            : {np.median(r2s):.2f}   (truth: zero relationship
           alternative: from the MA(&infin;) form{" "}
           <MathInline>{"X_t = \\sum_j \\varphi^j \\varepsilon_{t-j}"}</MathInline>, compute{" "}
           <MathInline>{"\\gamma(h) = \\sigma^2\\sum_j \\varphi^j\\varphi^{j+h} = \\sigma^2\\varphi^h/(1-\\varphi^2)"}</MathInline>{" "}
-          directly. Both take thirty seconds once practised; interviewers often follow up with &ldquo;and the
+          directly. Both take thirty seconds once practised; the natural follow-up is &ldquo;and the
           PACF?&rdquo; — it is <MathInline>{"\\varphi"}</MathInline> at lag 1 and exactly zero beyond, the AR(1)
           signature.
         </P>
@@ -343,8 +343,8 @@ print(f"median R^2            : {np.median(r2s):.2f}   (truth: zero relationship
       </Callout>
       <Callout kind="note" title="Problem 3 — Is a random walk stationary?">
         <P>
-          Interviewer: &ldquo;Is <MathInline>{"P_t = P_{t-1} + \\varepsilon_t"}</MathInline> stationary? What
-          about its increments? What does that mean for how you analyse prices?&rdquo;
+          Is <MathInline>{"P_t = P_{t-1} + \\varepsilon_t"}</MathInline> stationary? What about its increments?
+          What does that mean for how you analyse prices?
         </P>
         <P>
           <Strong>Solution.</Strong> Not stationary:{" "}

@@ -265,8 +265,12 @@ const META: Record<string, { keywords: string; description: string }> = {
     description: "Drift detection and kill-switch rules for live strategies.",
   },
   "/probstats": {
-    keywords: "probability statistics quant interview series course theory overview",
-    description: "The complete probability & statistics theory course for quant interviews.",
+    keywords: "probability statistics quant series course theory intuition overview",
+    description: "The complete probability & statistics theory course, built for intuition.",
+  },
+  "/probstats/thinking-in-probability": {
+    keywords: "probability meaning frequency belief odds fair bets simulation intuition randomness misconceptions",
+    description: "What probability actually is — frequencies, beliefs, odds, and the simulation mindset.",
   },
   "/probstats/counting-and-combinatorics": {
     keywords: "counting combinatorics permutations combinations binomial stars bars inclusion exclusion derangements birthday problem",
@@ -280,6 +284,10 @@ const META: Record<string, { keywords: string; description: string }> = {
     keywords: "random variables cdf pmf pdf expectation variance moments mgf lotus indicator tail sum",
     description: "CDFs, expectation, LOTUS, MGFs, and the indicator-variable trick.",
   },
+  "/probstats/expectation-and-linearity": {
+    keywords: "expectation linearity indicator variables symmetry tail sum trick hat matching expected value",
+    description: "Linearity of expectation and the indicator method — the most powerful trick in probability.",
+  },
   "/probstats/common-distributions": {
     keywords: "distributions bernoulli binomial geometric poisson exponential gamma beta normal lognormal student t chi-square pareto memoryless",
     description: "The distribution zoo — story, moments, and finance role of every distribution.",
@@ -287,6 +295,34 @@ const META: Record<string, { keywords: string; description: string }> = {
   "/probstats/joint-distributions": {
     keywords: "joint marginal conditional covariance correlation bivariate normal convolution tower property law total variance",
     description: "Joint densities, correlation, the bivariate normal, and the tower property.",
+  },
+  "/probstats/conditional-expectation": {
+    keywords: "conditional expectation tower rule adam eve law total variance best predictor first step analysis",
+    description: "E[X|Y] as the best guess — tower rule, law of total variance, and first-step analysis.",
+  },
+  "/probstats/symmetry-and-exchangeability": {
+    keywords: "symmetry exchangeability random permutation uniform positions ballot cycle argument by symmetry",
+    description: "Symmetry arguments — exchangeability, random permutations, and answers without computation.",
+  },
+  "/probstats/transformations-of-random-variables": {
+    keywords: "transformations change of variables jacobian convolution min max sums inverse transform density",
+    description: "Change of variables, convolutions, min/max, and how densities warp under maps.",
+  },
+  "/probstats/generating-functions": {
+    keywords: "generating functions pgf mgf branching process extinction probability recursion moments",
+    description: "PGFs and MGFs as bookkeeping — solving recursions and branching-process extinction.",
+  },
+  "/probstats/geometric-probability": {
+    keywords: "geometric probability meeting problem broken stick bertrand paradox buffon needle area ratio continuous",
+    description: "Probability as area — meeting problems, the broken stick, and Bertrand's paradox.",
+  },
+  "/probstats/balls-bins-and-birthdays": {
+    keywords: "balls bins occupancy birthday collisions coupon collector empty bins max load poisson approximation",
+    description: "Occupancy problems — birthdays, collisions, empty bins, and Poisson approximation.",
+  },
+  "/probstats/probability-paradoxes": {
+    keywords: "paradoxes st petersburg two envelopes boy girl bertrand box simpson base rate sleeping beauty",
+    description: "St. Petersburg, two envelopes, boy-or-girl and friends — where intuition breaks and why.",
   },
   "/probstats/inequalities-and-bounds": {
     keywords: "markov chebyshev jensen cauchy schwarz hoeffding chernoff union bound tail bounds",
@@ -308,6 +344,10 @@ const META: Record<string, { keywords: string; description: string }> = {
     keywords: "markov chains transition matrix stationary distribution first step analysis hitting times absorbing hh ht",
     description: "Transition matrices, stationary distributions, and first-step analysis.",
   },
+  "/probstats/gamblers-ruin-and-fair-games": {
+    keywords: "gamblers ruin fair games first step analysis difference equations ruin probability duration biased random walk risk of ruin",
+    description: "Gambler's ruin solved three ways — difference equations, martingales, and symmetry.",
+  },
   "/probstats/poisson-processes": {
     keywords: "poisson process exponential interarrival thinning superposition compound inspection paradox memoryless",
     description: "Poisson processes, thinning, compound sums, and the inspection paradox.",
@@ -317,7 +357,7 @@ const META: Record<string, { keywords: string; description: string }> = {
     description: "The reflection principle, first-passage times, and Brownian hitting problems.",
   },
   "/probstats/probability-brainteasers": {
-    keywords: "brainteasers coupon collector 100 prisoners airplane seat broken stick two envelopes buffon needle interview puzzles",
+    keywords: "brainteasers coupon collector 100 prisoners airplane seat broken stick two envelopes buffon needle puzzles",
     description: "The brainteaser canon — coupon collector, 100 prisoners, airplane seat, and more, fully solved.",
   },
   "/probstats/estimators-and-sampling": {
@@ -356,9 +396,9 @@ const META: Record<string, { keywords: string; description: string }> = {
     keywords: "monte carlo inverse transform acceptance rejection box muller cholesky importance sampling variance reduction pi",
     description: "Sampling algorithms, importance sampling, and Monte-Carlo error analysis.",
   },
-  "/probstats/interview-drills": {
-    keywords: "interview drills strategy practice problems fermi estimation market making dice games expected value communication",
-    description: "A mixed 12-problem gauntlet plus how to run a quant probability interview.",
+  "/probstats/problem-solving-drills": {
+    keywords: "drills strategy practice problems fermi estimation market making dice games expected value reasoning",
+    description: "A mixed 12-problem gauntlet plus a playbook for attacking any probability problem.",
   },
 };
 

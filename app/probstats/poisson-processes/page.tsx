@@ -14,7 +14,7 @@ export default function Page() {
         The Poisson process is the mathematics of events that arrive &ldquo;completely at random&rdquo; in continuous
         time: order flow hitting a book, trades printing, jumps in a price path, buses (allegedly) arriving. From two
         innocuous axioms — independent, stationary increments — everything follows: Poisson counts, exponential gaps,
-        the ability to split and merge streams, and a family of paradoxes that quant interviewers mine relentlessly.
+        the ability to split and merge streams, and a family of paradoxes that reward careful thinking.
       </Lead>
 
       <Callout kind="tip" title="Intuition — pure randomness in time">
@@ -24,7 +24,7 @@ export default function Page() {
           with tiny success probability, which is the Poisson limit derived in{" "}
           <A href="/probstats/common-distributions">the distribution zoo</A>. The Poisson process is this picture
           made rigorous, and its slogan is worth memorising: <em>Poisson counts in time windows, exponential gaps
-          between events, uniform positions given the count.</em> Three descriptions, one process — interview
+          between events, uniform positions given the count.</em> Three descriptions, one process — practice
           problems are usually easy in exactly one of the three.
         </P>
       </Callout>
@@ -124,7 +124,7 @@ export default function Page() {
           <MathInline>{"\\bar F(s+t) = \\bar F(s)\\bar F(t)"}</MathInline>, whose only right-continuous solutions are
           exponentials (Cauchy&rsquo;s functional equation) — the uniqueness proof is spelled out in{" "}
           <A href="/probstats/common-distributions">the distribution zoo</A>. Memorylessness is the engine of nearly
-          every interview problem below.
+          every problem below.
         </P>
       </Callout>
       <ChartFigure
@@ -268,7 +268,7 @@ print(np.corrcoef(buys, sells)[0, 1])       # ~ 0.0  (independence!)`}
         typical drawdown, and the trade open when you glance at the book is likelier to be a slow one.
       </P>
 
-      <H2>Interview problems</H2>
+      <H2>Practice problems</H2>
       <Callout kind="note" title="Problem 1 — k arrivals of A before the first B">
         <P>
           Streams A and B are independent Poisson processes with rates{" "}
@@ -326,7 +326,7 @@ print(np.corrcoef(buys, sells)[0, 1])       # ~ 0.0  (independence!)`}
           <MathInline>{"(1 - e^{-2\\mu})/2"}</MathInline>. Note it is always <em>below</em>{" "}
           <MathInline>{"1/2"}</MathInline>, approaching it as <MathInline>{"\\mu \\to \\infty"}</MathInline> — the
           even side always keeps the head start from <MathInline>{"\\mathbb{P}(N=0)"}</MathInline>. The{" "}
-          <MathInline>{"\\mathbb{E}[s^N]"}</MathInline>-at-a-special-point move recurs across interview problems;
+          <MathInline>{"\\mathbb{E}[s^N]"}</MathInline>-at-a-special-point move recurs across many problems;
           file it next to the indicator trick from{" "}
           <A href="/probstats/random-variables">random variables</A>.
         </P>

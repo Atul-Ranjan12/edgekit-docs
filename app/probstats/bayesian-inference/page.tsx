@@ -218,7 +218,7 @@ export default function Page() {
         <P>
           Every value is feasible, and the interval concentrates just above zero — exactly what the evidence plus the
           constraint warrant. The confidence procedure is calibrated <em>on average over samples</em>; the credible
-          interval is calibrated <em>for the sample you actually have</em>. Interviewers phrase it as: &ldquo;the CI
+          interval is calibrated <em>for the sample you actually have</em>. A crisp way to phrase it: &ldquo;the CI
           answers a question about the method, the credible interval answers a question about the parameter.&rdquo;
         </P>
       </Callout>
@@ -327,7 +327,7 @@ print(f"P(theta > 0.5):   {(post > 0.5).mean():.4f}")`}
         </P>
       </Callout>
 
-      <H2>Interview problems</H2>
+      <H2>Practice problems</H2>
       <Callout kind="note" title="Problem 1 — posterior for a biased coin">
         <P>
           With a uniform prior on <MathInline>{"\\theta"}</MathInline>, a coin shows 7 heads in 10 flips. Give the
@@ -373,7 +373,7 @@ print(f"P(theta > 0.5):   {(post > 0.5).mean():.4f}")`}
         </P>
         <Math>{"\\mu_1 = \\frac{0.25 \\times 0 + 1 \\times 1.2}{1.25} = 0.96, \\qquad \\theta \\mid x \\sim \\mathcal{N}(0.96,\\; 0.8)."}</Math>
         <P>
-          Sanity checks an interviewer listens for: the posterior mean lies between 0 and 1.2, closer to the data
+          Sanity checks worth stating explicitly: the posterior mean lies between 0 and 1.2, closer to the data
           (which are 4&times; more precise); the posterior variance (0.8) is smaller than <em>both</em> the
           prior&rsquo;s (4) and the data&rsquo;s (1), because precisions add.
         </P>
@@ -389,7 +389,7 @@ print(f"P(theta > 0.5):   {(post > 0.5).mean():.4f}")`}
           one observation moves the posterior mean by{" "}
           <MathInline>{"O(1/n)"}</MathInline>: with n = 100 the belief is stiff. With 2-for-2, the mean jumps from{" "}
           <MathInline>{"3/4"}</MathInline> to <MathInline>{"4/5"}</MathInline> — 5 points — because the posterior is
-          still wide. The interview point: the <em>same</em> evidence moves beliefs by an amount inversely
+          still wide. The key point: the <em>same</em> evidence moves beliefs by an amount inversely
           proportional to the information already held; anyone who re-sizes positions dramatically on one good week
           is running an n-of-5 posterior on an n-of-500 problem.
         </P>

@@ -12,7 +12,7 @@ export default function Page() {
       <H1>The distribution zoo</H1>
       <Lead>
         Every named distribution is a story about how randomness gets generated — coin flips accumulated, waiting times
-        elapsed, rare events counted, errors averaged. Interviews test the stories, not just the formulas. This chapter
+        elapsed, rare events counted, errors averaged. Good problems test the stories, not just the formulas. This chapter
         walks the whole zoo — sixteen distributions — deriving the non-obvious moments, proving the two memorylessness
         results, and tying each animal to where it appears on a trading desk.
       </Lead>
@@ -29,7 +29,7 @@ export default function Page() {
       <ChartFigure
         name="ps/distribution_zoo"
         alt="A grid of small plots showing the pmf or pdf of the major named distributions: Bernoulli, Binomial, Geometric, Poisson, Uniform, Exponential, Gamma, Beta, Normal, Lognormal, Student-t, and Pareto"
-        caption="The zoo at a glance. Discrete pmfs on top, continuous pdfs below. Every one of these is the answer to a &lsquo;which distribution models X?&rsquo; interview question for some mechanism X."
+        caption="The zoo at a glance. Discrete pmfs on top, continuous pdfs below. Every one of these is the answer to a &lsquo;which distribution models X?&rsquo; question for some mechanism X."
       />
 
       <H2>Discrete distributions</H2>
@@ -159,7 +159,7 @@ export default function Page() {
         </P>
       </Callout>
       <P>
-        Two facts do heavy interview duty. <Strong>Minimum:</Strong> for independent{" "}
+        Two facts do heavy duty in problems. <Strong>Minimum:</Strong> for independent{" "}
         <MathInline>{"X_i \\sim \\text{Exp}(\\lambda_i)"}</MathInline>,{" "}
         <MathInline>{"P(\\min_i X_i > t) = \\prod_i e^{-\\lambda_i t} = e^{-(\\sum_i \\lambda_i) t}"}</MathInline> —
         the minimum is Exponential with the <em>summed</em> rate. <Strong>Race:</Strong>{" "}
@@ -285,7 +285,7 @@ export default function Page() {
 
       <H2>The relationship map</H2>
       <P>
-        The zoo is a family tree, and interviewers love asking you to walk its edges. Bernoulli trials aggregate into
+        The zoo is a family tree, and the classic problems ask you to walk its edges. Bernoulli trials aggregate into
         the Binomial; waiting inside the same trials gives the Geometric and Negative binomial; removing replacement
         gives the Hypergeometric. Push <MathInline>{"n \\to \\infty"}</MathInline> with <MathInline>{"np"}</MathInline>{" "}
         fixed and the Binomial becomes the Poisson; let time flow continuously and the Geometric becomes the
@@ -358,7 +358,7 @@ print(s.mean(), np.median(s))   # ~1.377, ~1.000 — the mean/median wedge is re
         backtesting; the <A href="/tutorials/why-backtests-lie">gauntlet</A> exists to catch it.
       </Callout>
 
-      <H2>Interview problems</H2>
+      <H2>Practice problems</H2>
       <Callout kind="note" title="Problem 1 — Minimum of exponentials">
         <P>
           Three servers fail after independent Exponential times with rates 1, 2, and 3 per year. What is the law of

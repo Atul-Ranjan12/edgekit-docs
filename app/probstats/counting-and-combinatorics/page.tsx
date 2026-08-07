@@ -21,7 +21,7 @@ export default function Page() {
       <Callout kind="tip" title="Intuition — why counting comes first">
         <P>
           The classical definition of probability — <MathInline>{"P(A) = |A|/|\\Omega|"}</MathInline> for equally
-          likely outcomes — makes probability <em>literally</em> a counting problem. Interviewers love this territory
+          likely outcomes — makes probability <em>literally</em> a counting problem. Classic problems cluster in this territory
           because it has no formulas to hide behind: either you can decompose the outcome space cleanly or you
           cannot. The entire skill is choosing the right decomposition — ordered or unordered, with or without
           replacement, direct count or complement count — and the tools below are exactly that menu.
@@ -253,7 +253,7 @@ export default function Page() {
           conditions on the first card:{" "}
           <MathInline>{"\\frac{4}{52}\\cdot\\frac{3}{51} + \\frac{48}{52}\\cdot\\frac{4}{51} = \\frac{12 + 192}{2652} = \\frac{204}{2652} = \\frac{1}{13}"}</MathInline>.
           The symmetry way: the second card is a uniformly random card, so <MathInline>{"4/52 = 1/13"}</MathInline>.
-          Same answer, zero algebra. Interviewers deliberately set questions where the conditional route is a slog
+          Same answer, zero algebra. The best practice questions are deliberately set up so the conditional route is a slog
           and the symmetry route is one sentence.
         </P>
       </Callout>
@@ -357,11 +357,11 @@ print(f"P(derangement):  {no_fixed.mean():.4f}   (1/e = {1/np.e:.4f})")`}
           <MathInline>{"P(\\text{no ace}) = \\binom{48}{5}/\\binom{52}{5} = \\frac{1{,}712{,}304}{2{,}598{,}960} \\approx 0.6588"}</MathInline>,
           so <MathInline>{"P(\\text{at least one ace}) \\approx 0.3412"}</MathInline>. The pattern —{" "}
           <em>&ldquo;at least one&rdquo; means complement of &ldquo;none&rdquo;</em> — is the single most-used move
-          in interview counting.
+          in counting problems.
         </P>
       </Callout>
 
-      <H2>Interview problems</H2>
+      <H2>Practice problems</H2>
       <P>
         Six classics — note how often the slick answer is a complement, a symmetry, or a division by an overcount.
       </P>

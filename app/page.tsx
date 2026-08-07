@@ -206,8 +206,8 @@ export default function Home() {
               </div>
               <h2 className="mt-4 text-2xl font-bold tracking-tight text-fg">Probability &amp; statistics for quants</h2>
               <p className="mt-3 text-muted">
-                The interview-grade theory course — 23 chapters of definitions, theorems with proofs, worked examples,
-                simulations, and the classic interview problems on every topic: combinatorics to martingales, Markov
+                The intuition-first theory course — 33 chapters of definitions, theorems with proofs, worked examples,
+                simulations, and the classic problems on every topic: combinatorics to martingales, Markov
                 chains to the bootstrap.
               </p>
               <div className="mt-6 flex flex-wrap gap-3">

@@ -4,37 +4,38 @@ import { H1, H2, P, Lead, Ul, Li, A, Strong, Callout, Table } from "@/components
 import { Math, MathInline } from "@/components/Math";
 import { ChartFigure } from "@/components/ChartFigure";
 
-export const metadata: Metadata = { title: "Interview drills & strategy" };
+export const metadata: Metadata = { title: "Problem-solving drills" };
 
 export default function Page() {
   return (
     <>
-      <H1>Interview drills &amp; strategy</H1>
+      <H1>Problem-solving drills</H1>
       <Lead>
-        You have the theory — twenty-two chapters of it. This closing chapter is about deploying it under pressure: how
-        quant probability interviews actually run, a classification method that tells you which tool to reach for within
-        ten seconds, the canonical constants worth knowing cold, and a twelve-problem gauntlet spanning the whole series
-        — each solved the fast way an interviewer hopes to see <em>and</em> the systematic way that survives the
-        follow-up, with the common wrong answers called out.
+        You have the theory — twenty-two chapters of it. This closing chapter puts it under load: a general playbook for
+        attacking <em>any</em> probability problem — classify the type, name the experiment and its sample space, reach
+        for the right tool, sanity-check against limiting cases, simulate when in doubt — plus a twelve-problem gauntlet
+        drawn from every part of the series, meant to be attempted cold. Each problem is solved the fast way <em>and</em>{" "}
+        the systematic way that survives a change of parameters, with the common wrong answers called out.
       </Lead>
 
-      <Callout kind="tip" title="Intuition — how the interview actually runs">
+      <Callout kind="tip" title="Intuition — solve by method, not by memory">
         <P>
-          A quant probability interview is rarely one question; it is one <em>seed</em> question plus an escalation
-          ladder. You will be asked something classic, and the moment you answer, the interviewer changes a parameter:
-          &ldquo;and if the coin is biased?&rdquo;, &ldquo;and with three players?&rdquo;, &ldquo;and what if you can
-          reroll?&rdquo;. The seed tests whether you know the canon; the escalations test whether you solved it by{" "}
-          <em>method</em> or by memory. That is why every drill below carries two solutions: the slick one gets you
-          credit for taste, the systematic one (first-step analysis, indicators, explicit conditioning) is the machine
-          that still works when the parameters move. The candidates who fail are usually not the ones who miss the
-          answer — they are the ones who cannot show a second route to it.
+          Every classic problem in this subject is really a <em>family</em>: one seed question plus an escalation
+          ladder. Change a parameter — &ldquo;and if the coin is biased?&rdquo;, &ldquo;and with three players?&rdquo;,
+          &ldquo;and what if you can reroll?&rdquo; — and a memorised answer collapses while a method carries over. That
+          is why every drill below carries two solutions: the slick one is what taste looks like, the systematic one
+          (first-step analysis, indicators, explicit conditioning) is the machine that still works when the parameters
+          move. The real test of understanding is not reaching the answer once — it is being able to show a second route
+          to it. So after solving each drill, escalate it yourself: move a parameter and check whether your method
+          survives.
         </P>
       </Callout>
 
-      <H2>The method: classify, assume, sanity-check</H2>
+      <H2>The playbook: classify, assume, sanity-check</H2>
       <P>
-        Almost every interview problem in this subject is an instance of six patterns. Naming the pattern — out loud —
-        is the first move, because it converts a riddle into a procedure:
+        Almost every problem in this subject is an instance of six patterns. The first move — before any algebra — is
+        to name the experiment and its sample space (what, exactly, is random, and what is being asked of it), then
+        name the pattern, because naming the pattern converts a riddle into a procedure:
       </P>
       <Ul>
         <Li>
@@ -70,18 +71,18 @@ export default function Page() {
         </Li>
       </Ul>
       <P>
-        Then two habits that cost nothing and save interviews. <Strong>State assumptions aloud</Strong> — fair die,
-        independent flips, uniform seating — because half the classic &ldquo;paradoxes&rdquo; (two children, envelope
-        games) are ambiguity about the sampling mechanism, and naming the assumption converts a trap into a
-        clarification you get credit for. <Strong>Sanity-check with small cases and extremes</Strong>: does the formula
+        Then two habits that cost nothing and rescue stuck attempts. <Strong>State assumptions explicitly</Strong> —
+        fair die, independent flips, uniform seating — because half the classic &ldquo;paradoxes&rdquo; (two children,
+        envelope games) are ambiguity about the sampling mechanism, and naming the assumption converts a trap into a
+        mere clarification. <Strong>Sanity-check with small cases and extremes</Strong>: does the formula
         give the obvious answer at <MathInline>{"n = 1"}</MathInline>? At <MathInline>{"p = 0"}</MathInline> or{" "}
         <MathInline>{"p = 1"}</MathInline>? Is a probability in <MathInline>{"[0, 1]"}</MathInline>, is an expected time
         positive and larger than the trivial lower bound? A ten-second check that catches sign errors is worth more than
         speed.
       </P>
       <P>
-        Finally, know the <Strong>canonical constants</Strong>. Interviewers use them as fingerprints — quoting{" "}
-        <MathInline>{"1/e"}</MathInline> for a derangement instantly signals you have seen the structure before, and a
+        Finally, know the <Strong>canonical constants</Strong>. They are fingerprints — recognising{" "}
+        <MathInline>{"1/e"}</MathInline> in a numeric answer tells you a derangement is hiding in the structure, and a
         numeric sanity check needs numbers:
       </P>
       <Table
@@ -99,13 +100,13 @@ export default function Page() {
           ["n H_n", "≈ n ln n", "Coupon collector; 6 H₆ = 14.7 rolls to see all die faces"],
         ]}
       />
-      <Callout kind="note" title="Quant lens — the interview is a proxy for the desk">
-        These games are not hazing; they are the desk in miniature. Pricing a die game with a reroll option is pricing
-        an American option (value of optionality, exercise threshold). Being asked for a probability and then &ldquo;how
-        confident are you?&rdquo; is quoting a market: your answer is a mid, your stated uncertainty is the spread, and
-        a desk widens spreads when uncertain exactly as you should hedge your estimate. Escalating variants mimic how a
-        trade idea survives contact with changed conditions — the whole culture of{" "}
-        <A href="/tutorials/the-math-of-edge">edge thinking</A> compressed into a ten-minute exchange.
+      <Callout kind="note" title="Quant lens — these games are the desk in miniature">
+        These games are not idle puzzles; they are the desk in miniature. Pricing a die game with a reroll option is
+        pricing an American option (value of optionality, exercise threshold). Answering a probability question and
+        then asking yourself &ldquo;how confident am I?&rdquo; is quoting a market: your answer is a mid, your stated
+        uncertainty is the spread, and a desk widens spreads when uncertain exactly as you should hedge your estimate.
+        Escalating variants mimic how a trade idea survives contact with changed conditions — the whole culture of{" "}
+        <A href="/tutorials/the-math-of-edge">edge thinking</A> compressed into a page of dice and coins.
       </Callout>
 
       <H2>The gauntlet: twelve problems, two ways each</H2>
@@ -330,7 +331,7 @@ export default function Page() {
           <Strong>Systematic.</Strong> State the test: <MathInline>{"H_0: p = \\tfrac12"}</MathInline>, binomial exact
           or normal approximation with continuity correction ({" "}
           <MathInline>{"z = 99.5/50 = 1.99"}</MathInline>, immaterial at this <MathInline>{"n"}</MathInline>); and — the
-          part that earns the offer — ask <em>how the coin came to be tested</em>. If it was the most extreme of many
+          step that separates a calculation from an analysis — ask <em>how the coin came to be tested</em>. If it was the most extreme of many
           coins examined, the p-value is vacuous until corrected for selection (
           <A href="/probstats/hypothesis-testing">chapter 16</A>,{" "}
           <A href="/probstats/multiple-testing-and-paradoxes">chapter 19</A>) — the exact reason the best-looking of N
@@ -409,31 +410,37 @@ export default function Page() {
       <ChartFigure
         name="tut/kelly_curve"
         alt="Growth rate of wealth as a function of the fraction of bankroll bet, rising to a maximum at the Kelly fraction and then falling steeply through zero into negative growth"
-        caption="Long-run growth rate versus fraction of bankroll bet on a favourable game. Growth peaks at the Kelly fraction f*, is roughly flat just below it, and collapses past it — betting double-Kelly gives zero growth and beyond that ruin. The asymmetry is the interview answer to 'why bet less than Kelly': the penalty for overbetting is far worse than for underbetting."
+        caption="Long-run growth rate versus fraction of bankroll bet on a favourable game. Growth peaks at the Kelly fraction f*, is roughly flat just below it, and collapses past it — betting double-Kelly gives zero growth and beyond that ruin. The asymmetry is the answer to 'why bet less than Kelly': the penalty for overbetting is far worse than for underbetting."
       />
 
-      <H2>Communicating under uncertainty</H2>
+      <H2>Working the gauntlet: honest self-study</H2>
       <P>
-        The final skill the interview measures is how you <em>report</em>. Three habits transfer directly to the desk:
+        A problem list only builds skill if it is used honestly. Four habits turn these twelve drills — and any problem
+        set — into durable understanding:
       </P>
       <Ul>
         <Li>
-          <Strong>Answer, then confidence, then assumptions.</Strong> &ldquo;About 0.51 — exactly{" "}
-          <MathInline>{"671/1296"}</MathInline> — assuming a fair die and independent rolls.&rdquo; Point estimate
-          first; never bury the answer under the derivation.
+          <Strong>Attempt cold before reading anything.</Strong> Cover the solutions, give each problem a real attempt,
+          and write down at least the classification even when stuck. Stuck is where the playbook earns its keep: name
+          the experiment and sample space, try <MathInline>{"n = 1"}</MathInline> and{" "}
+          <MathInline>{"n = 2"}</MathInline> by hand, condition on the first step, hunt for a symmetry, a martingale, a
+          generating function. Reading a solution you have not fought for produces recognition, not ability.
         </Li>
         <Li>
-          <Strong>Distinguish what you know from what you computed.</Strong> A recalled constant (&ldquo;the answer is{" "}
-          <MathInline>{"e"}</MathInline>&rdquo;) should be flagged as recall and backed, on request, by the{" "}
-          <MathInline>{"1/n!"}</MathInline> derivation. Recall without a derivation route is where escalations kill
-          candidates.
+          <Strong>Articulate the reasoning — out loud or in writing.</Strong> &ldquo;About 0.51 — exactly{" "}
+          <MathInline>{"671/1296"}</MathInline> — assuming a fair die and independent rolls.&rdquo; Forcing the full
+          argument into sentences exposes the gaps that silently &ldquo;seeing it&rdquo; hides, and separates what you{" "}
+          <em>derived</em> from what you merely recalled. A recalled constant (&ldquo;the answer is{" "}
+          <MathInline>{"e"}</MathInline>&rdquo;) should be flagged as recall and backed by the{" "}
+          <MathInline>{"1/n!"}</MathInline> derivation — recall without a derivation route is exactly what fails when a
+          parameter moves.
         </Li>
         <Li>
           <Strong>Simulate when — and only when — it earns its keep.</Strong> Simulation is the right move to{" "}
           <em>check</em> a derived answer, to explore a variant too gnarly for closed form (three rerolls with a fee;
           pattern races between three players), or to settle an assumption dispute. It is the wrong move as a substitute
-          for the two-line argument the interviewer asked for. The strongest close: state the exact answer, then say how
-          you would verify it — and know that the verification takes five lines:
+          for the two-line argument a problem is really asking for. The strongest finish: state the exact answer, then
+          verify it — and know that the verification takes five lines:
         </Li>
       </Ul>
       <CodeBlock
@@ -467,12 +474,19 @@ print("die:", [round(die_game(k), 3) for k in (0, 1, 2)])
 # HH: ~6.0  HT: ~4.0
 # die: [3.5, ~4.25, ~4.67] -- matching the optionality recursion`}
       />
+      <P>
+        <Strong>And the fourth habit: drill for retention, not exposure.</Strong> Schedule returns to the list — a week
+        later, then a month later — and <em>re-derive</em> each answer from scratch rather than recalling it. Spaced
+        repetition of derivations, not answers, is what moves these methods from &ldquo;seen it&rdquo; to &ldquo;own
+        it.&rdquo; If you can still recall that HH takes 6 flips but can no longer produce the first-step equations or
+        the ABRACADABRA argument, the drill is not done.
+      </P>
       <Callout kind="warn" title="The wrong answers were not random">
         Look back at the twelve &ldquo;common wrong answers.&rdquo; They are five errors wearing different costumes:
         adding probabilities of non-disjoint events (Drill 1), ignoring base rates and selection (Drills 2, 10),
         confusing the question asked with a nearby easier one (Drills 8, 11, 12), mishandling conditioning (Drill 4),
-        and letting symmetry intuition answer an asymmetric question (Drills 6, 9). Interviewers reuse these five traps
-        endlessly — and so do markets: every one of them has a P&amp;L-losing twin in{" "}
+        and letting symmetry intuition answer an asymmetric question (Drills 6, 9). Problem setters reuse these five
+        traps endlessly — and so do markets: every one of them has a P&amp;L-losing twin in{" "}
         <A href="/tutorials/why-backtests-lie">backtest evaluation</A>.
       </Callout>
 

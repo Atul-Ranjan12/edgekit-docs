@@ -13,8 +13,8 @@ export default function Page() {
       <Lead>
         A Markov chain is a random process with amnesia: given the present state, the future is independent of the
         past. That one assumption buys an enormous amount of machinery — transition matrices, stationary
-        distributions, and above all <Strong>first-step analysis</Strong>, the single most-used tool in quant
-        probability interviews. This chapter builds the theory, then drills the tool on the classics: expected flips
+        distributions, and above all <Strong>first-step analysis</Strong>, the single most-used tool in applied
+        probability. This chapter builds the theory, then drills the tool on the classics: expected flips
         to HH versus HT, frogs, mazes, deuce, and a drunk near a cliff.
       </Lead>
 
@@ -216,9 +216,9 @@ def flips_to_HH():
 print(np.mean([flips_to_HH() for _ in range(200_000)]))  # ~ 6.0`}
       />
 
-      <H2>First-step analysis: the interview tool</H2>
+      <H2>First-step analysis: the essential tool</H2>
       <P>
-        Almost every Markov interview question — hitting probabilities, expected durations, win probabilities from a
+        Almost every Markov problem — hitting probabilities, expected durations, win probabilities from a
         score — yields to one move: <Strong>condition on the first step</Strong>. Let{" "}
         <MathInline>{"A \\subset S"}</MathInline> be a target set. Define the hitting probability{" "}
         <MathInline>{"h_i = \\mathbb{P}_i(\\text{hit } A)"}</MathInline> and the expected hitting time{" "}
@@ -297,7 +297,7 @@ print(np.mean([flips_to_HH() for _ in range(200_000)]))  # ~ 6.0`}
         previous section. One matrix inverse answers every hitting question about the chain at once.
       </P>
 
-      <H2>Interview problems</H2>
+      <H2>Practice problems</H2>
       <Callout kind="note" title="Problem 1 — Expected flips: HH versus HT">
         <P>
           A fair coin is flipped until the pattern HH first appears; separately, until HT first appears. Find both
@@ -332,8 +332,8 @@ print(np.mean([flips_to_HH() for _ in range(200_000)]))  # ~ 6.0`}
           (occurrences can share a flip), which forces occurrences to clump and stretches the mean gap between them;
           the general statement is the pattern-overlap (Conway leading-number) correction, and the elegant martingale
           proof of it is the ABRACADABRA argument in{" "}
-          <A href="/probstats/martingales-and-stopping">martingales &amp; optional stopping</A>. Interviewers love
-          the follow-up &ldquo;so which pattern appears <em>first</em> more often?&rdquo; — for HH vs HT it is a tie
+          <A href="/probstats/martingales-and-stopping">martingales &amp; optional stopping</A>. A classic
+          follow-up: &ldquo;so which pattern appears <em>first</em> more often?&rdquo; — for HH vs HT it is a tie
           by symmetry of the first two outcomes, which is a different question than the mean wait.
         </P>
       </Callout>
@@ -421,7 +421,7 @@ print(np.mean([flips_to_HH() for _ in range(200_000)]))  # ~ 6.0`}
           <MathInline>{"p = 1/2"}</MathInline> the answer jumps to 1 — the fair walk is recurrent (see{" "}
           <A href="/probstats/random-walks-and-brownian-motion">random walks</A>), so even a fair game against a
           barrier is eventually fatal. That discontinuity at <MathInline>{"p = 1/2"}</MathInline> is the point
-          interviewers probe.
+          worth dwelling on.
         </P>
       </Callout>
       <Callout kind="note" title="Problem 6 — Weather chain">
@@ -443,9 +443,10 @@ print(np.mean([flips_to_HH() for _ in range(200_000)]))  # ~ 6.0`}
       </Callout>
 
       <P>
-        <Strong>Next:</Strong> chains jump at clock ticks; the next chapter lets events arrive in continuous time at
-        random instants — the Poisson process, exponential interarrivals, thinning, and the waiting-time paradox.{" "}
-        <A href="/probstats/poisson-processes">Poisson processes</A>.
+        <Strong>Next:</Strong> the drunk near a cliff was a preview; the next chapter gives gambler&rsquo;s ruin its
+        own full treatment — solved three ways, by difference equations, martingales, and symmetry — and follows the
+        consequences all the way to risk of ruin.{" "}
+        <A href="/probstats/gamblers-ruin-and-fair-games">Gambler&rsquo;s ruin &amp; fair games</A>.
       </P>
     </>
   );

@@ -153,21 +153,35 @@ export const TUTORIAL_PARTS: { part: string; title: string; chapters: { slug: st
   },
 ];
 
-// The probability & statistics series — interview-grade theory, separate from the
-// applied tutorial course. Routes are /probstats/<slug>.
+// The probability & statistics series — theory built from first principles, separate
+// from the applied tutorial course. Routes are /probstats/<slug>.
 export const PROBSTATS_PARTS: { part: string; title: string; chapters: { slug: string; title: string }[] }[] = [
   {
     part: "I", title: "Probability foundations",
     chapters: [
+      { slug: "thinking-in-probability", title: "Thinking in probability" },
       { slug: "counting-and-combinatorics", title: "Counting & combinatorics" },
       { slug: "probability-axioms", title: "Axioms, conditioning & Bayes" },
       { slug: "random-variables", title: "Random variables & moments" },
+      { slug: "expectation-and-linearity", title: "Expectation & the linearity trick" },
       { slug: "common-distributions", title: "The distribution zoo" },
       { slug: "joint-distributions", title: "Joint distributions & correlation" },
     ],
   },
   {
-    part: "II", title: "Core theorems",
+    part: "II", title: "Probabilistic intuition",
+    chapters: [
+      { slug: "conditional-expectation", title: "Conditional expectation" },
+      { slug: "symmetry-and-exchangeability", title: "Symmetry & exchangeability" },
+      { slug: "transformations-of-random-variables", title: "Transformations of random variables" },
+      { slug: "generating-functions", title: "Generating functions" },
+      { slug: "geometric-probability", title: "Geometric probability" },
+      { slug: "balls-bins-and-birthdays", title: "Balls, bins & birthdays" },
+      { slug: "probability-paradoxes", title: "Probability paradoxes" },
+    ],
+  },
+  {
+    part: "III", title: "Core theorems",
     chapters: [
       { slug: "inequalities-and-bounds", title: "Inequalities & tail bounds" },
       { slug: "lln-and-clt", title: "LLN & the central limit theorem" },
@@ -176,16 +190,17 @@ export const PROBSTATS_PARTS: { part: string; title: string; chapters: { slug: s
     ],
   },
   {
-    part: "III", title: "Stochastic processes",
+    part: "IV", title: "Stochastic processes",
     chapters: [
       { slug: "markov-chains", title: "Markov chains" },
+      { slug: "gamblers-ruin-and-fair-games", title: "Gambler's ruin & fair games" },
       { slug: "poisson-processes", title: "Poisson processes" },
       { slug: "random-walks-and-brownian-motion", title: "Random walks & Brownian motion" },
       { slug: "probability-brainteasers", title: "Classic brainteasers" },
     ],
   },
   {
-    part: "IV", title: "Statistical inference",
+    part: "V", title: "Statistical inference",
     chapters: [
       { slug: "estimators-and-sampling", title: "Estimators & sampling theory" },
       { slug: "maximum-likelihood", title: "Maximum likelihood & method of moments" },
@@ -196,12 +211,12 @@ export const PROBSTATS_PARTS: { part: string; title: string; chapters: { slug: s
     ],
   },
   {
-    part: "V", title: "Statistics in practice",
+    part: "VI", title: "Statistics in practice",
     chapters: [
       { slug: "resampling-and-bootstrap", title: "Bootstrap & resampling" },
       { slug: "time-series-statistics", title: "Time-series statistics" },
       { slug: "monte-carlo-methods", title: "Simulation & Monte Carlo" },
-      { slug: "interview-drills", title: "Interview drills & strategy" },
+      { slug: "problem-solving-drills", title: "Problem-solving drills" },
     ],
   },
 ];

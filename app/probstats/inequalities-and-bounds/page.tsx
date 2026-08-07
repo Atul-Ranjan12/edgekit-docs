@@ -25,8 +25,8 @@ export default function Page() {
           the mean? Markov gives you a bound that decays like <MathInline>{"1/a"}</MathInline> — feeble, but
           unconditionally true. Add a variance and Chebyshev buys <MathInline>{"1/a^2"}</MathInline>. Add boundedness
           and Hoeffding buys <em>exponential</em> decay — the difference between &ldquo;a 10-sigma event has
-          probability at most 1%&rdquo; and &ldquo;at most <MathInline>{"10^{-22}"}</MathInline>&rdquo;. Interviewers
-          walk this ladder deliberately: they hand you minimal information and watch whether you reach for the matching
+          probability at most 1%&rdquo; and &ldquo;at most <MathInline>{"10^{-22}"}</MathInline>&rdquo;. Good prep questions
+          walk this ladder deliberately: they hand you minimal information and test whether you reach for the matching
           rung, and whether you know that each bound is <em>achieved</em> by some worst-case distribution — that
           nothing stronger is available for free.
         </P>
@@ -136,7 +136,7 @@ export default function Page() {
         caption="Jensen geometrically: for a convex function the chord lies above the curve, so averaging outputs (chord midpoint) beats applying the function to the averaged input (curve). Every vol-drag, E[1/X], and AM-GM fact is this one picture."
       />
       <P>
-        Three applications carry most of the interview weight. <Strong>Reciprocals:</Strong>{" "}
+        Three applications carry most of the practical weight. <Strong>Reciprocals:</Strong>{" "}
         <MathInline>{"x \\mapsto 1/x"}</MathInline> is convex on <MathInline>{"(0,\\infty)"}</MathInline>, so{" "}
         <MathInline>{"\\mathbb{E}[1/X] \\ge 1/\\mathbb{E}[X]"}</MathInline> — the expected reciprocal of a random
         discount factor, price relative, or waiting time always exceeds the naive plug-in.{" "}
@@ -315,7 +315,7 @@ print(f"chebyshev{cheb: .5f}")   # 2.50000  (vacuous here)`}
         any backtest statistic, ask which rung of the ladder your sample size actually supports.
       </Callout>
 
-      <H2>Interview problems</H2>
+      <H2>Practice problems</H2>
 
       <Callout kind="note" title="Problem 1 — Bound P(X ≥ 2μ)">
         <P>
@@ -336,7 +336,7 @@ print(f"chebyshev{cheb: .5f}")   # 2.50000  (vacuous here)`}
           a 2.5&times; improvement from one extra number (plain Chebyshev would give{" "}
           <MathInline>{"1/4"}</MathInline>, and wastes half its budget on the impossible lower tail). The escalation
           pattern — quote Markov, prove tightness, then upgrade when handed the variance — is exactly the
-          ladder-climbing an interviewer is probing for.
+          ladder-climbing these problems are built to exercise.
         </P>
       </Callout>
 
@@ -355,7 +355,7 @@ print(f"chebyshev{cheb: .5f}")   # 2.50000  (vacuous here)`}
           exact answer is the truth; the CLT is a superb approximation here (symmetric, thin-tailed summands, decent{" "}
           <MathInline>{"n"}</MathInline>) but carries no guarantee; Hoeffding is 5&times; loose but is a{" "}
           <em>certificate</em> valid for every bounded distribution and every <MathInline>{"n"}</MathInline>. Knowing
-          which of the three to reach for — and saying so unprompted — is the answer the interviewer actually grades.
+          which of the three to reach for — and saying so unprompted — is the real mark of understanding.
         </P>
       </Callout>
 

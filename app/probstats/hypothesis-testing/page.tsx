@@ -15,8 +15,8 @@ export default function Page() {
         strategy&rsquo;s positive mean return — is signal or noise. This chapter builds the Neyman&ndash;Pearson
         framework properly: what a p-value is (and the catalogue of things it is not), the z and t machinery, the
         chi-square and F families, the exact duality between confidence intervals and tests, power and sample-size
-        arithmetic, and why peeking at your data inflates false positives. Every quant interview touches this
-        material, and every backtest silently runs it.
+        arithmetic, and why peeking at your data inflates false positives. Every corner of quantitative work
+        touches this material, and every backtest silently runs it.
       </Lead>
 
       <Callout kind="tip" title="Intuition — a test is an asymmetric bet against a null">
@@ -108,7 +108,7 @@ export default function Page() {
         caption="P-values under the null are exactly Uniform(0,1) — the flat histogram. Under a true effect they concentrate near zero; the fraction below alpha is the test's power. A histogram of many p-values that is flat tells you your alternatives are (collectively) not there."
       />
       <P>
-        Because the p-value is the most misused number in applied statistics, interviews probe the failure modes
+        Because the p-value is the most misused number in applied statistics, it pays to probe the failure modes
         directly. The catalogue:
       </P>
       <Table
@@ -166,8 +166,8 @@ export default function Page() {
           <MathInline>{"p \\approx 0.057"}</MathInline>; the exact two-sided binomial p-value is{" "}
           <MathInline>{"2\\,\\mathbb{P}(X \\ge 60) \\approx 0.057"}</MathInline>. The verdict sits exactly on the
           conventional boundary — which is itself the lesson: 60/100 is <em>borderline</em> evidence, and anyone
-          declaring the coin biased with confidence from this sample is overclaiming. (Interviewers love to follow
-          with: &ldquo;how many flips to be sure?&rdquo; — that is the power section below.)
+          declaring the coin biased with confidence from this sample is overclaiming. (The natural follow-up —
+          &ldquo;how many flips to be sure?&rdquo; — is the power section below.)
         </P>
       </Callout>
 
@@ -352,7 +352,7 @@ print(f"reject if peeking:      {ever / n_paths:.3f}")      # ~0.28 -- 5x inflat
         the effect big enough to matter?&rdquo;. Report effect sizes with intervals, not verdicts.
       </P>
 
-      <H2>Interview problems</H2>
+      <H2>Practice problems</H2>
       <Callout kind="note" title="Problem 1 — interpret p = 0.04">
         <P>
           A backtest of a signal yields p = 0.04 against the no-edge null. Your PM asks: &ldquo;so there&rsquo;s a 96%
@@ -381,7 +381,7 @@ print(f"reject if peeking:      {ever / n_paths:.3f}")      # ~0.28 -- 5x inflat
           bias, not conclusive.&rdquo; Follow-up: to reliably detect a coin with p = 0.6 (80% power, 5% level),{" "}
           <MathInline>{"n = \\big((1.96 + 0.84)\\,\\sigma/\\delta\\big)^2"}</MathInline> with{" "}
           <MathInline>{"\\delta = 0.1"}</MathInline>, <MathInline>{"\\sigma \\approx 0.5"}</MathInline> per flip:{" "}
-          <MathInline>{"n \\approx (2.80 \\times 5)^2 = 196"}</MathInline> flips. The slick check interviewers want:
+          <MathInline>{"n \\approx (2.80 \\times 5)^2 = 196"}</MathInline> flips. The slick closing check:
           the observed 2-sigma result is exactly what a <em>fair</em> coin produces one time in twenty.
         </P>
       </Callout>

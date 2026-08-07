@@ -16,7 +16,7 @@ export default function Page() {
         <em> how fast</em> and <em>in what shape</em>: errors shrink like{" "}
         <MathInline>{"1/\\sqrt{n}"}</MathInline> and are asymptotically Gaussian, which is why t-stats, confidence
         intervals, and Sharpe-ratio standard errors look the way they do. This chapter states both precisely, proves
-        what can be proved at this level, and — just as important for interviews — maps out exactly when the CLT{" "}
+        what can be proved at this level, and — just as important in practice — maps out exactly when the CLT{" "}
         <em>fails</em>: fat tails, dependence, and non-identical terms.
       </Lead>
 
@@ -190,8 +190,8 @@ export default function Page() {
       <Math>{"\\mathbb{P}(S \\ge 380) \\approx \\mathbb{P}\\Big(Z > \\tfrac{379.5 - 350}{17.08}\\Big) = \\mathbb{P}(Z > 1.727) \\approx 4.2\\%."}</Math>
       <P>
         Skipping the correction gives <MathInline>{"\\mathbb{P}(Z > 1.756) \\approx 4.0\\%"}</MathInline> — small here,
-        but for coin-flip problems near the mean the half-unit shift is often the difference between a right and wrong
-        interview answer.
+        but for coin-flip problems near the mean the half-unit shift is often the difference between a right and a wrong
+        answer.
       </P>
       <ChartFigure
         name="tut/clt_sampling"
@@ -238,7 +238,7 @@ export default function Page() {
 
       <H2>When the CLT fails</H2>
       <P>
-        Interviewers love this direction, and markets live in it. The CLT has three hypotheses — finite variance,
+        Good prep questions push in this direction, and markets live in it. The CLT has three hypotheses — finite variance,
         independence, identical distribution — and each one fails in a characteristic, tradable way.
       </P>
       <P>
@@ -326,7 +326,7 @@ print(f"AR(1) rho=0.5: variance inflation = {ratio:.2f}   (theory: 3.00)")`}
         </P>
       </Callout>
 
-      <H2>Interview problems</H2>
+      <H2>Practice problems</H2>
       <Callout kind="note" title="Problem 1 — 5,100 heads in 10,000 flips: fair coin?">
         <P>
           A coin lands heads 5,100 times in 10,000 flips. Roughly how likely is a deviation this large for a fair
@@ -340,7 +340,7 @@ print(f"AR(1) rho=0.5: variance inflation = {ratio:.2f}   (theory: 3.00)")`}
           <MathInline>{"\\mathbb{P}(X \\ge 5100) \\approx \\mathbb{P}(Z > \\tfrac{5099.5 - 5000}{50}) = \\mathbb{P}(Z > 1.99) \\approx 2.3\\%"}</MathInline>,
           or <MathInline>{"\\approx 4.6\\%"}</MathInline> two-sided. Borderline: a fair coin does this one time in
           twenty-odd, so it is weak evidence of bias, not proof — exactly the p-value conversation of{" "}
-          <A href="/probstats/hypothesis-testing">hypothesis testing</A>. The interviewer&rsquo;s follow-up is usually
+          <A href="/probstats/hypothesis-testing">hypothesis testing</A>. The natural follow-up is
           &ldquo;and 51,000 in 100,000?&rdquo; — now the same 51% rate is{" "}
           <MathInline>{"+2000/\\sqrt{25{,}000} \\approx 6.3\\sigma"}</MathInline>: the <em>rate</em> deviation matters
           through <MathInline>{"\\sqrt{n}"}</MathInline>, and what was noise at ten thousand flips is near-certain bias

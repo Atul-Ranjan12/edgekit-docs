@@ -15,8 +15,8 @@ export default function Page() {
         write down the probability of the data as a function of the parameter, and pick the parameter that makes what
         you saw least surprising. It is invariant, asymptotically normal, and asymptotically efficient — it attains
         the Cramér&ndash;Rao floor in the limit. But it has famous failure modes (the uniform, mixtures), and its
-        humbler cousin, the method of moments, is often the right first move. Interviews test the derivations, the
-        one non-regular case, and the asymptotics.
+        humbler cousin, the method of moments, is often the right first move. Mastery means knowing the derivations,
+        the one non-regular case, and the asymptotics.
       </Lead>
 
       <Callout kind="tip" title="Intuition — likelihood is probability read backwards">
@@ -38,7 +38,7 @@ export default function Page() {
       <P>
         The regular-case recipe: write <MathInline>{"\\ell(\\theta)"}</MathInline>, set the <Strong>score</Strong>{" "}
         <MathInline>{"\\ell'(\\theta) = 0"}</MathInline>, solve, and check the second derivative is negative. The five
-        derivations below cover almost every interview.
+        derivations below cover almost every case you will meet.
       </P>
       <P>
         <Strong>Bernoulli(<MathInline>{"p"}</MathInline>).</Strong> With <MathInline>{"k = \\sum x_i"}</MathInline>{" "}
@@ -216,7 +216,7 @@ export default function Page() {
 
       <H2>When likelihood breaks</H2>
       <P>
-        The regularity conditions are not decoration; each failure mode is a known interview follow-up.
+        The regularity conditions are not decoration; each failure mode is a classic follow-up question.
       </P>
       <Ul>
         <Li>
@@ -282,7 +282,7 @@ print(f"E[(n+1)/n * max] = {((n + 1) / n * mx).mean():.4f}  (bias-corrected)")`}
         order <MathInline>{"1/n"}</MathInline>, and it does not matter asymptotically.
       </P>
 
-      <H2>Interview problems</H2>
+      <H2>Practice problems</H2>
       <Callout kind="note" title="Problem 1 — Uniform MLE vs method of moments">
         <P>
           For Uniform<MathInline>{"[0,\\theta]"}</MathInline>, compare the MLE{" "}
@@ -349,7 +349,7 @@ print(f"E[(n+1)/n * max] = {((n + 1) / n * mx).mean():.4f}  (bias-corrected)")`}
           biased. Why does anyone prefer it to <MathInline>{"s^2"}</MathInline>?
         </P>
         <P>
-          <Strong>Solution.</Strong> Three reasons, in the order an interviewer wants. (1){" "}
+          <Strong>Solution.</Strong> Three reasons, in ascending depth. (1){" "}
           <Strong>MSE:</Strong>{" "}
           <MathInline>{"\\operatorname{MSE}(\\hat\\sigma^2) = \\tfrac{2n-1}{n^2}\\sigma^4 < \\tfrac{2}{n-1}\\sigma^4 = \\operatorname{MSE}(s^2)"}</MathInline>{" "}
           for all <MathInline>{"n"}</MathInline> — the bias buys more variance than it costs (and{" "}

@@ -100,7 +100,7 @@ export default function Page() {
       <H2>The Gauss&ndash;Markov theorem</H2>
       <P>
         When is OLS not just <em>a</em> line but the <em>best</em> one? The assumptions must be stated exactly —
-        interviews and referee reports both live in the gap between the folklore version and the real one. For the
+        the hardest questions live in the gap between the folklore version and the real one. For the
         model <MathInline>{"y = X\\beta + \\varepsilon"}</MathInline>:
       </P>
       <Ul>
@@ -189,7 +189,7 @@ export default function Page() {
           <MathInline>{"x_2"}</MathInline> on <MathInline>{"x_1"}</MathInline>. The bias vanishes only if the omitted
           variable is irrelevant (<MathInline>{"\\beta_2 = 0"}</MathInline>) or uncorrelated with the included one
           (<MathInline>{"\\delta_{21} = 0"}</MathInline>). The sign is the product of the two signs — which is why
-          interviewers can ask you to reason out the <em>direction</em> of a bias without any numbers.
+          you can reason out the <em>direction</em> of a bias without any numbers.
         </P>
       </Callout>
       <Table
@@ -325,7 +325,7 @@ print(f"noisy slope {b_att:.3f}   attenuation formula {beta1 / 1.25:.3f}")`}
         </P>
       </Callout>
 
-      <H2>Interview problems</H2>
+      <H2>Practice problems</H2>
       <Callout kind="note" title="Problem 1 — regress y on x, then x on y">
         <P>
           The slope of y on x is <MathInline>{"b_{yx}"}</MathInline>; of x on y is{" "}

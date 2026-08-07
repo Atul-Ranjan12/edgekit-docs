@@ -15,7 +15,7 @@ export default function Page() {
         of objects: the CDF, the density or mass function, the quantile function, and the moments. This chapter
         builds each one, proves the workhorse identities — linearity of expectation, LOTUS, the tail-sum formula,
         the change-of-variables rule, the normal MGF — and finishes with the indicator-variable method, the single
-        most valuable trick in quant interviews.
+        most valuable trick in quant probability.
       </Lead>
 
       <Callout kind="tip" title="Intuition — the object is the distribution, not the number">
@@ -196,7 +196,7 @@ export default function Page() {
         </P>
         <Math>{"\\mathbb{E}[X] = \\sum_{k \\ge 1} (1-p)^{k-1} = \\frac{1}{1 - (1-p)} = \\frac{1}{p}."}</Math>
         <P>
-          No differentiation of power series, no algebra. Interviewers specifically reward the tail-sum route —
+          No differentiation of power series, no algebra. The tail-sum route is worth internalising —
           it also cracks &ldquo;expected maximum of dice&rdquo; (Problem 2 below) and any problem where{" "}
           <MathInline>{"P(X \\ge k)"}</MathInline> is easier than <MathInline>{"P(X = k)"}</MathInline>.
         </P>
@@ -236,7 +236,7 @@ export default function Page() {
           <MathInline>{"\\operatorname{Var}(X) = \\tfrac{91}{6} - \\tfrac{49}{4} = \\tfrac{35}{12} \\approx 2.917"}</MathInline>,{" "}
           <MathInline>{"\\sigma \\approx 1.71"}</MathInline>. For the sum of two independent dice: mean 7, variance{" "}
           <MathInline>{"35/6"}</MathInline> — add means always, add variances because independent. Memorise{" "}
-          <MathInline>{"35/12"}</MathInline>; dice problems are interview furniture.
+          <MathInline>{"35/12"}</MathInline>; dice problems are standard practice furniture.
         </P>
       </Callout>
 
@@ -357,7 +357,7 @@ empty_frac = np.array([m - len(np.unique(row)) for row in boxes]).mean() / m
 print(f"empty fraction  = {empty_frac:.4f}   ((1-1/m)^m = {(1 - 1/m)**m:.4f}, 1/e = {1/np.e:.4f})")`}
       />
 
-      <H2>Interview problems</H2>
+      <H2>Practice problems</H2>
       <P>
         Five classics of expectation — each has a grind-it-out route and a slick route; lead with the slick one.
       </P>
@@ -384,7 +384,7 @@ print(f"empty fraction  = {empty_frac:.4f}   ((1-1/m)^m = {(1 - 1/m)**m:.4f}, 1/
         </P>
         <Math>{"\\mathbb{E}[M] = \\sum_{k=1}^{6} \\Big(1 - \\Big(\\frac{k-1}{6}\\Big)^2\\Big) = 6 - \\frac{0+1+4+9+16+25}{36} = 6 - \\frac{55}{36} = \\frac{161}{36} \\approx 4.47."}</Math>
         <P>
-          Sanity checks an interviewer wants to hear: above 3.5, below 6, and by the symmetry{" "}
+          Sanity checks worth running: above 3.5, below 6, and by the symmetry{" "}
           <MathInline>{"\\min + \\max = X_1 + X_2"}</MathInline>,{" "}
           <MathInline>{"\\mathbb{E}[\\min] = 7 - \\tfrac{161}{36} = \\tfrac{91}{36} \\approx 2.53"}</MathInline> —
           two answers for one. The CDF-of-the-max move generalises to any number of dice and to{" "}
@@ -451,9 +451,9 @@ print(f"empty fraction  = {empty_frac:.4f}   ((1-1/m)^m = {(1 - 1/m)**m:.4f}, 1/
       </Callout>
 
       <P>
-        <Strong>Next:</Strong> with the machinery in place, meet the cast — Bernoulli to Pareto, each with its
-        story, moments, and finance habitat.{" "}
-        <A href="/probstats/common-distributions">The distribution zoo</A>.
+        <Strong>Next:</Strong> the indicator method you just met deserves a chapter of its own — linearity of
+        expectation as a first-class problem-solving tool, with the classic problems it demolishes.{" "}
+        <A href="/probstats/expectation-and-linearity">Expectation &amp; the linearity trick</A>.
       </P>
     </>
   );

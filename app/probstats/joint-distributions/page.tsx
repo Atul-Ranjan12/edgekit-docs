@@ -334,7 +334,7 @@ print(s.var(), within + between)        # both ~0.0900 = 0.30^2`}
         <A href="/tutorials/risk-management">Risk management</A>.
       </Callout>
 
-      <H2>Interview problems</H2>
+      <H2>Practice problems</H2>
 
       <Callout kind="note" title="Problem 1 — E[X | X + Y]">
         <P>
@@ -350,7 +350,7 @@ print(s.var(), within + between)        # both ~0.0900 = 0.30^2`}
         </P>
         <Math>{"\\mathbb{E}[X \\mid X + Y = s] = \\frac{s}{2},"}</Math>
         <P>
-          with no distribution needed — the answer an interviewer wants in one breath. Generalisation: for{" "}
+          with no distribution needed — an answer you should be able to give in one breath. Generalisation: for{" "}
           <MathInline>{"n"}</MathInline> iid terms,{" "}
           <MathInline>{"\\mathbb{E}[X_1 \\mid \\sum_{i=1}^n X_i = s] = s/n"}</MathInline>. The grinding alternative
           (write the joint density, condition, integrate) takes ten minutes and works only for named distributions;
@@ -371,7 +371,7 @@ print(s.var(), within + between)        # both ~0.0900 = 0.30^2`}
         </P>
         <Math>{"\\operatorname{Corr}(X, X+Y) = \\frac{\\sigma^2}{\\sigma \\cdot \\sigma\\sqrt{2}} = \\frac{1}{\\sqrt{2}} \\approx 0.707."}</Math>
         <P>
-          Follow-up the interviewer is holding: with <MathInline>{"n"}</MathInline> terms,{" "}
+          The natural follow-up: with <MathInline>{"n"}</MathInline> terms,{" "}
           <MathInline>{"\\operatorname{Corr}(X_1, \\sum_1^n X_i) = 1/\\sqrt{n}"}</MathInline>. This is why a single
           asset correlates <MathInline>{"1/\\sqrt{n}"}</MathInline> with an equal-weight basket containing it, and why
           an index component can look &ldquo;highly correlated with the market&rdquo; on no signal at all — a trap in
@@ -446,10 +446,10 @@ print(s.var(), within + between)        # both ~0.0900 = 0.30^2`}
       </Callout>
 
       <P>
-        <Strong>Next:</Strong> exact distributions are a luxury; often all you have is a mean and a variance, and you
-        still need to bound the probability of disaster. Markov, Chebyshev, Jensen, Hoeffding — the art of saying
-        something rigorous with almost no assumptions.{" "}
-        <A href="/probstats/inequalities-and-bounds">Inequalities &amp; tail bounds</A>.
+        <Strong>Next:</Strong> the conditional means computed above deserve to be first-class objects —{" "}
+        <MathInline>{"\\mathbb{E}[X \\mid Y]"}</MathInline> as a random variable in its own right, with the tower
+        rule, the projection picture, and the variance decomposition.{" "}
+        <A href="/probstats/conditional-expectation">Conditional expectation</A>.
       </P>
     </>
   );

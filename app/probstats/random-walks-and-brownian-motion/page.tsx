@@ -15,12 +15,12 @@ export default function Page() {
         exhibit recurrence, first passages, reflection symmetry, and the shockingly lopsided arcsine law. Rescale it
         and it becomes Brownian motion, the continuous backbone of every diffusion model of prices. This chapter
         derives the walk&rsquo;s classical results, passes to the limit, and works the barrier-hitting formulas that
-        quant interviews ask about stop-losses in disguise.
+        are really questions about stop-losses in disguise.
       </Lead>
 
       <Callout kind="tip" title="Intuition — one walk, three questions">
         <P>
-          Everything here is about a fair coin&rsquo;s running sum, and interviews recycle three questions about it.{" "}
+          Everything here is about a fair coin&rsquo;s running sum, and three questions about it keep recurring.{" "}
           <em>Does it come back?</em> (Recurrence — yes in 1D, barely; no in 3D.) <em>When does it first reach a
           level?</em> (First passage — the reflection principle counts the paths.) <em>Where has it spent its
           time?</em> (The arcsine law — almost never half-and-half.) Each answer transfers verbatim to Brownian
@@ -268,7 +268,7 @@ print(2*(S[:, -1] > a).mean() + (S[:, -1] == a).mean())  # reflection formula`}
         caption="Geometric Brownian motion — exp of a drifted BM — is where these hitting results earn money: barrier-option knock-out probabilities, stop-loss survival curves, and drawdown distributions are all first-passage calculations on the log-price."
       />
 
-      <H2>Interview problems</H2>
+      <H2>Practice problems</H2>
       <Callout kind="note" title="Problem 1 — Does the walk return to zero?">
         <P>
           A fair simple random walk starts at 0. What is the probability it eventually returns to 0? What about the
@@ -321,7 +321,7 @@ print(2*(S[:, -1] > a).mean() + (S[:, -1] == a).mean())  # reflection formula`}
           <Strong><MathInline>{"p = 2/3"}</MathInline></Strong> — the general{" "}
           <MathInline>{"b/(a+b)"}</MathInline> with <MathInline>{"a = 1, b = 2"}</MathInline>. Then{" "}
           <MathInline>{"W_t^2 - t"}</MathInline> gives{" "}
-          <MathInline>{"\\mathbb{E}[\\tau] = ab = 2"}</MathInline>. Sanity checks interviewers reward: the answer
+          <MathInline>{"\\mathbb{E}[\\tau] = ab = 2"}</MathInline>. Sanity checks worth running: the answer
           depends only on the barrier <em>ratio</em> (BM is scale-invariant:{" "}
           <MathInline>{"c^{-1}W_{c^2 t}"}</MathInline> is again BM), and as{" "}
           <MathInline>{"b \\to \\infty"}</MathInline>, <MathInline>{"p \\to 1"}</MathInline> — with the lower barrier
@@ -372,7 +372,7 @@ print(2*(S[:, -1] > a).mean() + (S[:, -1] == a).mean())  # reflection formula`}
 
       <P>
         <Strong>Next:</Strong> the tools are assembled — counting, conditioning, indicators, martingales, walks. Now
-        the victory lap: the classic brainteasers every quant interview recycles, each solved fast and solved
+        the victory lap: the classic brainteasers of the quant canon, each solved fast and solved
         rigorously. <A href="/probstats/probability-brainteasers">Probability brainteasers</A>.
       </P>
     </>

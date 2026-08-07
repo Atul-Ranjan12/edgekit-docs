@@ -28,7 +28,7 @@ export default function Page() {
           <MathInline>{"\\theta"}</MathInline>. Because the data are random, <MathInline>{"T"}</MathInline> has its own
           distribution — the <Strong>sampling distribution</Strong> — and every question about estimation quality is a
           question about that distribution: where is it centred, how wide is it, what shape does it take as{" "}
-          <MathInline>{"n"}</MathInline> grows. The single most common interview failure is treating an estimate as a
+          <MathInline>{"n"}</MathInline> grows. The single most common conceptual failure is treating an estimate as a
           number rather than a draw.
         </P>
       </Callout>
@@ -120,7 +120,7 @@ export default function Page() {
           <MathInline>{"\\mathbb{E}[s] < \\sigma"}</MathInline>: the sample standard deviation systematically{" "}
           <em>understates</em> volatility. This is Jensen&rsquo;s inequality for the strictly concave square root (see{" "}
           <A href="/probstats/inequalities-and-bounds">Jensen</A>). Under normality the exact correction is known
-          (about <MathInline>{"1 + 1/(4n)"}</MathInline>), but the interview point is the direction and the reason.
+          (about <MathInline>{"1 + 1/(4n)"}</MathInline>), but the point to internalise is the direction and the reason.
         </P>
       </Callout>
 
@@ -305,7 +305,7 @@ s = np.sqrt(ss / (n - 1))
 print(f"E[s] = {s.mean():.4f} < sigma = {np.sqrt(sigma2):.1f}   (Jensen)")`}
       />
 
-      <H2>Interview problems</H2>
+      <H2>Practice problems</H2>
       <Callout kind="note" title="Problem 1 — The three divisors">
         <P>
           For normal data, compare the MSE of <MathInline>{"S_c = c\\sum_i (X_i - \\bar X)^2"}</MathInline> as an
@@ -324,7 +324,7 @@ print(f"E[s] = {s.mean():.4f} < sigma = {np.sqrt(sigma2):.1f}   (Jensen)")`}
           <MathInline>{"c^{\\star} = \\tfrac{n-1}{2(n-1) + (n-1)^2} = \\tfrac{1}{n+1}"}</MathInline>. Plugging in:{" "}
           <MathInline>{"\\operatorname{MSE} = \\tfrac{2}{n-1}\\sigma^4"}</MathInline> for the unbiased choice,{" "}
           <MathInline>{"\\tfrac{2n-1}{n^2}\\sigma^4"}</MathInline> for the MLE, and{" "}
-          <MathInline>{"\\tfrac{2}{n+1}\\sigma^4"}</MathInline> for the optimum. The interviewer&rsquo;s point:
+          <MathInline>{"\\tfrac{2}{n+1}\\sigma^4"}</MathInline> for the optimum. The lesson:
           unbiasedness costs MSE, and you should know <em>why</em> each divisor exists.
         </P>
       </Callout>
@@ -396,7 +396,7 @@ print(f"E[s] = {s.mean():.4f} < sigma = {np.sqrt(sigma2):.1f}   (Jensen)")`}
           <MathInline>{"\\tfrac{\\pi}{2}\\cdot\\tfrac{\\sigma^2}{n} \\approx 1.57\\,\\sigma^2/n"}</MathInline> versus{" "}
           <MathInline>{"\\sigma^2/n"}</MathInline> for the mean: the median is only{" "}
           <MathInline>{"2/\\pi \\approx 64\\%"}</MathInline> efficient — you throw away a third of your data by using
-          it. The twist an interviewer wants: under fat tails the ranking flips (for the Cauchy the mean does not even
+          it. The twist worth knowing: under fat tails the ranking flips (for the Cauchy the mean does not even
           converge — see <A href="/probstats/lln-and-clt">when the CLT fails</A>), which is why robust statistics
           exist and why the &ldquo;right&rdquo; estimator depends on the tail model.
         </P>

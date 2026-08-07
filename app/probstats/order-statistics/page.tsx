@@ -63,7 +63,7 @@ export default function Page() {
           (Two draws in the sliver has probability of order <MathInline>{"(dx)^2"}</MathInline> — negligible. This
           &ldquo;one here, count the rest&rdquo; pattern is the same combinatorial move as{" "}
           <A href="/probstats/counting-and-combinatorics">stars and bars</A>, and it is worth being able to reproduce
-          it in an interview in one line.)
+          it from scratch in one line.)
         </P>
       </Callout>
       <P>
@@ -152,7 +152,7 @@ export default function Page() {
       <H2>How big is the maximum? Gaussian extremes</H2>
       <P>
         For uniforms the maximum crawls toward the endpoint. For unbounded distributions the question is <em>how
-        fast</em> the maximum grows, and for Gaussians there is a clean, interview-favourite answer.
+        fast</em> the maximum grows, and for Gaussians there is a clean, classic answer.
       </P>
       <Callout kind="tip" title="Heuristic derivation — E[max] of n standard normals ≈ √(2 ln n)">
         <P>
@@ -272,7 +272,7 @@ records = (x >= np.maximum.accumulate(x, axis=1)).sum(axis=1)
 print(f"records in {n} draws: {records.mean():.3f}  (H_100 = {sum(1/i for i in range(1, n+1)):.3f})")`}
       />
 
-      <H2>Interview problems</H2>
+      <H2>Practice problems</H2>
       <Callout kind="note" title="Problem 1 — expected max of two (and three) uniforms">
         <P>
           <MathInline>{"X, Y \\sim U(0,1)"}</MathInline> independent. Find{" "}
@@ -288,7 +288,7 @@ print(f"records in {n} draws: {records.mean():.3f}  (H_100 = {sum(1/i for i in r
           <MathInline>{"n/(n+1)"}</MathInline> for the max of <MathInline>{"n"}</MathInline>. Worth adding unprompted:{" "}
           <MathInline>{"\\mathbb{E}[\\min] = 1/(n+1)"}</MathInline>, and{" "}
           <MathInline>{"\\mathbb{E}[\\max] + \\mathbb{E}[\\min] = 1"}</MathInline> by the symmetry{" "}
-          <MathInline>{"x \\mapsto 1 - x"}</MathInline> — a one-line sanity check interviewers notice.
+          <MathInline>{"x \\mapsto 1 - x"}</MathInline> — a one-line sanity check worth making a habit.
         </P>
       </Callout>
       <Callout kind="note" title="Problem 2 — expected number of records">
