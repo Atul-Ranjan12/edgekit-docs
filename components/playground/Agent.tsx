@@ -115,7 +115,7 @@ function Protocol() {
 }
 
 function Conversation() {
-  const { chat, chats, live, liveCode, agentBusy, agentError, conn, models, busy, gates, run, dev, fast, fastModels, researching } = useLab();
+  const { chat, chats, live, liveCode, agentBusy, agentError, conn, models, busy, gates, run, dev, fast, fastModels, researching, ask } = useLab();
   const [text, setText] = useState(""), [quick, setQuick] = useState(false);
   const useFast = quick && !!fast;
   useEffect(() => { if (fast && !fastModels.length) listModels(fast).then((m) => lab.set({ fastModels: m }), () => {}); }, [fast, fastModels.length]);
@@ -135,7 +135,11 @@ function Conversation() {
     el.style.height = "auto";
     el.style.height = `${el.scrollHeight}px`;
   }, [text]);
-  const send = (t: string) => { if (t.trim() && !agentBusy) { stick.current = true; setText(""); void lab.send(t, { quick: useFast }); } };
+  const send = (t: string) => {
+    if (!t.trim()) return;
+    if (ask) { stick.current = true; setText(""); lab.answer(t); } // the agent is waiting on a question: this is the answer
+    else if (!agentBusy) { stick.current = true; setText(""); void lab.send(t, { quick: useFast }); }
+  };
   const pick = (model: string) => {
     const next = { ...conn!, model };
     writeKeys({ conn: next });
@@ -181,6 +185,20 @@ function Conversation() {
         {agentError && <p role="alert" className="rounded-md border border-danger/40! px-3 py-2 text-xs leading-5 text-danger">{agentError}</p>}
         <div ref={end} />
       </div>
+      {ask && (
+        <div role="group" aria-label="The agent is asking you" className="max-h-[50%] shrink-0 overflow-y-auto border-t border-accent/50! bg-accent-soft/50 p-3">
+          <p className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-accent">(Your call)</p>
+          <p className="mt-1 text-[13px] font-medium leading-5 text-fg">{ask.question}</p>
+          <div className="mt-2 grid gap-1.5">
+            {ask.options.map((o, i) => (
+              <button key={o.label} type="button" onClick={() => { stick.current = true; lab.answer(o.detail ? o.label + ": " + o.detail : o.label); }} className="rounded-md border border-border bg-bg px-3 py-2 text-left transition hover:border-accent!">
+                <span className="text-[13px] font-medium text-fg">{o.label}{i === 0 && <span className="ml-2 font-mono text-[10px] font-normal text-accent">suggested</span>}</span>
+                {o.detail && <span className="mt-0.5 block text-xs leading-5 text-muted">{o.detail}</span>}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       <form className="shrink-0 border-t border-border p-3" onSubmit={(e) => { e.preventDefault(); send(text); }}>
         <div className="mb-2 flex flex-wrap items-center gap-1.5">
           <button type="button" className={chip} disabled={!idle || !dev} onClick={() => void lab.runAndShow()}>Backtest</button>
@@ -195,13 +213,14 @@ function Conversation() {
         </div>
         <div className="flex items-end gap-2 rounded-lg border border-border px-3 py-2.5 focus-within:border-accent!">
           <span aria-hidden className="pb-px font-mono text-[13px] text-accent">›</span>
-          <textarea ref={ta} aria-label="Message the agent" rows={1} value={text} placeholder="Describe a strategy, or ask about a result" onChange={(e) => setText(e.target.value)}
+          <textarea ref={ta} aria-label="Message the agent" rows={1} value={text} placeholder={ask ? "Or type your own answer" : "Describe a strategy, or ask about a result"} onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(text); } }}
             className="max-h-[40vh] min-h-5 flex-1 resize-none overflow-y-auto bg-transparent text-[13px] leading-5 text-fg outline-none placeholder:text-muted" />
           {fast && fast.model !== conn!.model && !agentBusy && (
             <button type="button" role="switch" aria-checked={quick} onClick={() => setQuick(!quick)} title={`Answer the next message with the fast AI (${fast.model}) instead of ${conn!.model}. Good for quick questions.`}
               className={`rounded-md border px-2 py-1 font-mono text-[11px] transition ${quick ? "border-accent! bg-accent-soft text-accent" : "border-border text-muted hover:text-fg"}`}>⚡ Fast</button>
           )}
+          {ask && text.trim() ? <button className="rounded-md bg-accent px-2.5 py-1 text-xs font-semibold text-accent-fg">Answer</button> : null}
           {agentBusy ? <button type="button" onClick={() => lab.stopAgent()} className="rounded-md border border-border-strong! px-2.5 py-1 text-xs text-fg">Stop</button>
             : <button disabled={!text.trim()} className="rounded-md bg-accent px-2.5 py-1 text-xs font-semibold text-accent-fg disabled:opacity-40">Send</button>}
         </div>
@@ -211,12 +230,14 @@ function Conversation() {
 }
 
 const DOING: Record<string, string> = {
+  set_costs: "Setting costs", set_dates: "Setting the dates", set_account: "Setting the account", ask_user: "Waiting for your answer",
   research: "Researching", find_sources: "Searching for sources", read_page: "Reading the page", remember: "Saving to memory", simulate_account: "Simulating the account",
   lab_notebook: "Reading the notebook", market_anatomy: "Measuring the market", set_market: "Loading the market", propose_hypothesis: "Writing down the rules", write_plan: "Writing the trade plan",
   write_strategy: "Writing strategy.py", edit_strategy: "Editing strategy.py", run_backtest: "Running the backtest", run_gauntlet: "Running the gauntlet", conclude: "Writing the verdict",
   inspect_trades: "Reading the trades", show_on_chart: "Moving the chart", replay: "Starting the replay", open_report: "Opening the report",
 };
 const DID: Record<string, string> = {
+  set_costs: "Set costs", set_dates: "Set dates", set_account: "Set account", ask_user: "Asked you",
   lab_notebook: "Read notebook", market_anatomy: "Measured the market", set_market: "Loaded market", propose_hypothesis: "Your rules", write_plan: "Trade plan",
   write_strategy: "Write strategy.py", edit_strategy: "Edit strategy.py", run_backtest: "Backtest", run_gauntlet: "Gauntlet", conclude: "Verdict",
   inspect_trades: "Read trades", show_on_chart: "Chart", replay: "Replay", open_report: "Report", sweep_parameter: "Parameter sweep", monte_carlo: "Monte Carlo",
@@ -328,6 +349,10 @@ function Call({ name, input, result, failed, runId }: { name: string; input: Rec
       return <Step name={title} arg={s("balance") ? `$${Number(s("balance")).toLocaleString("en-US")}${s("risk_pct") ? `, ${s("risk_pct")}% a trade` : ""}` : ""} action={<button className={link} onClick={() => lab.reveal("simulate")}>Open simulator</button>}>{j.in_plain_words?.slice(0, 1).map((w, i) => <p key={i} className="text-[12.5px] leading-5 text-fg-soft">{w}</p>)}</Step>;
     }
     case "show_on_chart": case "replay": case "open_report": return <Step name={title} arg={result} />;
+    case "set_costs": case "set_dates": case "set_account":
+      return <Step name={title} arg={s("reason")}>{result && <p className="text-[12.5px] leading-5 text-fg-soft">{result.split(". Every test")[0].split(". Earlier")[0].replace(/\.+$/, "")}.</p>}</Step>;
+    case "ask_user":
+      return <Step name={title} arg={s("question")}>{result && <p className="text-[12.5px] leading-5 text-fg-soft">{result.replace(/^The person answered: /, "You chose: ")}</p>}</Step>;
     default:
       return (
         <Step name={title} arg={name === "inspect_trades" ? [s("filter"), s("sort")].filter(Boolean).join(", ") : ""}>

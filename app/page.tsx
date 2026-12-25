@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { CodeBlock } from "@/components/CodeBlock";
-import { HeroDemo } from "@/components/home/HeroDemo";
+import { HeroVideo } from "@/components/home/HeroVideo";
 import { Reveal } from "@/components/home/Reveal";
 import { MODULES, PROBSTATS_PARTS, TUTORIAL_PARTS } from "@/lib/nav";
 
@@ -66,29 +66,28 @@ export default function Home() {
     <div className="overflow-x-clip">
       <Reveal />
 
-      {/* hero: the product is the picture */}
-      <section className={`${wrap} pb-16 pt-14 sm:pt-20`}>
-        <p className="eyebrow soft-in">(For traders · free · runs in your browser)</p>
-        <h1 className="display mt-5 max-w-[15ch] text-[clamp(2.75rem,8.4vw,7.25rem)] font-semibold text-fg">
-          <span className="line-mask"><span style={{ "--i": 0 } as React.CSSProperties}>Describe your strategy.</span></span>
-          <span className="line-mask"><span style={{ "--i": 1 } as React.CSSProperties}>Watch it trade.</span></span>
-          <span className="line-mask"><span style={{ "--i": 2 } as React.CSSProperties} className="text-accent">Then trade it.</span></span>
-        </h1>
-        <div className="mt-8 grid items-end gap-8 lg:grid-cols-[1fr_auto]">
-          <p className="soft-in max-w-[54ch] text-[17px] leading-7 text-fg-soft" style={{ "--i": 3 } as React.CSSProperties}>
-            You already have the idea: buy the pullback, sell the breakout, fade the spike. Type it in plain words. edgekit turns it into exact rules, checks what research says,
-            replays it on years of real prices, and tells you honestly whether it would have made money and how big to trade it. Find out here, not in your account.
-          </p>
-          <div className="soft-in flex flex-wrap items-center gap-x-6 gap-y-3" style={{ "--i": 4 } as React.CSSProperties}>
+      {/* hero: the recording is the main thing, the words are short */}
+      <section className={`${wrap} pb-14 pt-8 sm:pt-12`}>
+        <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-5">
+          <div>
+            <p className="eyebrow soft-in">(For traders · free · runs in your browser)</p>
+            <h1 className="display mt-3 text-[clamp(1.75rem,3.6vw,3rem)] font-semibold text-fg">
+              <span className="line-mask"><span style={{ "--i": 0 } as React.CSSProperties}>Describe your strategy. Watch it trade. <span className="text-accent">Then trade it.</span></span></span>
+            </h1>
+            <p className="soft-in mt-3 max-w-[68ch] text-[15.5px] leading-6 text-fg-soft" style={{ "--i": 1 } as React.CSSProperties}>
+              Type a trading idea in plain words. edgekit turns it into exact rules, replays it on years of real prices and tells you honestly whether it would have made money. Or practise it by hand, bar by bar.
+            </p>
+          </div>
+          <div className="soft-in flex flex-wrap items-center gap-x-6 gap-y-3" style={{ "--i": 2 } as React.CSSProperties}>
             <Link href="/playground" className="group inline-flex items-center gap-3 rounded-full bg-fg py-3 pl-6 pr-5 text-[15px] font-medium text-bg transition-transform duration-300 active:scale-[0.97]">
               <span className="roll"><span>Test my strategy</span></span><Arrow />
             </Link>
             <a href="#how" className="wipe pb-0.5 text-[15px] text-fg">How it works</a>
           </div>
         </div>
-        <div className="soft-in mt-12" style={{ "--i": 5 } as React.CSSProperties}>
-          <HeroDemo />
-          <p className="eyebrow mt-3">(A simplified recording. The trading numbers are from a real run of this rule on Bitcoin.)</p>
+        <div className="soft-in mt-8" style={{ "--i": 3 } as React.CSSProperties}>
+          <HeroVideo />
+          <p className="eyebrow mt-3">(A recording of the playground itself. The AI&rsquo;s replies were scripted for the recording; the code, trades and tests ran for real.)</p>
         </div>
       </section>
 

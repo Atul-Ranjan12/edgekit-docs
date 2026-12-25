@@ -121,6 +121,22 @@ export default function PlaygroundGuide() {
       </P>
       <P>Try the template called &ldquo;A strategy that cheats&rdquo; early on. It has a superb Sharpe ratio and one missing lag.</P>
 
+      <H2>Practise by hand</H2>
+      <P>
+        You do not need a rule to use the chart. <Strong>Practice</Strong> in the chart toolbar hides the future and lets you
+        trade bar by bar: buy or sell at the current close, set a stop in ATRs and a target in multiples of your risk, drag
+        either line on the chart, and step forward one bar at a time or press play. Keys: <Code>→</Code> next bar,
+        <Code>space</Code> play, <Code>B</Code> buy, <Code>S</Code> sell, <Code>C</Code> close.
+      </P>
+      <Ul>
+        <Li><Strong>Real history</Strong> starts at a date you choose. Tick <Strong>hide dates</Strong> and prices are rescaled to 100 so that you cannot recognise the stretch.</Li>
+        <Li><Strong>Simulated market</Strong> builds a new price path by shuffling blocks of real candles, so it moves like the real market but nobody has seen it before.</Li>
+      </Ul>
+      <P>
+        Fills pay the same costs as a backtest. At the end you get your result in R and in money, next to what simply holding
+        would have made, and one button hands your trades to the agent to turn what you did into rules it can test.
+      </P>
+
       <H2>The gauntlet</H2>
       <Table
         head={["Gate", "What it asks"]}
@@ -160,6 +176,28 @@ export default function PlaygroundGuide() {
         Add your own key for Claude, OpenAI, Gemini, OpenRouter, xAI, Groq, DeepSeek or Mistral, or point it at a local server such
         as Ollama. The agent works through the same tools you have, with a few rules it cannot skip: it must register a
         hypothesis before testing, it has a fixed number of backtests per idea, and it cannot open sealed data.
+      </P>
+
+      <P>
+        The agent changes the lab&rsquo;s settings itself when the test needs it: the cost model for your venue, the date range,
+        the account size and risk. It says what it changed and why, and it cannot set costs to zero. When a decision is really
+        yours, such as how much to risk, it asks a multiple-choice question above the message box with its suggestion first;
+        click an option or type your own answer.
+      </P>
+
+      <H2>Files</H2>
+      <P>
+        The Code panel is a small project. Each strategy is a folder holding <Code>strategy.py</Code> (the working file),
+        <Code>rules.md</Code> (the idea, what would prove it wrong, the trade plan and the verdict) and a
+        <Code>versions/</Code> folder with every saved version, read-only, which you can make the working file again. Hover a
+        folder to rename, duplicate or delete it.
+      </P>
+
+      <H2>Speed</H2>
+      <P>
+        Everything runs on your machine, so the playground is built to keep the screen free: Python runs in background
+        workers, account simulations and Monte Carlo run in another, panels you are not looking at do no work, and the chart
+        draws the most recent 20,000 bars and loads older history as you scroll back.
       </P>
 
       <H2>Several AIs, each for what it is good at</H2>

@@ -5,7 +5,8 @@ import { STOCK_IDEAS } from "@/lib/playground/data";
 import { forgetKeys, lab, readKeys, useLab, writeKeys, type LogItem, type Memo } from "@/lib/playground/lab";
 import { defaultModel, listModels, PROVIDERS, type Model, type ProviderId } from "@/lib/playground/llm";
 import type { Brief, Source } from "@/lib/playground/research";
-import { balanceSvg, cleanRules, scorecard, type Grade, type SimRules } from "@/lib/playground/sim";
+import { useCalc } from "@/lib/playground/calc";
+import { balanceSvg, cleanRules, scorecard, simWords, type Grade, type SimRules } from "@/lib/playground/sim";
 import type { Run } from "@/lib/playground/types";
 import { download, errText, fmt } from "@/lib/playground/util";
 import { Dialog } from "./Dialog";
@@ -286,7 +287,9 @@ const PRESETS: [string, Partial<SimRules>][] = [
 export function SimulatorView() {
   const { run, settings } = useLab();
   const rules = useMemo(() => cleanRules(settings.sim), [settings.sim]);
-  const sim = useMemo(() => (run && run.backtest.trades.length >= 10 ? lab.simFor(run, rules) : null), [run, rules]);
+  const input = useMemo(() => (run && run.backtest.trades.length >= 10 ? { trades: run.backtest.trades.map((t) => ({ xt: t.xt, r: t.r })), rules } : null), [run, rules]);
+  const { value: got, busy: working } = useCalc("sim", input);
+  const sim = useMemo(() => (got ? { ...got, words: simWords(got.path, got.many, got.size, rules, (s) => fmt.day(s * 1000)) } : null), [got, rules]);
   const set = (p: Partial<SimRules>) => lab.saveSettings({ sim: cleanRules({ ...rules, ...p }) });
   if (!run) return <Blank title="No backtest to simulate">Run a strategy first. Then this panel puts its trades through an account with your balance, your risk per trade and your limits.</Blank>;
   const p = sim?.path, m = sim?.many, z = sim?.size, bad = p?.ended?.why === "drawdown" || p?.ended?.why === "daily";
@@ -305,7 +308,7 @@ export function SimulatorView() {
         <Num label="Daily loss limit (0 = none)" value={rules.dailyPct} suffix="%" onChange={(v) => set({ dailyPct: v })} hint="Stop when one day loses this much" />
         <label className="flex items-end gap-2 pb-1.5 text-[11px] leading-4 text-muted" title="Live trading is usually worse than a backtest. With this on, the reshuffled futures keep only half of the average edge."><input type="checkbox" className="mb-0.5 accent-[var(--accent)]" checked={rules.cautious} onChange={(e) => set({ cautious: e.target.checked })} /><span>Assume live is half as good</span></label>
       </div>
-      {!sim || !p ? <Blank title="Too few trades">The simulator needs at least 10 trades to say anything.</Blank> : (
+      {!sim || !p ? (working ? <p className="mt-6 font-mono text-[11px] text-muted" aria-live="polite">Simulating the account…</p> : <Blank title="Too few trades">The simulator needs at least 10 trades to say anything.</Blank>) : (
         <>
           <div className={`mt-4 rounded-lg border px-3.5 py-3 ${bad ? "border-danger/40!" : "border-border"}`}>
             <p className={`text-sm font-semibold ${bad ? "text-danger" : p.ended?.why === "target" ? "text-accent" : "text-fg"}`}>

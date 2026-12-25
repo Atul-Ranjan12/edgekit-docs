@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { STOCK_IDEAS, STOCK_TFS, SYMBOLS, TIMEFRAMES } from "@/lib/playground/data";
 import { COSTS, lab, PANELS, useLab, type PanelId, type Slot } from "@/lib/playground/lab";
@@ -7,6 +8,7 @@ import { TEMPLATES } from "@/lib/playground/templates";
 import { fmt } from "@/lib/playground/util";
 import { Agent } from "./Agent";
 import { Chart } from "./Chart";
+import { CodeBlock, Prose } from "./Code";
 import { CompareView } from "./Compare";
 import { Dialog } from "./Dialog";
 import { Editor } from "./Editor";
@@ -78,7 +80,8 @@ function Group({ slot, dragging, setDragging }: { slot: Slot; dragging: PanelId 
           className="shrink-0 px-2.5 font-mono text-[11px] text-muted transition hover:text-fg">{max ? "Restore" : "Maximise"}</button>
       </div>
       <div className="relative min-h-0 flex-1">
-        {ids.map((id) => <div key={id} role="tabpanel" hidden={active !== id} className={`absolute inset-0 ${FILL.includes(id) ? "overflow-hidden" : "overflow-y-auto"}`}>{VIEWS[id]()}</div>)}
+        {/* the chart, chat and editor keep their place when hidden; every other panel exists only while it is on screen */}
+        {ids.filter((id) => active === id || FILL.includes(id)).map((id) => <div key={id} role="tabpanel" hidden={active !== id} className={`absolute inset-0 ${FILL.includes(id) ? "overflow-hidden" : "overflow-y-auto"}`}>{VIEWS[id]()}</div>)}
       </div>
     </section>
   );
@@ -107,7 +110,7 @@ export default function Playground() {
     addEventListener("pagehide", save);
     return () => { m.removeEventListener("change", f); removeEventListener("pagehide", save); save(); };
   }, []);
-  if (!ready) return <div className="grid h-[calc(100dvh-3.5rem)] place-items-center font-mono text-xs text-muted">Opening the lab…</div>;
+  if (!ready) return <div className="grid h-dvh place-items-center font-mono text-xs text-muted">Opening the lab…</div>;
 
   const has = (s: Slot) => layout.slots[s].length > 0;
   const cell = (s: Slot) => (has(s) ? <Group key={s} slot={s} dragging={dragging} setDragging={setDragging} /> : dragging ? <DropZone key={s} slot={s} setDragging={setDragging} /> : null);
@@ -126,7 +129,7 @@ export default function Playground() {
       : left ?? right ?? <div className="grid h-full place-items-center text-xs text-muted">Every panel is closed. Open one from Panels.</div>;
   }
   return (
-    <div className="flex h-[calc(100dvh-3.5rem)] flex-col">
+    <div className="flex h-dvh flex-col">
       <h1 className="sr-only">Strategy playground</h1>
       <Toolbar />
       <div className="min-h-0 flex-1">{body}</div>
@@ -158,7 +161,7 @@ function Narrow() {
     <div className="flex h-full min-h-0 flex-col">
       {pinned && <div className="h-[42%] shrink-0 overflow-hidden border-b border-border"><Chart /></div>}
       <div className="relative min-h-0 flex-1">
-        {(Object.keys(PANELS) as PanelId[]).filter((id) => (seen.includes(id) || id === cur) && !(pinned && id === "chart")).map((id) => (
+        {(Object.keys(PANELS) as PanelId[]).filter((id) => ((seen.includes(id) && FILL.includes(id)) || id === cur) && !(pinned && id === "chart")).map((id) => (
           <div key={id} role="tabpanel" aria-label={PANELS[id].title} hidden={cur !== id} className={`absolute inset-0 ${FILL.includes(id) ? "overflow-hidden" : "overflow-y-auto"}`}>{VIEWS[id]()}</div>
         ))}
         {more && (
@@ -173,6 +176,37 @@ function Narrow() {
         {bar.map((id) => <button key={id} role="tab" aria-selected={cur === id && !more} onClick={() => go(id)} className={`${tab} ${cur === id && !more ? "font-medium text-accent" : "text-muted"}`}><span aria-hidden className={`h-0.5 w-5 rounded-full ${cur === id && !more ? "bg-accent" : "bg-transparent"}`} /><span className="truncate py-1">{PANELS[id].title}</span></button>)}
         <button role="tab" aria-selected={more || rest.includes(cur)} aria-haspopup="menu" onClick={() => setMore(!more)} className={`${tab} ${more || rest.includes(cur) ? "font-medium text-accent" : "text-muted"}`}><span aria-hidden className={`h-0.5 w-5 rounded-full ${more || rest.includes(cur) ? "bg-accent" : "bg-transparent"}`} /><span className="truncate py-1">{rest.includes(cur) ? PANELS[cur].title : "More"}</span></button>
       </nav>
+    </div>
+  );
+}
+
+/** The site's navigation, folded into one button so the workspace can have the whole window. */
+function SiteMenu() {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    addEventListener("pointerdown", away); addEventListener("keydown", esc);
+    return () => { removeEventListener("pointerdown", away); removeEventListener("keydown", esc); };
+  }, [open]);
+  const theme = () => { const dark = !document.documentElement.classList.contains("dark"); document.documentElement.classList.toggle("dark", dark); localStorage.setItem("theme", dark ? "dark" : "light"); };
+  const item = "flex w-full items-center justify-between rounded px-2 py-1.5 text-left text-fg-soft hover:bg-surface-2";
+  return (
+    <div ref={box} className="relative shrink-0">
+      <button aria-label="edgekit menu" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} className="flex h-8 items-center gap-1.5 rounded-md pl-0.5 pr-1.5 text-muted transition hover:bg-surface-2 hover:text-fg">
+        <svg width="24" height="24" viewBox="0 0 32 32" fill="none" aria-hidden><rect x="1" y="1" width="30" height="30" rx="8" className="fill-accent-soft stroke-accent" strokeWidth="1.5" /><path d="M7 22 L13 16 L18 19 L25 9" className="stroke-accent" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /><circle cx="25" cy="9" r="2.4" className="fill-accent" /></svg>
+        <svg width="9" height="9" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden><path d="M2 3.5 5 6.5 8 3.5" /></svg>
+      </button>
+      {open && (
+        <div role="menu" className="absolute left-0 top-9 z-50 w-52 rounded-md border border-border bg-bg p-1.5 text-xs shadow-[var(--shadow)]">
+          <p className="px-2 pb-1 pt-0.5 text-[13px] font-semibold tracking-tight text-fg">edgekit <span className="font-mono text-[10.5px] font-normal text-muted">playground</span></p>
+          {([["Home", "/"], ["How the playground works", "/docs/guides/playground"], ["Docs", "/docs"], ["Tutorials", "/tutorials"], ["Prob & Stats", "/probstats"]] as const).map(([label, href]) => <Link key={href} role="menuitem" href={href} className={item}>{label}</Link>)}
+          <a role="menuitem" href="https://github.com/Atul-Ranjan12/edgekit" target="_blank" rel="noreferrer" className={item}>GitHub<span className="text-muted">↗</span></a>
+          <div className="mt-1 border-t border-border pt-1"><button role="menuitem" className={item} onClick={theme}>Light or dark</button></div>
+        </div>
+      )}
     </div>
   );
 }
@@ -231,6 +265,7 @@ function Toolbar() {
   };
   return (
     <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border px-3 py-2">
+      <SiteMenu />
       <select aria-label="Market" className={sel} value={stocks && STOCK_IDEAS.includes(m.symbol) ? "s:" + m.symbol : m.symbol} disabled={locked} onChange={(e) => pickSymbol(e.target.value)}>
         {(csv || (stocks ? !STOCK_IDEAS.includes(m.symbol) : !SYMBOLS.includes(m.symbol))) && <option value={m.symbol}>{m.symbol}</option>}
         <optgroup label="Crypto">{SYMBOLS.map((s) => <option key={s} value={s}>{s.replace("USDT", " / USDT")}</option>)}</optgroup>
@@ -277,41 +312,121 @@ function Toolbar() {
   );
 }
 
+const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "strategy";
+type OpenFile = { sid: string; kind: "draft" | "rules" } | { sid: string; kind: "version"; id: string };
+
+/** The code as a small project: a folder for each strategy, its working file, its rules and every saved version. */
 function CodePane() {
-  const { current, strategies, versions, code, agentBusy } = useLab();
-  const mine = versions.filter((v) => v.strategyId === current?.id).sort((a, b) => b.n - a.n);
-  const at = mine.find((v) => v.code.trim() === code.trim());
+  const { current, strategies, versions, code, agentBusy, runs, busy } = useLab();
+  const [tree, setTree] = useState(() => localStorage.getItem("playground-files") !== "0");
+  const [picked, setPicked] = useState<OpenFile | null>(null);
+  const [folds, setFolds] = useState<Record<string, boolean>>({});
   const [editing, setEditing] = useState(false);
+  const sid = current?.id ?? "", open: OpenFile = picked && picked.sid === sid ? picked : { sid, kind: "draft" };
+  const mine = versions.filter((v) => v.strategyId === sid).sort((a, b) => b.n - a.n);
+  const at = mine.find((v) => v.code.trim() === code.trim());
+  const shown = open.kind === "version" ? mine.find((v) => v.id === open.id) : undefined;
+  const hasRules = !!(current?.hypothesis || current?.plan || current?.conclusion);
+  const file = open.kind === "version" && shown ? `versions/v${shown.n}.py` : open.kind === "rules" ? "rules.md" : "strategy.py";
+  const showTree = (v: boolean) => { setTree(v); localStorage.setItem("playground-files", v ? "1" : "0"); };
+  const locked = agentBusy || !!busy;
+  const row = (active: boolean, depth: number) => `group flex w-full items-center gap-1.5 truncate py-[3px] pr-2 text-left font-mono text-[11.5px] transition ${active ? "bg-surface-2 text-fg" : "text-fg-soft hover:bg-surface"} ${["pl-2", "pl-5", "pl-8", "pl-11"][depth]}`;
+  const act = "hidden h-4 w-4 shrink-0 place-items-center rounded text-[10px] text-muted hover:bg-border hover:text-fg group-hover:grid";
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <div className="flex h-9 shrink-0 items-center gap-2 border-b border-border px-3 text-xs">
-        {editing ? (
-          <input autoFocus aria-label="Strategy name" defaultValue={current?.name} onBlur={(e) => { lab.rename(e.target.value); setEditing(false); }}
-            onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") setEditing(false); }} className="min-w-0 flex-1 rounded border border-accent! bg-bg px-1.5 py-0.5 outline-none" />
-        ) : (
-          <>
-            <select aria-label="Strategy" value={current?.id} disabled={agentBusy} onChange={(e) => lab.selectStrategy(e.target.value)} className="min-w-0 max-w-56 truncate bg-transparent font-medium text-fg outline-none">
-              {strategies.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+    <div className="flex h-full min-h-0">
+      {tree && (
+        <nav aria-label="Files" className="flex w-52 shrink-0 flex-col border-r border-border max-[520px]:w-40">
+          <div className="flex h-9 shrink-0 items-center justify-between border-b border-border pl-3 pr-1.5">
+            <span className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-muted">Files</span>
+            <select aria-label="New strategy" value="" disabled={locked} onChange={(e) => void lab.newStrategy(e.target.value)} className="w-14 bg-transparent text-xs text-accent outline-none" title="Start a new strategy from a template">
+              <option value="" disabled>+ New</option>{TEMPLATES.map((t) => <option key={t.id} value={t.id} title={t.blurb}>{t.name}</option>)}
             </select>
-            <button onClick={() => setEditing(true)} className="text-muted hover:text-fg">Rename</button>
-          </>
-        )}
-        <div className="ml-auto flex items-center gap-2">
-          {mine.length > 0 && (
-            <select aria-label="Version" value={at?.id ?? ""} disabled={agentBusy} onChange={(e) => { const v = mine.find((x) => x.id === e.target.value); if (v) lab.setCode(v.code); }} className="max-w-40 truncate bg-transparent text-muted outline-none">
-              {!at && <option value="">Edited</option>}
-              {mine.map((v) => <option key={v.id} value={v.id}>v{v.n}{v.author === "agent" ? " by the agent" : ""}</option>)}
-            </select>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto py-1.5">
+            <p className="px-2 pb-1 font-mono text-[11px] text-muted">strategies/</p>
+            {strategies.map((s) => {
+              const on = s.id === sid, vs = on ? mine : [], vOpen = folds[s.id] ?? false, tests = runs.filter((r) => r.strategyId === s.id).length;
+              return (
+                <div key={s.id}>
+                  <div className={row(false, 0)}>
+                    <button className="flex min-w-0 flex-1 items-center gap-1.5 truncate text-left" disabled={locked && !on} title={s.name} onClick={() => { if (!on) lab.selectStrategy(s.id); }}>
+                      <span aria-hidden className="w-2.5 shrink-0 text-[9px] text-muted">{on ? "▾" : "▸"}</span>
+                      <span className={`truncate ${on ? "font-semibold text-fg" : ""}`}>{slug(s.name)}/</span>
+                      {tests > 0 && <span className="shrink-0 text-[10px] text-muted" title={tests + " saved tests"}>{tests}</span>}
+                    </button>
+                    {on && <button className={act} title="Rename" aria-label="Rename strategy" onClick={() => setEditing(true)}>✎</button>}
+                    <button className={act} title="Duplicate" aria-label={"Duplicate " + s.name} disabled={locked} onClick={() => lab.duplicateStrategy(s.id)}>⧉</button>
+                    <button className={act} title="Delete" aria-label={"Delete " + s.name} disabled={locked} onClick={() => { if (confirm(`Delete "${s.name}" with its ${tests} saved tests and every version? This cannot be undone.`)) void lab.removeStrategy(s.id); }}>✕</button>
+                  </div>
+                  {on && (
+                    <>
+                      <button className={row(open.kind === "draft", 1)} onClick={() => setPicked({ sid, kind: "draft" })}><span className="truncate">strategy.py</span>{!at && mine.length > 0 && <span className="ml-auto h-1.5 w-1.5 shrink-0 rounded-full bg-warn" title="Edited since the last saved version" />}</button>
+                      {hasRules && <button className={row(open.kind === "rules", 1)} onClick={() => setPicked({ sid, kind: "rules" })}><span className="truncate">rules.md</span></button>}
+                      {vs.length > 0 && (
+                        <>
+                          <button className={row(false, 1)} aria-expanded={vOpen} onClick={() => setFolds({ ...folds, [s.id]: !vOpen })}><span aria-hidden className="w-2.5 shrink-0 text-[9px] text-muted">{vOpen ? "▾" : "▸"}</span><span className="truncate">versions/</span><span className="text-[10px] text-muted">{vs.length}</span></button>
+                          {vOpen && vs.map((v) => (
+                            <button key={v.id} className={row(open.kind === "version" && open.id === v.id, 2)} title={(v.note ? v.note + ". " : "") + "Saved " + fmt.time(v.at)} onClick={() => setPicked({ sid, kind: "version", id: v.id })}>
+                              <span className="truncate">v{v.n}.py</span><span className="ml-auto shrink-0 text-[10px] text-muted">{v.author === "agent" ? "agent" : "you"}</span>
+                            </button>
+                          ))}
+                        </>
+                      )}
+                    </>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </nav>
+      )}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex h-9 shrink-0 items-center gap-2 border-b border-border px-2 text-xs">
+          <button aria-pressed={tree} aria-label="Show or hide the file list" title="Files" onClick={() => showTree(!tree)} className={`grid h-6 w-6 shrink-0 place-items-center rounded text-muted hover:bg-surface-2 hover:text-fg ${tree ? "bg-surface-2 text-fg" : ""}`}>
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden><path d="M1.5 4.5h4l1.5 1.5h7.5v7h-13z" /></svg>
+          </button>
+          {editing ? (
+            <input autoFocus aria-label="Strategy name" defaultValue={current?.name} onBlur={(e) => { lab.rename(e.target.value); setEditing(false); }}
+              onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") setEditing(false); }} className="min-w-0 flex-1 rounded border border-accent! bg-bg px-1.5 py-0.5 outline-none" />
+          ) : (
+            <p className="min-w-0 truncate font-mono text-[11.5px] text-muted">
+              <button className="hover:text-fg" title="Rename" onClick={() => setEditing(true)}>{slug(current?.name ?? "")}</button> / <span className="text-fg">{file}</span>
+              {open.kind === "draft" && mine.length > 0 && <span className="ml-2">{at ? `same as v${at.n}` : "edited"}</span>}
+            </p>
           )}
-          <ShareLink />
-          <select aria-label="New strategy" value="" disabled={agentBusy} onChange={(e) => void lab.newStrategy(e.target.value)} className="w-16 bg-transparent text-accent outline-none">
-            <option value="" disabled>New</option>{TEMPLATES.map((t) => <option key={t.id} value={t.id} title={t.blurb}>{t.name}</option>)}
-          </select>
+          <div className="ml-auto flex shrink-0 items-center gap-2">
+            {!tree && mine.length > 0 && open.kind === "draft" && (
+              <select aria-label="Version" value={at?.id ?? ""} disabled={agentBusy} onChange={(e) => { const v = mine.find((x) => x.id === e.target.value); if (v) lab.setCode(v.code); }} className="max-w-32 truncate bg-transparent text-muted outline-none">
+                {!at && <option value="">Edited</option>}
+                {mine.map((v) => <option key={v.id} value={v.id}>v{v.n}{v.author === "agent" ? " by the agent" : ""}</option>)}
+              </select>
+            )}
+            <ShareLink />
+          </div>
         </div>
+        {open.kind === "version" && shown ? (
+          <div className="flex min-h-0 flex-1 flex-col">
+            <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border bg-surface px-3 py-1.5 text-[11px] text-muted">
+              <span>Version {shown.n}, saved {fmt.time(shown.at)} by {shown.author === "agent" ? "the agent" : "you"}. Read-only.{shown.note ? " " + shown.note : ""}</span>
+              <button disabled={agentBusy} className="ml-auto rounded border border-border bg-bg px-2 py-0.5 font-medium text-fg hover:border-border-strong! disabled:opacity-40" onClick={() => { lab.setCode(shown.code); setPicked({ sid, kind: "draft" }); }}>Make this the working file</button>
+            </div>
+            <div className="min-h-0 flex-1 overflow-auto"><CodeBlock code={shown.code} fold={100000} /></div>
+          </div>
+        ) : open.kind === "rules" && current ? (
+          <div className="min-h-0 flex-1 overflow-y-auto p-4"><Prose text={rulesText(current)} /></div>
+        ) : <div className="min-h-0 flex-1"><Editor /></div>}
       </div>
-      <div className="min-h-0 flex-1"><Editor /></div>
     </div>
   );
+}
+
+/** A strategy's idea, plan and verdict as one readable page. */
+function rulesText(s: { name: string; hypothesis?: { idea: string; mechanism: string; prediction: string; kill: string; parameters?: string }; plan?: { entry: string; stop: string; exit: string; avoid?: string }; conclusion?: { verdict: string; lesson: string } }) {
+  const out = ["# " + s.name], h = s.hypothesis, p = s.plan, c = s.conclusion;
+  if (h) out.push("# The rule\n" + h.idea, "# Why it might work\n" + h.mechanism, "# What to expect\n" + h.prediction, ...(h.parameters ? ["# Settings\n" + h.parameters] : []), "# What would prove it wrong\n" + h.kill);
+  if (p) out.push("# Trade plan\n- **Enter:** " + p.entry + "\n- **Stop:** " + p.stop + "\n- **Exit:** " + p.exit + (p.avoid ? "\n- **Stay out:** " + p.avoid : ""));
+  if (c) out.push("# Verdict\n**" + c.verdict + ".** " + c.lesson);
+  return out.join("\n\n");
 }
 
 function ShareLink() {

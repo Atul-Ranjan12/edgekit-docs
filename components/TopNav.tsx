@@ -28,6 +28,7 @@ export function TopNav() {
   const isPs = pathname.startsWith("/probstats");
 
   useEffect(() => setDrawer(false), [pathname]);
+  if (pathname === "/playground") return null; // the playground is an app: it fills the window and carries its own menu
 
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-bg/80 backdrop-blur-md">

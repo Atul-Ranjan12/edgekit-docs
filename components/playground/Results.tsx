@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { GATES } from "@/lib/playground/gauntlet";
 import { forward, lab, useLab } from "@/lib/playground/lab";
 import { fmtPc, GATE_PLAIN, gateName, money, usd, verdictLine } from "@/lib/playground/plain";
@@ -219,6 +219,7 @@ function Months({ eq }: { eq: { t: number[]; r: number[] } }) {
 const FILTERS = { all: "All", wins: "Wins", losses: "Losses", long: "Long", short: "Short" } as const;
 type SortKey = "n" | "r" | "held" | "mfe" | "mae";
 
+const STEP = 150;
 function Trades({ run }: { run: Run }) {
   const { sel, dev } = useLab();
   const [filter, setFilter] = useState<keyof typeof FILTERS>("all");
@@ -231,6 +232,18 @@ function Trades({ run }: { run: Run }) {
     return list.sort((a, b) => (sort.up ? key(a) - key(b) : key(b) - key(a)));
   }, [all, d, filter, sort]);
   const total = rows.reduce((a, x) => a + x.t.r, 0), wins = rows.filter((x) => x.t.r > 0).length;
+  // Rows are drawn as you scroll to them: a few thousand table rows at once is slow to build and slower to restyle.
+  const [lim, setLim] = useState({ rows, n: STEP });
+  const limit = lim.rows === rows ? lim.n : STEP;
+  const more = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = more.current;
+    if (!el) return;
+    const io = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) setLim((l) => ({ rows, n: (l.rows === rows ? l.n : STEP) + STEP })); }, { rootMargin: "600px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [rows, limit]);
+  const at = sel === null ? -1 : rows.findIndex((x) => x.n === sel), shown = Math.max(limit, at + 20);
   const csv = () => download(`${run.strategyName}-v${run.versionN}-trades.csv`, ["trade,entry_time,exit_time,side,entry,exit,stop_distance,gross_r,cost_r,net_r,bars,reason",
     ...all.map((t, i) => [i + 1, fmt.stamp(t.et), fmt.stamp(t.xt), t.dir > 0 ? "long" : "short", t.entry, t.exit, t.stop_dist, t.gross, t.cost, t.r, t.xi - t.ei, t.reason].join(","))].join("\n"), "text/csv");
   const th = (label: string, k?: SortKey, right = true) => (
@@ -250,7 +263,7 @@ function Trades({ run }: { run: Run }) {
       </div>
       <table className="w-full text-xs tabular-nums">
         <thead className="sticky top-0 z-10 bg-bg text-left text-muted"><tr>{th("#", "n", false)}{th("Entered (UTC)", undefined, false)}{th("Side", undefined, false)}{th("Entry")}{th("Exit")}{th("Closed by", undefined, false)}{th("Bars", "held")}{d && th("Best", "mfe")}{d && th("Worst", "mae")}{th("Result", "r")}</tr></thead>
-        <tbody>{rows.slice(0, 1500).map(({ t, n, held, mfe, mae }) => (
+        <tbody>{rows.slice(0, shown).map(({ t, n, held, mfe, mae }) => (
           <tr key={n} onClick={() => lab.selectTrade(n)} aria-selected={sel === n} className={`cursor-pointer border-t border-border hover:bg-surface ${sel === n ? "bg-accent-soft" : ""}`}>
             <td className="py-1.5 pl-4 font-mono text-muted">{n + 1}</td><td className="px-2 font-mono">{fmt.stamp(t.et)}</td>
             <td className={`px-2 ${t.dir > 0 ? "text-accent" : "text-danger"}`}>{t.dir > 0 ? "Long" : "Short"}</td>
@@ -260,7 +273,7 @@ function Trades({ run }: { run: Run }) {
             <td className={`pr-4 text-right font-mono font-medium ${t.r > 0 ? "text-accent" : "text-danger"}`}>{fmt.r(t.r, 2)}</td>
           </tr>))}</tbody>
       </table>
-      {rows.length > 1500 && <p className="px-4 py-2 text-[11px] text-muted">Showing 1,500 of {fmt.int(rows.length)}. The CSV has them all.</p>}
+      {rows.length > shown && <div ref={more} className="px-4 py-3 font-mono text-[11px] text-muted">{fmt.int(rows.length - shown)} more…</div>}
     </div>
   );
 }

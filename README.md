@@ -47,6 +47,11 @@ Monte Carlo, parameters, notebook, research, memory, activity log). The gauntlet
 
 What the harness can do beyond backtesting:
 
+- **Practice trading** (`lib/playground/practice.ts`, in `Chart.tsx`): bar-by-bar manual trading on real history (optionally with dates hidden) or on a block-bootstrapped simulated market, with the same costs as a backtest.
+- **Agent settings and questions**: tools `set_costs`, `set_dates`, `set_account` and `ask_user` (a multiple-choice card) let the agent act instead of asking the user to click.
+- **Speed**: the store re-renders a component only when a field it read changes (`useLab` in `lab.ts`), hidden panels are unmounted, simulations run in `calc.worker.ts`, the chart windows history to 20,000 bars and prepends older bars on scroll.
+- **Home page recording**: `public/home/playground-{light,dark}.mp4` are Playwright recordings of the playground with scripted AI replies.
+
 - **Deep research** (`lib/playground/research.ts`): plan, search, read, extract, cited brief, on Crossref, OpenAlex, Wikipedia and Jina Reader, all called straight from the browser.
 - **Several AIs with roles** (`lib/playground/llm.ts`, `lab.ts`): a main model for reasoning and a fast model for reading sources and quick answers.
 - **Memory and an activity log**, both stored locally and editable by the user.

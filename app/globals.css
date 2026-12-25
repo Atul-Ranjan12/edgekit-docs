@@ -166,3 +166,10 @@ h3:hover .anchor-link { opacity: 1; }
   to { opacity: 1; transform: translateY(0); }
 }
 .fade-up { animation: fade-up 0.5s ease both; }
+
+/* anything you can press shows it; in the base layer, so a cursor utility on an element still wins */
+@layer base {
+  :where(button, select, summary, label[for], [role="button"], [role="tab"], [role="menuitem"], [role="menuitemcheckbox"], [role="option"],
+    input[type="checkbox"], input[type="radio"], input[type="range"], input[type="file"], input[type="date"], input[type="submit"]):not(:disabled) { cursor: pointer; }
+  :where(button, select, input, textarea):disabled { cursor: not-allowed; }
+}

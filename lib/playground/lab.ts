@@ -1,7 +1,9 @@
-import { useSyncExternalStore } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { loadBinance, loadTwelve, parseCsv, PEERS, sealIndex, slice, STOCK_TFS, TIMEFRAMES } from "./data";
 import { readUrl, research, type Brief, type Services } from "./research";
 import { cleanRules, simMany, simulate, simWords, sizing, type SimRules } from "./sim";
+import { calc } from "./calc";
+import type { PracticeLog } from "./practice";
 import { db } from "./db";
 import { Engine, PyError, type Bars, type EngineStatus } from "./engine";
 import { runGauntlet } from "./gauntlet";
@@ -80,8 +82,10 @@ export type State = {
   conn: Conn | null; models: Model[]; focus: { from: number; to: number; n: number } | null;
   sel: number | null; replayAsk: number; reportFor: string | null; layout: Layout; sweeps: Sweep[];
   fast: Conn | null; fastModels: Model[]; dataKeys: DataKeys; memory: Memo[]; log: LogItem[]; research: Brief[];
+  practice: PracticeLog[];
   researching: { question: string; step: string; found: number } | null; researchError: string; hub: null | "ai" | "data" | "privacy";
   usage: Record<string, { calls: number; input: number; output: number }>; shown: { id: PanelId; n: number };
+  ask: { question: string; options: { label: string; detail: string }[] } | null;
 };
 
 const newChat = (): Chat => ({ id: uid(), at: Date.now(), title: "", turns: [], tokens: { input: 0, output: 0 } });
@@ -118,7 +122,7 @@ export class Lab {
     current: null, code: "", data: null, dev: null, sealAt: 0, loading: null, dataError: "", run: null, gates: null, busy: null,
     error: null, chats: [], chat: newChat(), live: null, liveCode: null, agentBusy: false, agentError: "",
     conn: null, models: [], focus: null, sel: null, replayAsk: 0, reportFor: null, layout: defaultLayout(), sweeps: [],
-    fast: null, fastModels: [], dataKeys: {}, memory: [], log: [], research: [], researching: null, researchError: "", hub: null, usage: {}, shown: { id: "chat", n: 0 },
+    fast: null, fastModels: [], dataKeys: {}, memory: [], log: [], research: [], practice: [], ask: null, researching: null, researchError: "", hub: null, usage: {}, shown: { id: "chat", n: 0 },
   };
   private researchCtl: AbortController | null = null;
   private logTimer: ReturnType<typeof setTimeout> | undefined;
@@ -133,7 +137,19 @@ export class Lab {
 
   subscribe = (f: () => void) => { this.subs.add(f); return () => { this.subs.delete(f); }; };
   get = () => this.state;
-  set(p: Partial<State>) { this.state = { ...this.state, ...p }; this.subs.forEach((f) => f()); }
+  set(p: Partial<State>) {
+    if (this.pend) { p = { ...this.pend, ...p }; this.pend = null; }
+    this.state = { ...this.state, ...p };
+    this.subs.forEach((f) => f());
+  }
+  private pend: Partial<State> | null = null;
+  /** For updates that arrive faster than the screen draws, such as streamed text: one render a frame at most. */
+  private setSoon(p: Partial<State>) {
+    if (this.pend) { Object.assign(this.pend, p); return; }
+    this.pend = { ...p };
+    requestAnimationFrame(() => { if (this.pend) this.set({}); });
+  }
+  private get liveNow() { return (this.pend && "live" in this.pend ? this.pend.live : this.state.live) ?? { text: "", status: "", tool: "" }; }
 
   // ---- lifecycle -----------------------------------------------------------
   async start() {
@@ -152,8 +168,8 @@ export class Lab {
     chats.sort((a, b) => b.at - a.at);
     const { conn } = readKeys();
     const list = async <T,>(key: string) => (await db.get<{ key: string; items: T[] }>("meta", key))?.items ?? [];
-    const [sweeps, memory, log, briefs] = await Promise.all([list<Sweep>("sweeps"), list<Memo>("memory"), list<LogItem>("log"), list<Brief>("research")]);
-    this.set({ settings, strategies, versions, runs, chats, chat: chats.find((c) => c.id === settings.chatId) ?? newChat(), conn, layout: readLayout(), sweeps, memory, log, research: briefs, ready: true });
+    const [sweeps, memory, log, briefs, practice] = await Promise.all([list<Sweep>("sweeps"), list<Memo>("memory"), list<LogItem>("log"), list<Brief>("research"), list<PracticeLog>("practice")]);
+    this.set({ settings, strategies, versions, runs, chats, chat: chats.find((c) => c.id === settings.chatId) ?? newChat(), conn, layout: readLayout(), sweeps, memory, log, research: briefs, practice, ready: true });
     this.syncKeys();
     const shared = await this.fromLink();
     const cur = strategies.find((s) => s.id === settings.strategyId) ?? strategies[0];
@@ -264,6 +280,26 @@ export class Lab {
     if (!s) return;
     this.set({ current: s, code: s.draft, error: null, run: null, gates: null, focus: null, sel: null });
     this.saveSettings({ strategyId: id });
+  }
+
+  /** A copy of a strategy's working file, as a new strategy. */
+  duplicateStrategy(id: string) {
+    const s = this.state.strategies.find((x) => x.id === id);
+    if (s) void this.newStrategy("blank", (s.name + " copy").slice(0, 80), s.id === this.state.current?.id ? this.state.code : s.draft);
+  }
+
+  /** Delete a strategy with its versions and its test results. */
+  async removeStrategy(id: string) {
+    if (this.state.agentBusy || this.state.busy || !this.state.strategies.some((x) => x.id === id)) return;
+    if (this.state.current?.id === id) { // step off it first, so saving the open draft cannot bring it back
+      const other = this.state.strategies.find((x) => x.id !== id);
+      if (other) this.selectStrategy(other.id); else await this.newStrategy("sma");
+    }
+    const gone = (x: { strategyId: string }) => x.strategyId === id;
+    for (const v of this.state.versions.filter(gone)) void db.del("versions", v.id);
+    for (const r of this.state.runs.filter(gone)) void db.del("runs", r.id);
+    void db.del("strategies", id);
+    this.set({ strategies: this.state.strategies.filter((x) => x.id !== id), versions: this.state.versions.filter((x) => !gone(x)), runs: this.state.runs.filter((x) => !gone(x)) });
   }
 
   rename(name: string) {
@@ -631,6 +667,14 @@ export class Lab {
   }
   clearLog() { this.set({ log: [] }); this.saveList("log"); }
 
+  /** Keep a finished practice session: trades placed by hand on the replayed chart. */
+  savePractice(p: PracticeLog) {
+    const practice = [p, ...this.state.practice].slice(0, 60);
+    this.set({ practice });
+    void db.put("meta", { key: "practice", items: practice });
+    this.logIt({ kind: "test", title: `Practice session on ${p.symbol} ${p.tf}: ${p.n} trades, ${fmt.r(p.totalR)}`, detail: `${p.kind === "simulated" ? "Simulated market" : "Real history"}, ${p.bars} bars, ${p.wins} wins`, ok: true, by: "you" });
+  }
+
   remember(text: string, kind: string, by: "you" | "agent") {
     const t = text.trim().replace(/\s+/g, " ").slice(0, 400);
     if (!t) throw new Error("There is nothing to remember.");
@@ -695,6 +739,13 @@ export class Lab {
     return { rules, path, many, size, words: simWords(path, many, size, rules, (s) => fmt.day(s * 1000)) };
   }
 
+  /** The same, worked out on another thread. */
+  async simSoon(run: Run, rules = cleanRules(this.state.settings.sim)) {
+    const tr = run.backtest.trades.map((t) => ({ xt: t.xt, r: t.r }));
+    const { path, many, size } = await calc("sim", { trades: tr, rules });
+    return { rules, path, many, size, words: simWords(path, many, size, rules, (s) => fmt.day(s * 1000)) };
+  }
+
   /** Delete everything this page has stored in this browser: notebook, prices, memory, research, layout and keys. */
   async wipeAll() {
     this.flush();
@@ -747,6 +798,9 @@ export class Lab {
   }
 
   stopAgent() { this.agentCtl?.abort(); if (this.state.busy) this.stop(); }
+  private askRes: ((v: string) => void) | null = null;
+  /** The person's answer to a question the agent asked with ask_user. */
+  answer(text: string) { const t = text.trim().slice(0, 600); if (t) this.askRes?.(t); }
 
   async send(text: string, o: { quick?: boolean } = {}) {
     const { agentBusy } = this.state, quick = !!o.quick && !!this.state.fast;
@@ -764,10 +818,10 @@ export class Lab {
         this.set({ live: { text: "", status: "Thinking", tool: "" } });
         const model = (quick ? this.state.fastModels : this.state.models).find((m) => m.id === conn.model);
         const reply = await chat(conn, model, SYSTEM, TOOLS, this.state.chat.turns, {
-          onText: (t) => { said += t; this.set({ live: { text: said, status: "", tool: "" } }); },
-          onStatus: (status) => this.set({ live: { ...this.state.live!, status } }),
+          onText: (t) => { said += t; this.setSoon({ live: { text: said, status: "", tool: "" } }); },
+          onStatus: (status) => this.setSoon({ live: { ...this.liveNow, status } }),
           onToolInput: (tool, json) => {
-            const code = tool === "write_strategy" ? partialString(json, "code") : null;            this.set({ live: { ...this.state.live!, status: "", tool, json }, ...(code ? { liveCode: code } : {}) });
+            const code = tool === "write_strategy" ? partialString(json, "code") : null;            this.setSoon({ live: { ...this.liveNow, status: "", tool, json }, ...(code ? { liveCode: code } : {}) });
           },
         }, ctl.signal);
         said = "";
@@ -833,6 +887,49 @@ export class Lab {
       case "market_anatomy":
         if (!this.state.dev) throw new Error("No market is loaded.");
         return JSON.stringify(await this.engine.call("anatomy", { cost: this.cost }, this.state.dev));
+      case "set_costs": {
+        if (a.preset && a.preset !== "custom") {
+          if (!COSTS[a.preset]) throw new Error("Unknown preset. Use perp, spot, cfd, stock, fx or custom.");
+          this.saveSettings({ costName: a.preset });
+        } else {
+          const bps = Number(a.round_trip_bps), day = Number(a.per_day_bps ?? "0");
+          if (!Number.isFinite(bps) || bps < 0.5 || bps > 300) throw new Error("round_trip_bps must be a number from 0.5 to 300. A test with no costs is not allowed: every real trade pays a spread.");
+          this.saveSettings({ costName: "custom", customCost: { spread_rt: bps / 1e4, swap_day: Number.isFinite(day) && day > 0 ? Math.min(day, 50) / 1e4 : 0 } });
+        }
+        const c = this.cost;
+        return `Costs are now ${this.costLabel}: ${(c.spread_rt * 1e4).toFixed(1)} bps a round trip and ${(c.swap_day * 1e4).toFixed(1)} bps a day held (${a.reason}). Every test from now uses them. Earlier results used the old costs, so rerun before comparing, and tell the person what you set and why.`;
+      }
+      case "set_dates": {
+        const since = Date.parse(a.from + "T00:00:00Z"), until = a.to && !/latest/i.test(a.to) ? Date.parse(a.to + "T00:00:00Z") + 86_399_999 : undefined;
+        if (!Number.isFinite(since) || (until !== undefined && (!Number.isFinite(until) || until <= since))) throw new Error("Dates must be YYYY-MM-DD, with 'to' after 'from'.");
+        if (since >= this.state.sealAt || (until !== undefined && until >= this.state.sealAt)) throw new Error(`The sealed period starts on ${fmt.day(this.state.sealAt)} and cannot be tested on. Choose earlier dates.`);
+        if (!(await this.setRange({ since, until }))) throw new Error(this.state.dataError || "Those dates did not load.");
+        const d = this.state.dev!.ds;
+        return `Testing on ${fmt.day(d.t[0])} to ${fmt.day(d.t[d.t.length - 1])}: ${d.t.length} bars.`;
+      }
+      case "set_account": {
+        const size = Number(a.account), risk = Number(a.risk_pct), p: Partial<Settings> = {};
+        if (a.account) { if (!Number.isFinite(size) || size < 100 || size > 1e9) throw new Error("account must be a dollar amount from 100 up."); p.account = Math.round(size); }
+        if (a.risk_pct) { if (!Number.isFinite(risk) || risk < 0.05 || risk > 10) throw new Error("risk_pct must be between 0.05 and 10."); p.riskPct = risk; }
+        if (!a.account && !a.risk_pct) throw new Error("Give account, risk_pct or both.");
+        this.saveSettings(p);
+        const acct = account(this.state.settings);
+        return `Money figures now assume a ${usd(acct.size)} account risking ${acct.risk}% (${usd((acct.size * acct.risk) / 100)}) on each trade.`;
+      }
+      case "ask_user": {
+        const options = [a.option_1, a.option_2, a.option_3, a.option_4].filter((x) => typeof x === "string" && x.trim()).map((x) => { const [label, ...rest] = x.split(/:\s+/); return { label: label.trim().slice(0, 90), detail: rest.join(": ").trim().slice(0, 240) }; });
+        if (options.length < 2) throw new Error("Give at least two options.");
+        this.reveal("chat");
+        const signal = this.agentCtl?.signal;
+        try {
+          const answer = await new Promise<string>((res, rej) => {
+            this.askRes = res;
+            this.set({ ask: { question: a.question.slice(0, 500), options } });
+            signal?.addEventListener("abort", () => rej(new Error("The person stopped before answering.")), { once: true });
+          });
+          return `The person answered: ${answer}`;
+        } finally { this.askRes = null; this.set({ ask: null }); }
+      }
       case "set_market": {
         const stocks = /stock|forex|fx|etf/i.test(a.kind ?? "") || a.symbol.includes("/");
         if (!(stocks ? /^[A-Z0-9./:-]{1,15}$/ : /^[A-Z0-9]{5,20}$/).test(a.symbol) || !TIMEFRAMES[a.timeframe]) throw new Error("Unknown symbol or timeframe.");
@@ -973,7 +1070,7 @@ export class Lab {
           ...(a.sizing ? { sizing: /fix/i.test(a.sizing) ? "fixed" as const : "compound" as const } : {}), ...(a.drawdown_kind ? { ddKind: /trail/i.test(a.drawdown_kind) ? "trailing" as const : "static" as const } : {}) });
         this.saveSettings({ sim: rules });
         this.reveal("simulate");
-        const s = this.simFor(run, rules);
+        const s = await this.simSoon(run, rules);
         return JSON.stringify({ rules, in_plain_words: s.words, final_balance: Math.round(s.path.final), return_pct: Number(s.path.retPct.toFixed(1)), max_drawdown_pct: Number(s.path.maxDdPct.toFixed(1)),
           ended: s.path.ended?.why ?? "ran to the end", chance_of_breaking_limit: s.many ? Number(s.many.breach.toFixed(2)) : null, chance_of_reaching_target: rules.targetPct && s.many ? Number(s.many.target.toFixed(2)) : null,
           risk_table: s.size?.rows.map((x) => ({ risk_pct: x.risk, breach_chance: Number(x.breach.toFixed(2)), median_return_pct: Number(x.median.toFixed(0)) })), largest_safe_risk_pct: s.size?.safe ?? null,
@@ -1055,4 +1152,29 @@ function tradeDigest(run: Run, d: Dataset | null, filter: string, sort: string, 
 }
 
 export const lab = new Lab();
-export const useLab = () => useSyncExternalStore(lab.subscribe, lab.get, lab.get);
+/**
+ * The lab's state, re-rendering a component only when a field it actually read has changed.
+ * The store changes many times a second while a model streams or a gauntlet runs, and fifteen panels
+ * listening to every change is what used to make the page stutter.
+ */
+function tracker() {
+  const used = new Set<keyof State>();
+  let snap = lab.get();
+  return {
+    read: () => {
+      const next = lab.get();
+      if (next !== snap) {
+        let changed = used.size === 0;
+        if (!changed) for (const k of used) if (next[k] !== snap[k]) { changed = true; break; }
+        if (changed) snap = next;
+      }
+      return snap;
+    },
+    wrap: (s: State) => new Proxy(s, { get: (t, k) => { used.add(k as keyof State); return t[k as keyof State]; } }),
+  };
+}
+export function useLab(): State {
+  const [t] = useState(tracker);
+  const s = useSyncExternalStore(lab.subscribe, t.read, t.read);
+  return useMemo(() => t.wrap(s), [t, s]);
+}

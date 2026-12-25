@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { lab, useLab } from "@/lib/playground/lab";
-import { monteCarlo } from "@/lib/playground/mc";
+import { useCalc } from "@/lib/playground/calc";
 import { fanSvg, sweepSvg } from "@/lib/playground/plots";
 import type { Params } from "@/lib/playground/types";
 import { fmt } from "@/lib/playground/util";
@@ -25,8 +25,10 @@ export function MonteCarloView() {
   const r = useMemo(() => run?.backtest.trades.map((t) => t.r) ?? [], [run]);
   const perYear = run?.backtest.stats.per_year ?? 0;
   const horizon = o.years === 0 ? r.length : Math.max(10, Math.round(perYear * o.years));
-  const m = useMemo(() => monteCarlo({ r, horizon, paths: 2000, block: o.block, risk: o.risk / 100, haircut: o.haircut ? 0.64 : 1, ddLimit: o.dd / 100, target: o.target / 100 }),
+  const input = useMemo(() => (r.length >= 10 ? { r, horizon, paths: 2000, block: o.block, risk: o.risk / 100, haircut: o.haircut ? 0.64 : 1, ddLimit: o.dd / 100, target: o.target / 100 } : null),
     [r, horizon, o]);
+  const { value: m, busy: working } = useCalc("mc", input);
+  if (run && input && !m && working) return <p className="p-4 font-mono text-[11px] text-muted" aria-live="polite">Reshuffling the trades…</p>;
   if (!run || !m) return <Empty title="Nothing to simulate yet">Monte Carlo reshuffles the trades of the open run into thousands of possible futures. It needs a run with at least 10 trades.</Empty>;
   const set = (p: Partial<typeof o>) => setO({ ...o, ...p });
   const sel = (k: keyof typeof o, name: string, opts: [number, string][]) => (
