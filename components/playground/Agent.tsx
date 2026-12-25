@@ -211,11 +211,11 @@ function Conversation() {
           <button type="button" className={chip} onClick={() => lab.setPane("code")}>View code</button>
           {chat.tokens.input > 0 && <span className="ml-auto font-mono text-[10px] text-muted">{fmt.int(chat.tokens.input)} in · {fmt.int(chat.tokens.output)} out</span>}
         </div>
-        <div className="flex items-end gap-2 rounded-lg border border-border px-3 py-2.5 focus-within:border-accent!">
-          <span aria-hidden className="pb-px font-mono text-[13px] text-accent">›</span>
+        <div className="flex items-end gap-2 rounded-lg border border-border px-3 py-2 focus-within:border-accent!">
+          <span aria-hidden className="pb-[3px] font-mono text-[13px] leading-5 text-accent">›</span>
           <textarea ref={ta} aria-label="Message the agent" rows={1} value={text} placeholder={ask ? "Or type your own answer" : "Describe a strategy, or ask about a result"} onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(text); } }}
-            className="max-h-[40vh] min-h-5 flex-1 resize-none overflow-y-auto bg-transparent text-[13px] leading-5 text-fg outline-none placeholder:text-muted" />
+            className="max-h-[40vh] min-h-[26px] flex-1 resize-none overflow-y-auto bg-transparent py-[3px] text-[13px] leading-5 text-fg outline-none placeholder:text-muted" />
           {fast && fast.model !== conn!.model && !agentBusy && (
             <button type="button" role="switch" aria-checked={quick} onClick={() => setQuick(!quick)} title={`Answer the next message with the fast AI (${fast.model}) instead of ${conn!.model}. Good for quick questions.`}
               className={`rounded-md border px-2 py-1 font-mono text-[11px] transition ${quick ? "border-accent! bg-accent-soft text-accent" : "border-border text-muted hover:text-fg"}`}>⚡ Fast</button>

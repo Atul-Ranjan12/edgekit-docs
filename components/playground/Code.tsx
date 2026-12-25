@@ -67,6 +67,19 @@ function inline(s: string) {
     x.startsWith("`") && x.length > 2 ? <code key={i} className="rounded bg-surface-2 px-1 py-0.5 font-mono text-[0.9em]">{x.slice(1, -1)}</code>
       : x.startsWith("**") && x.length > 4 ? <strong key={i} className="font-semibold text-fg">{x.slice(2, -2)}</strong> : <Fragment key={i}>{x}</Fragment>);
 }
+const cells = (l: string) => l.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
+const isRule = (l: string) => /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(l);
+/** A Markdown table. Numbers sit to the right so columns can be compared down the page. */
+function Table({ rows }: { rows: string[] }) {
+  const head = cells(rows[0]), body = rows.slice(2).map(cells), num = (c: string) => /^[+−-]?[$]?[\d.,]+\s?(%|R|k|m)?$/.test(c.replace(/\*\*/g, ""));
+  return (
+    <div className="overflow-x-auto rounded-md border border-border">
+      <table className="w-full text-xs tabular-nums">
+        <thead><tr className="border-b border-border bg-surface text-left text-muted">{head.map((c, i) => <th key={i} className={`px-2.5 py-1.5 font-medium ${i && body.every((r) => !r[i] || num(r[i])) ? "text-right" : ""}`}>{inline(c)}</th>)}</tr></thead>
+        <tbody>{body.map((r, n) => <tr key={n} className="border-b border-border last:border-0">{head.map((_, i) => <td key={i} className={`px-2.5 py-1.5 ${i === 0 ? "font-medium text-fg" : num(r[i] ?? "") ? "text-right font-mono" : ""}`}>{inline(r[i] ?? "")}</td>)}</tr>)}</tbody>
+      </table>
+    </div>);
+}
 export function Prose({ text }: { text: string }) {
   const out: React.ReactNode[] = [];
   text.split(/(```[\s\S]*?(?:```|$))/g).forEach((part, i) => {
@@ -78,6 +91,16 @@ export function Prose({ text }: { text: string }) {
       const lines = block.split("\n").filter((x) => x.trim());
       if (!lines.length) return;
       const id = `${i}-${k}`;
+      // A table can sit straight under a line of text, so the block is cut where the table starts and ends.
+      const t0 = lines.findIndex((x, n) => x.trim().startsWith("|") && n + 1 < lines.length && isRule(lines[n + 1]));
+      if (t0 >= 0) {
+        let t1 = t0 + 2;
+        while (t1 < lines.length && lines[t1].trim().startsWith("|")) t1++;
+        if (t0 > 0) out.push(<Prose key={id + "a"} text={lines.slice(0, t0).join("\n")} />);
+        out.push(<Table key={id + "t"} rows={lines.slice(t0, t1)} />);
+        if (t1 < lines.length) out.push(<Prose key={id + "b"} text={lines.slice(t1).join("\n")} />);
+        return;
+      }
       if (lines.every((x) => /^\s*([-*]|\d+\.)\s/.test(x))) out.push(<ul key={id} className="list-disc space-y-1 pl-4">{lines.map((x, n) => <li key={n}>{inline(x.replace(/^\s*([-*]|\d+\.)\s+/, ""))}</li>)}</ul>);
       else out.push(<p key={id} className="whitespace-pre-wrap">{lines.map((x, n) => <Fragment key={n}>{n > 0 && "\n"}{/^#+\s/.test(x) ? <strong className="font-semibold text-fg">{x.replace(/^#+\s/, "")}</strong> : inline(x)}</Fragment>)}</p>);
     });

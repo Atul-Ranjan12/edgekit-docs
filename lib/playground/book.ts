@@ -18,8 +18,9 @@ export function bookLegs(runs: Run[]): Run[] {
   const seen = new Set<string>(), out: Run[] = [];
   for (const r of [...runs].sort((a, b) => b.at - a.at)) {
     if (r.kind === "holdout" || !r.backtest?.trades?.length) continue;
-    const k = legKey(r);
-    if (!seen.has(k)) { seen.add(k); out.push(r); }
+    // The same name on the same market counts once, newest first: a re-run under a second notebook entry must not double the leg.
+    const k = legKey(r), same = r.strategyName.trim().toLowerCase() + "|" + r.market.symbol + "|" + r.market.tf;
+    if (!seen.has(k) && !seen.has(same)) { seen.add(k); seen.add(same); out.push(r); }
   }
   return out.sort((a, b) => a.strategyName.localeCompare(b.strategyName) || a.market.symbol.localeCompare(b.market.symbol));
 }

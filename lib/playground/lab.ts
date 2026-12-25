@@ -1159,20 +1159,38 @@ export class Lab {
         const want = (a.markets ?? "").toUpperCase().split(/[\s,;]+/).filter((s) => /^[A-Z0-9./:-]{2,20}$/.test(s)).slice(0, 12);
         let failed: string[] = [];
         if (want.length) failed = (await this.runOnMarkets(want, "agent")).failed;
-        const open = cur().id, mine = bookLegs(this.state.runs), scope = /all/i.test(a.include ?? "") ? mine : mine.filter((r) => r.strategyId === open || (!want.length && /saved|every/i.test(a.include ?? "")));
-        const use = scope.length ? scope : mine;
-        const rules = cleanBook({ ...this.state.settings.book, balance: a.balance as never, risk: a.risk_pct as never, ...(a.sizing ? { sizing: /fix/i.test(a.sizing) ? "fixed" as const : "compound" as const } : {}),
-          off: mine.filter((r) => !use.includes(r)).map(legKey) });
+        const all = bookLegs(this.state.runs), name = (r: Run) => r.strategyName + " | " + r.market.symbol + " | " + r.market.tf;
+        const prev = cleanBook(this.state.settings.book), legRisk = { ...prev.legRisk };
+        // Which legs: an explicit list wins; otherwise filters by strategy name and timeframe; otherwise the open strategy.
+        const lines = (a.legs ?? "").split(/[\n;]+/).map((x) => x.split("|").map((y) => y.trim())).filter((x) => x.length >= 2 && x[0]);
+        const unknown: string[] = [];
+        let use: Run[];
+        if (lines.length) {
+          use = [];
+          for (const [nm, sym, tf, risk] of lines) {
+            const hit = all.find((r) => r.strategyName.toLowerCase().includes(nm.toLowerCase()) && r.market.symbol.toUpperCase() === (sym ?? "").toUpperCase() && (!tf || r.market.tf === tf));
+            if (!hit) { unknown.push([nm, sym, tf].filter(Boolean).join(" | ")); continue; }
+            if (!use.includes(hit)) use.push(hit);
+            if (risk && Number.isFinite(Number(risk))) legRisk[legKey(hit)] = Number(risk);
+          }
+        } else {
+          const names = (a.strategies ?? "").split(/[,;\n]+/).map((x) => x.trim().toLowerCase()).filter(Boolean), tf = (a.timeframe ?? "").trim();
+          const open = cur().id;
+          use = all.filter((r) => (names.length ? names.some((n) => r.strategyName.toLowerCase().includes(n)) : /all/i.test(a.include ?? "") || r.strategyId === open) && (!tf || r.market.tf === tf));
+        }
+        if (!use.length) throw new Error("No saved test matches. Saved legs: " + (all.map(name).join("; ") || "none") + ". Backtest the strategy on a market first, or pass markets.");
+        const rules = cleanBook({ ...prev, legRisk, balance: a.balance as never, ...(a.risk_pct ? { risk: a.risk_pct as never, ...(lines.length ? {} : { legRisk: {} }) } : {}), ...(a.sizing ? { sizing: /fix/i.test(a.sizing) ? "fixed" as const : "compound" as const } : {}),
+          off: all.filter((r) => !use.includes(r)).map(legKey) });
         this.saveSettings({ book: rules });
         this.reveal("book");
         const { report, words } = this.bookFor(rules);
-        if (!report) throw new Error("No book could be built. Backtest the strategy on at least one market over at least a month of shared dates first, or pass markets.");
+        if (!report) throw new Error("No book could be built: the chosen legs must share at least a month of dates.");
         return JSON.stringify({ in_plain_words: words, account: rules.balance, sizing: rules.sizing, from: fmt.day(report.from * 1000), to: fmt.day(report.to * 1000),
           return_per_year_pct: +report.cagrPct.toFixed(1), total_return_pct: +report.retPct.toFixed(1), max_drawdown_pct: +report.maxDdPct.toFixed(1), max_drawdown_closed_trades_only_pct: +report.bookedDdPct.toFixed(1), worst_day_pct: +report.worstDayPct.toFixed(1), sharpe: +report.sharpe.toFixed(2),
           trades: report.n, win_rate: +report.winRate.toFixed(2), most_positions_open: report.maxOpen, most_at_risk_pct: +report.maxHeatPct.toFixed(1), average_weekly_correlation: report.avgCorr == null ? null : +report.avgCorr.toFixed(2),
           legs: report.legs.map((x) => ({ strategy: x.name, market: x.symbol + " " + x.tf, risk_pct: x.risk, trades: x.n, total_r: +x.totalR.toFixed(1), profit: Math.round(x.pnl) })),
           by_year: report.byYear.map((y) => ({ year: y.year, return_pct: +y.retPct.toFixed(1), drawdown_pct: +y.ddPct.toFixed(1), trades: y.trades })),
-          markets_that_did_not_load: failed, caveats: report.notes });
+          legs_left_out: all.filter((r) => !use.includes(r)).map(name), legs_not_found: unknown, markets_that_did_not_load: failed, caveats: report.notes });
       }
       case "simulate_account": {
         const run = this.state.run;

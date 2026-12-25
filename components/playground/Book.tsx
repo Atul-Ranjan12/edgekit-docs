@@ -70,7 +70,14 @@ export function BookView() {
         </div>)}
       {!legs.length ? <div className="mx-auto max-w-md px-4 py-10 text-center"><p className="text-sm font-medium text-fg">No legs yet</p><p className="mt-1.5 text-xs leading-5 text-muted">Run a strategy on a market and it becomes a leg. Run it on a second market, or run a second strategy, and this panel combines them.</p></div> : (
         <>
-          <div className="mt-4 overflow-x-auto">
+          <div className="mt-4 flex flex-wrap items-center gap-1.5 text-[11px] text-muted">
+            <span>Include</span>
+            <button className={btn} onClick={() => set({ off: [] })}>All</button>
+            <button className={btn} onClick={() => set({ off: legs.map(legKey) })}>None</button>
+            {[...new Set(legs.map((r) => r.market.tf))].length > 1 && [...new Set(legs.map((r) => r.market.tf))].map((tf) => <button key={tf} className={btn} onClick={() => set({ off: legs.filter((r) => r.market.tf !== tf).map(legKey) })}>Only {tf}</button>)}
+            {[...new Set(legs.map((r) => r.strategyName))].length > 1 && [...new Set(legs.map((r) => r.strategyName))].slice(0, 6).map((nm) => <button key={nm} className={btn} title={"Add or remove every leg of " + nm} onClick={() => { const mine = legs.filter((r) => r.strategyName === nm).map(legKey), on = mine.some((k) => !rules.off.includes(k)); set({ off: on ? [...new Set([...rules.off, ...mine])] : rules.off.filter((k) => !mine.includes(k)) }); }}>{nm.length > 22 ? nm.slice(0, 21) + "…" : nm}</button>)}
+          </div>
+          <div className="mt-2 overflow-x-auto">
             <table className="w-full text-xs tabular-nums">
               <thead className="text-left text-muted"><tr className="border-y border-border">
                 <th className="w-8 font-normal"><span className="sr-only">In the book</span></th><th className="px-2 py-1.5 font-normal">Leg</th>
