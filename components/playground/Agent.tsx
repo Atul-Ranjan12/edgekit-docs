@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { forward, lab, readKeys, useLab } from "@/lib/playground/lab";
+import { forgetKeys, forward, lab, readKeys, useLab, writeKeys } from "@/lib/playground/lab";
 import { defaultModel, listModels, partialString, PROVIDERS, type ProviderId } from "@/lib/playground/llm";
 import { gateName, money, usd, verdictLine } from "@/lib/playground/plain";
 import { equitySvg } from "@/lib/playground/plots";
@@ -9,14 +9,12 @@ import type { Gate, Run, Turn } from "@/lib/playground/types";
 import { errText, fmt } from "@/lib/playground/util";
 import { CodeBlock, Diff, Prose } from "./Code";
 
-const KEYS = "edgekit-playground-llm";
 const field = "w-full rounded-md border border-border bg-bg px-2.5 py-2 text-xs text-fg outline-none focus:border-accent!";
 const chip = "rounded-md border border-border px-2 py-1 font-mono text-[11px] text-fg-soft transition hover:border-border-strong! hover:text-fg disabled:opacity-40";
 
 export function Agent() {
   const { conn } = useLab();
-  const [setup, setSetup] = useState(false);
-  return !conn || setup ? <Connect onDone={() => setSetup(false)} canCancel={!!conn} /> : <Conversation onSetup={() => setSetup(true)} />;
+  return conn ? <Conversation /> : <Connect onDone={() => {}} canCancel={false} />;
 }
 
 function Connect({ onDone, canCancel }: { onDone: () => void; canCancel: boolean }) {
@@ -38,10 +36,7 @@ function Connect({ onDone, canCancel }: { onDone: () => void; canCancel: boolean
       if (!found) { setFound(models); setModel(defaultModel(provider, models)); setState({ busy: false, error: "" }); return; }
       const conn = { provider, key: k, base: provider === "custom" ? base : undefined, model: models.some((m) => m.id === model) ? model : defaultModel(provider, models) };
       const { keys, bases } = readKeys();
-      const next = JSON.stringify({ conn, keys: { ...keys, [provider]: k }, bases: provider === "custom" ? { ...bases, custom: base } : bases });
-      localStorage.removeItem(KEYS);
-      sessionStorage.removeItem(KEYS);
-      (remember ? localStorage : sessionStorage).setItem(KEYS, next);
+      writeKeys({ conn, keys: { ...keys, [provider]: k }, bases: provider === "custom" ? { ...bases, custom: base } : bases }, remember);
       lab.connect(conn, models);
       onDone();
     } catch (e) {
@@ -49,7 +44,7 @@ function Connect({ onDone, canCancel }: { onDone: () => void; canCancel: boolean
       setState({ busy: false, error: m === "Failed to fetch" ? `Could not reach ${p.label}.${provider === "custom" ? " Is it running, and does it allow requests from this page?" : ""}` : m });
     }
   };
-  const forget = () => { localStorage.removeItem(KEYS); sessionStorage.removeItem(KEYS); setKey(""); lab.connect(null, []); };
+  const forget = () => { forgetKeys(); setKey(""); lab.connect(null, []); };
 
   return (
     <form className="h-full overflow-y-auto p-4" onSubmit={(e) => { e.preventDefault(); void connect(); }}>
@@ -84,6 +79,7 @@ function Connect({ onDone, canCancel }: { onDone: () => void; canCancel: boolean
           {canCancel && <button type="button" onClick={onDone} className="rounded-lg border border-border px-3 py-2 text-xs text-fg-soft">Cancel</button>}
           {canCancel && <button type="button" onClick={forget} className="rounded-lg px-3 py-2 text-xs text-muted hover:text-danger">Forget all keys</button>}
         </div>
+        <p className="text-[11px] leading-4 text-muted"><button type="button" className="text-accent hover:underline" onClick={() => lab.set({ hub: "ai" })}>Several AIs, a fast helper model, data keys and privacy →</button></p>
         <p className="text-[11px] leading-4 text-muted">The key goes from this browser straight to {provider === "custom" ? "that address" : p.label} and nowhere else. It is kept out of the notebook, its exports, and the sandbox that runs strategy code. Your messages, code and test results are sent to the provider.</p>
       </div>
     </form>
@@ -118,9 +114,11 @@ function Protocol() {
   );
 }
 
-function Conversation({ onSetup }: { onSetup: () => void }) {
-  const { chat, chats, live, liveCode, agentBusy, agentError, conn, models, busy, gates, run, dev } = useLab();
-  const [text, setText] = useState("");
+function Conversation() {
+  const { chat, chats, live, liveCode, agentBusy, agentError, conn, models, busy, gates, run, dev, fast, fastModels, researching } = useLab();
+  const [text, setText] = useState(""), [quick, setQuick] = useState(false);
+  const useFast = quick && !!fast;
+  useEffect(() => { if (fast && !fastModels.length) listModels(fast).then((m) => lab.set({ fastModels: m }), () => {}); }, [fast, fastModels.length]);
   const end = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
@@ -137,11 +135,11 @@ function Conversation({ onSetup }: { onSetup: () => void }) {
     el.style.height = "auto";
     el.style.height = `${el.scrollHeight}px`;
   }, [text]);
-  const send = (t: string) => { if (t.trim() && !agentBusy) { stick.current = true; setText(""); void lab.send(t); } };
+  const send = (t: string) => { if (t.trim() && !agentBusy) { stick.current = true; setText(""); void lab.send(t, { quick: useFast }); } };
   const pick = (model: string) => {
     const next = { ...conn!, model };
+    writeKeys({ conn: next });
     lab.connect(next, models);
-    for (const s of [localStorage, sessionStorage]) { const v = s.getItem(KEYS); if (v) s.setItem(KEYS, JSON.stringify({ ...JSON.parse(v), conn: next })); }
   };
   const idle = !agentBusy && !busy;
   return (
@@ -156,7 +154,7 @@ function Conversation({ onSetup }: { onSetup: () => void }) {
           {!models.some((m) => m.id === conn!.model) && <option value={conn!.model}>{conn!.model}</option>}
           {models.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
         </select>
-        <button onClick={onSetup} disabled={agentBusy} className="text-muted hover:text-fg disabled:opacity-40">Key</button>
+        <button onClick={() => lab.set({ hub: "ai" })} disabled={agentBusy} title="Add more AIs, pick a fast helper model, manage keys and privacy" className="shrink-0 text-muted hover:text-fg disabled:opacity-40">AI &amp; keys</button>
       </div>
       <Protocol />
       <div ref={box} onScroll={() => { const b = box.current!; stick.current = b.scrollHeight - b.scrollTop - b.clientHeight < 80; }} className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-5" aria-live="polite">
@@ -188,6 +186,8 @@ function Conversation({ onSetup }: { onSetup: () => void }) {
           <button type="button" className={chip} disabled={!idle || !dev} onClick={() => void lab.runAndShow()}>Backtest</button>
           <button type="button" className={chip} disabled={!idle || !dev} onClick={() => void lab.gauntlet()}>Gauntlet</button>
           <button type="button" className={chip} disabled={!run?.backtest.trades.length || !!busy} onClick={() => lab.watch()}>Watch it trade</button>
+          <button type="button" className={chip} disabled={!run} onClick={() => lab.reveal("simulate")}>Account sim</button>
+          <button type="button" className={chip} disabled={agentBusy || !!researching} title="Ask the AI to look up what published research says about the current idea" onClick={() => send("Research what is already known about this idea before we go further: what the published evidence says, how strong it is, and what it suggests we test.")}>Research it</button>
           <button type="button" className={chip} onClick={() => lab.reveal("plan")}>Trade plan</button>
           <button type="button" className={chip} disabled={!run} onClick={() => lab.report(run!.id)}>Report</button>
           <button type="button" className={chip} onClick={() => lab.setPane("code")}>View code</button>
@@ -198,6 +198,10 @@ function Conversation({ onSetup }: { onSetup: () => void }) {
           <textarea ref={ta} aria-label="Message the agent" rows={1} value={text} placeholder="Describe a strategy, or ask about a result" onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(text); } }}
             className="max-h-[40vh] min-h-5 flex-1 resize-none overflow-y-auto bg-transparent text-[13px] leading-5 text-fg outline-none placeholder:text-muted" />
+          {fast && fast.model !== conn!.model && !agentBusy && (
+            <button type="button" role="switch" aria-checked={quick} onClick={() => setQuick(!quick)} title={`Answer the next message with the fast AI (${fast.model}) instead of ${conn!.model}. Good for quick questions.`}
+              className={`rounded-md border px-2 py-1 font-mono text-[11px] transition ${quick ? "border-accent! bg-accent-soft text-accent" : "border-border text-muted hover:text-fg"}`}>⚡ Fast</button>
+          )}
           {agentBusy ? <button type="button" onClick={() => lab.stopAgent()} className="rounded-md border border-border-strong! px-2.5 py-1 text-xs text-fg">Stop</button>
             : <button disabled={!text.trim()} className="rounded-md bg-accent px-2.5 py-1 text-xs font-semibold text-accent-fg disabled:opacity-40">Send</button>}
         </div>
@@ -207,6 +211,7 @@ function Conversation({ onSetup }: { onSetup: () => void }) {
 }
 
 const DOING: Record<string, string> = {
+  research: "Researching", find_sources: "Searching for sources", read_page: "Reading the page", remember: "Saving to memory", simulate_account: "Simulating the account",
   lab_notebook: "Reading the notebook", market_anatomy: "Measuring the market", set_market: "Loading the market", propose_hypothesis: "Writing down the rules", write_plan: "Writing the trade plan",
   write_strategy: "Writing strategy.py", edit_strategy: "Editing strategy.py", run_backtest: "Running the backtest", run_gauntlet: "Running the gauntlet", conclude: "Writing the verdict",
   inspect_trades: "Reading the trades", show_on_chart: "Moving the chart", replay: "Starting the replay", open_report: "Opening the report",
@@ -214,7 +219,8 @@ const DOING: Record<string, string> = {
 const DID: Record<string, string> = {
   lab_notebook: "Read notebook", market_anatomy: "Measured the market", set_market: "Loaded market", propose_hypothesis: "Your rules", write_plan: "Trade plan",
   write_strategy: "Write strategy.py", edit_strategy: "Edit strategy.py", run_backtest: "Backtest", run_gauntlet: "Gauntlet", conclude: "Verdict",
-  inspect_trades: "Read trades", show_on_chart: "Chart", replay: "Replay", open_report: "Report",
+  inspect_trades: "Read trades", show_on_chart: "Chart", replay: "Replay", open_report: "Report", sweep_parameter: "Parameter sweep", monte_carlo: "Monte Carlo",
+  research: "Research", find_sources: "Find sources", read_page: "Read page", remember: "Remembered", forget_memory: "Forgot", simulate_account: "Account simulation",
 };
 
 /** One tool call, the way a terminal agent prints it: a status dot, a verb, a short argument, then the body. */
@@ -233,7 +239,7 @@ function Step({ name, arg, tone = "done", children, action }: { name: string; ar
 }
 
 function LiveView() {
-  const { live, liveCode, busy, gates } = useLab();
+  const { live, liveCode, busy, gates, researching } = useLab();
   if (!live) return null;
   const j = live.json ?? "";
   return (
@@ -246,7 +252,7 @@ function LiveView() {
       ) : live.tool === "run_gauntlet" && gates ? (
         <Step name="Gauntlet" arg="trying to break it" tone="live"><GateList gates={gates} /></Step>
       ) : (live.status || live.tool) ? (
-        <Step name={live.tool ? DOING[live.tool] ?? "Working" : live.status} arg={busy?.label && live.tool === "run_backtest" ? busy.label : ""} tone="live" />
+        <Step name={live.tool ? DOING[live.tool] ?? "Working" : live.status} arg={researching && (live.tool === "research" || live.tool === "find_sources") ? `${researching.step}${researching.found ? ` · ${researching.found} sources` : ""}` : busy?.label && live.tool === "run_backtest" ? busy.label : ""} tone="live" />
       ) : null}
     </div>
   );
@@ -296,6 +302,31 @@ function Call({ name, input, result, failed, runId }: { name: string; input: Rec
     case "conclude":
       return <Step name={title} arg={s("verdict")}><p className="text-[12.5px] leading-5 text-fg-soft">{s("lesson")}</p></Step>;
     case "set_market": return <Step name={title} arg={`${s("symbol")} ${s("timeframe")}`} />;
+    case "research": case "find_sources": {
+      let j: { summary?: string; ideas?: { rule: string }[]; sources?: { n: number; title: string; url: string; who?: string }[] } = {};
+      try { j = JSON.parse(result ?? "{}"); } catch { /* still running */ }
+      return (
+        <Step name={title} arg={s("question") || s("query")} action={<button className={link} onClick={() => lab.reveal("research")}>Open research</button>}>
+          {j.sources && (
+            <div className="rounded-md border border-border px-3 py-2.5">
+              <p className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-muted">{j.sources.length} sources{j.ideas?.length ? ` · ${j.ideas.length} ideas to test` : ""}</p>
+              <ol className="mt-1.5 space-y-1">
+                {j.sources.slice(0, 5).map((x) => <li key={x.n} className="flex gap-2 text-xs leading-5"><span className="w-5 shrink-0 font-mono text-[11px] text-muted">[{x.n}]</span><a href={x.url} target="_blank" rel="noreferrer noopener" className="min-w-0 truncate text-fg-soft underline-offset-2 hover:text-accent hover:underline">{x.title}</a>{x.who && <span className="hidden shrink-0 text-muted sm:inline">{x.who}</span>}</li>)}
+              </ol>
+              {j.sources.length > 5 && <p className="mt-1 text-[11px] text-muted">and {j.sources.length - 5} more in the Research panel</p>}
+            </div>
+          )}
+        </Step>
+      );
+    }
+    case "read_page": return <Step name={title} arg={s("url").replace(/^https?:\/\//, "").slice(0, 70)} />;
+    case "remember": return <Step name={title} arg={s("kind")} action={<button className={link} onClick={() => lab.reveal("memory")}>Open memory</button>}><p className="text-[12.5px] leading-5 text-fg-soft">{s("note")}</p></Step>;
+    case "forget_memory": return <Step name={title} arg={result} />;
+    case "simulate_account": {
+      let j: { in_plain_words?: string[] } = {};
+      try { j = JSON.parse(result ?? "{}"); } catch { /* still running */ }
+      return <Step name={title} arg={s("balance") ? `$${Number(s("balance")).toLocaleString("en-US")}${s("risk_pct") ? `, ${s("risk_pct")}% a trade` : ""}` : ""} action={<button className={link} onClick={() => lab.reveal("simulate")}>Open simulator</button>}>{j.in_plain_words?.slice(0, 1).map((w, i) => <p key={i} className="text-[12.5px] leading-5 text-fg-soft">{w}</p>)}</Step>;
+    }
     case "show_on_chart": case "replay": case "open_report": return <Step name={title} arg={result} />;
     default:
       return (

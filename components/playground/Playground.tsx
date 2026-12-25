@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { SYMBOLS, TIMEFRAMES } from "@/lib/playground/data";
+import { STOCK_IDEAS, STOCK_TFS, SYMBOLS, TIMEFRAMES } from "@/lib/playground/data";
 import { COSTS, lab, PANELS, useLab, type PanelId, type Slot } from "@/lib/playground/lab";
 import { TEMPLATES } from "@/lib/playground/templates";
 import { fmt } from "@/lib/playground/util";
@@ -10,6 +10,7 @@ import { Chart } from "./Chart";
 import { CompareView } from "./Compare";
 import { Dialog } from "./Dialog";
 import { Editor } from "./Editor";
+import { HubDialog, LogView, MemoryView, ResearchView, SimulatorView } from "./Hub";
 import { MonteCarloView, ParamsView } from "./Labs";
 import { AccountFields, PlanView } from "./Plan";
 import { GauntletView, NotebookView, Reports, ResultsView, TradesView } from "./Results";
@@ -39,8 +40,9 @@ function Split({ id, dir, initial, children }: { id: string; dir: "row" | "col";
 const VIEWS: Record<PanelId, () => React.ReactNode> = {
   chart: () => <Chart />, chat: () => <Agent />, code: () => <CodePane />, results: () => <ResultsView />, trades: () => <TradesView />,
   gauntlet: () => <GauntletView />, montecarlo: () => <MonteCarloView />, params: () => <ParamsView />, plan: () => <PlanView />, compare: () => <CompareView />, notebook: () => <NotebookView />,
+  research: () => <ResearchView />, simulate: () => <SimulatorView />, memory: () => <MemoryView />, log: () => <LogView />,
 };
-const FILL: PanelId[] = ["chart", "chat", "code"]; // these manage their own scrolling
+const FILL: PanelId[] = ["chart", "chat", "code", "research"]; // these manage their own scrolling
 const SLOT_NAME: Record<Slot, string> = { a: "top left", b: "bottom left", c: "top right", d: "bottom right" };
 const DRAG = "application/x-edgekit-panel";
 
@@ -129,32 +131,48 @@ export default function Playground() {
       <Toolbar />
       <div className="min-h-0 flex-1">{body}</div>
       <Reports />
+      <HubDialog />
     </div>
   );
 }
 
-/** On a phone there is room for one panel at a time, so the groups become one row of tabs. */
+/** Phones and upright tablets: one panel at a time with a thumb-reach bar. With room, the chart stays pinned on top. */
+const PRIMARY: PanelId[] = ["chat", "chart", "results", "simulate", "plan"];
 function Narrow() {
-  const { layout } = useLab();
-  const order = (["c", "a", "b", "d"] as Slot[]).flatMap((s) => layout.slots[s]);
-  const [at, setAt] = useState<PanelId>("chat");
-  const lead = (["c", "a", "b", "d"] as Slot[]).map((s) => layout.active[s]).join();
-  const seen = useRef(lead);
-  useEffect(() => { // follow the lab when it brings a panel forward
-    if (seen.current === lead) return;
-    const was = seen.current.split(","), now = lead.split(","), changed = now.find((p, i) => p && p !== was[i]);
-    seen.current = lead;
-    if (changed) setAt(changed as PanelId);
-  }, [lead]);
-  const cur = order.includes(at) ? at : order[0];
+  const { shown } = useLab();
+  const [at, setAt] = useState<PanelId>("chat"), [more, setMore] = useState(false), [seen, setSeen] = useState<PanelId[]>(["chat", "chart"]);
+  const [pinned, setPinned] = useState(() => matchMedia("(min-width: 640px) and (min-height: 720px)").matches);
+  useEffect(() => {
+    const m = matchMedia("(min-width: 640px) and (min-height: 720px)"), f = () => setPinned(m.matches);
+    m.addEventListener("change", f);
+    return () => m.removeEventListener("change", f);
+  }, []);
+  const go = (id: PanelId) => { setAt(id); setMore(false); setSeen((s) => (s.includes(id) ? s : [...s, id])); };
+  const last = useRef(shown.n);
+  useEffect(() => { if (last.current !== shown.n) { last.current = shown.n; go(shown.id); } }, [shown]);
+  const cur = pinned && at === "chart" ? "results" : at;
+  const bar = PRIMARY.filter((p) => !(pinned && p === "chart"));
+  const rest = (Object.keys(PANELS) as PanelId[]).filter((p) => !bar.includes(p) && !(pinned && p === "chart"));
+  const tab = "flex min-w-0 flex-col items-center justify-center gap-0.5 px-1 py-2 text-[11px] leading-none";
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div role="tablist" className="flex shrink-0 overflow-x-auto border-b border-border [scrollbar-width:none]">
-        {order.map((id) => <button key={id} role="tab" aria-selected={cur === id} onClick={() => setAt(id)} className={`shrink-0 border-b-2 px-3 py-2 text-xs ${cur === id ? "border-accent! font-medium text-fg" : "border-transparent! text-muted"}`}>{PANELS[id].title}</button>)}
-      </div>
+      {pinned && <div className="h-[42%] shrink-0 overflow-hidden border-b border-border"><Chart /></div>}
       <div className="relative min-h-0 flex-1">
-        {order.map((id) => <div key={id} hidden={cur !== id} className={`absolute inset-0 ${FILL.includes(id) ? "overflow-hidden" : "overflow-y-auto"}`}>{VIEWS[id]()}</div>)}
+        {(Object.keys(PANELS) as PanelId[]).filter((id) => (seen.includes(id) || id === cur) && !(pinned && id === "chart")).map((id) => (
+          <div key={id} role="tabpanel" aria-label={PANELS[id].title} hidden={cur !== id} className={`absolute inset-0 ${FILL.includes(id) ? "overflow-hidden" : "overflow-y-auto"}`}>{VIEWS[id]()}</div>
+        ))}
+        {more && (
+          <div className="absolute inset-0 z-20 flex flex-col justify-end bg-black/40" onClick={() => setMore(false)}>
+            <div role="menu" aria-label="All panels" className="grid grid-cols-3 gap-px border-t border-border bg-border" onClick={(e) => e.stopPropagation()}>
+              {rest.map((id) => <button key={id} role="menuitem" onClick={() => go(id)} className={`bg-bg px-2 py-3.5 text-xs ${cur === id ? "font-medium text-accent" : "text-fg-soft"}`}>{PANELS[id].title}</button>)}
+            </div>
+          </div>
+        )}
       </div>
+      <nav role="tablist" aria-label="Panels" className="grid shrink-0 border-t border-border bg-bg pb-[env(safe-area-inset-bottom)]" style={{ gridTemplateColumns: `repeat(${bar.length + 1}, minmax(0, 1fr))` }}>
+        {bar.map((id) => <button key={id} role="tab" aria-selected={cur === id && !more} onClick={() => go(id)} className={`${tab} ${cur === id && !more ? "font-medium text-accent" : "text-muted"}`}><span aria-hidden className={`h-0.5 w-5 rounded-full ${cur === id && !more ? "bg-accent" : "bg-transparent"}`} /><span className="truncate py-1">{PANELS[id].title}</span></button>)}
+        <button role="tab" aria-selected={more || rest.includes(cur)} aria-haspopup="menu" onClick={() => setMore(!more)} className={`${tab} ${more || rest.includes(cur) ? "font-medium text-accent" : "text-muted"}`}><span aria-hidden className={`h-0.5 w-5 rounded-full ${more || rest.includes(cur) ? "bg-accent" : "bg-transparent"}`} /><span className="truncate py-1">{rest.includes(cur) ? PANELS[cur].title : "More"}</span></button>
+      </nav>
     </div>
   );
 }
@@ -193,7 +211,7 @@ function PanelsMenu() {
 }
 
 function Toolbar() {
-  const { settings, data, dev, busy, engine, loading, agentBusy, sealAt } = useLab();
+  const { settings, data, dev, busy, engine, loading, agentBusy, sealAt, dataKeys } = useLab();
   const [conf, setConf] = useState(false);
   const pickDate = (v: string, which: "since" | "until") => {
     const ms = Date.parse(`${v}T00:00:00Z`), cur = settings.market;
@@ -203,24 +221,30 @@ function Toolbar() {
     void lab.setRange({ [which]: which === "until" ? ms + 86_399_999 : ms });
   };
   const file = useRef<HTMLInputElement>(null);
-  const m = settings.market, csv = m.source === "csv", locked = !!busy || agentBusy;
+  const m = settings.market, csv = m.source === "csv", stocks = m.source === "twelvedata", locked = !!busy || agentBusy;
   const pickSymbol = (v: string) => {
     if (v === "+csv") file.current?.click();
     else if (v === "+other") setConf(true);
-    else void lab.setMarket({ symbol: v });
+    else if (v === "+key") lab.set({ hub: "data" });
+    else if (v.startsWith("s:")) void lab.setMarket({ source: "twelvedata", symbol: v.slice(2) });
+    else void lab.setMarket({ source: "binance", symbol: v });
   };
   return (
     <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border px-3 py-2">
-      <select aria-label="Market" className={sel} value={m.symbol} disabled={locked} onChange={(e) => pickSymbol(e.target.value)}>
-        {(csv || !SYMBOLS.includes(m.symbol)) && <option value={m.symbol}>{m.symbol}</option>}
-        {SYMBOLS.map((s) => <option key={s} value={s}>{s.replace("USDT", " / USDT")}</option>)}
-        <option value="+other">Another symbol…</option><option value="+csv">Load a CSV…</option>
+      <select aria-label="Market" className={sel} value={stocks && STOCK_IDEAS.includes(m.symbol) ? "s:" + m.symbol : m.symbol} disabled={locked} onChange={(e) => pickSymbol(e.target.value)}>
+        {(csv || (stocks ? !STOCK_IDEAS.includes(m.symbol) : !SYMBOLS.includes(m.symbol))) && <option value={m.symbol}>{m.symbol}</option>}
+        <optgroup label="Crypto">{SYMBOLS.map((s) => <option key={s} value={s}>{s.replace("USDT", " / USDT")}</option>)}</optgroup>
+        <optgroup label={dataKeys.twelvedata ? "Stocks, forex, gold" : "Stocks, forex, gold (free data key)"}>
+          {STOCK_IDEAS.map((s) => <option key={s} value={"s:" + s}>{s}</option>)}
+          {!dataKeys.twelvedata && <option value="+key">Add a data key…</option>}
+        </optgroup>
+        <optgroup label="More"><option value="+other">Another symbol…</option><option value="+csv">Load a CSV…</option></optgroup>
       </select>
       <input ref={file} type="file" accept=".csv,text/csv,text/plain" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void lab.loadCsv(f); }} />
       <select aria-label="Timeframe" className={sel} value={m.tf} disabled={locked || csv} onChange={(e) => void lab.setMarket({ tf: e.target.value })}>
-        {!TIMEFRAMES[m.tf] && <option value={m.tf}>{m.tf}</option>}{Object.keys(TIMEFRAMES).map((t) => <option key={t}>{t}</option>)}
+        {!TIMEFRAMES[m.tf] && <option value={m.tf}>{m.tf}</option>}{(stocks ? STOCK_TFS : Object.keys(TIMEFRAMES)).map((t) => <option key={t}>{t}</option>)}
       </select>
-      <span className={`${sel} flex items-center gap-1.5 pr-1`} title="The dates the strategy is tested on. The most recent year stays sealed for the final check.">
+      <span className={`${sel} flex items-center gap-1.5 pr-1 max-sm:order-1`} title="The dates the strategy is tested on. The most recent year stays sealed for the final check.">
         <input aria-label="Test from" type="date" className="w-[6.9rem] bg-transparent outline-none disabled:opacity-50" disabled={locked || csv} defaultValue={day(m.since)} key={`f${m.since}`} min="2017-01-01" max={sealAt ? day(sealAt) : undefined}
           onBlur={(e) => pickDate(e.target.value, "since")} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
         <span className="text-muted">to</span>
@@ -236,9 +260,10 @@ function Toolbar() {
       <span className="hidden text-[11px] text-muted xl:inline">
         {dev && loading === null && <>{fmt.int(dev.ds.t.length)} bars, {fmt.day(dev.ds.t[0])} to {fmt.day(dev.ds.t[dev.ds.t.length - 1])}{data?.gaps ? `, ${fmt.int(data.gaps)} missing` : ""}</>}
       </span>
-      <div className="ml-auto flex items-center gap-2">
-        {engine.state !== "ready" && <span aria-live="polite" className={`max-w-72 truncate text-[11px] ${engine.state === "error" ? "text-danger" : "text-muted"}`} title={engine.msg}>{engine.msg}{engine.state === "loading" ? "…" : ""}</span>}
+      <div className="ml-auto flex min-w-0 items-center gap-1 max-sm:order-2 sm:gap-2">
+        {engine.state !== "ready" && <span aria-live="polite" className={`min-w-0 max-w-72 truncate text-[11px] max-sm:hidden ${engine.state === "error" ? "text-danger" : "text-muted"}`} title={engine.msg}>{engine.msg}{engine.state === "loading" ? "…" : ""}</span>}
         <PanelsMenu />
+        <button onClick={() => lab.set({ hub: "ai" })} className="h-8 rounded-md px-2 text-xs text-muted hover:text-fg">AI &amp; keys</button>
         <button onClick={() => setConf(true)} className="h-8 rounded-md px-2 text-xs text-muted hover:text-fg">Settings</button>
         {busy ? <button onClick={() => lab.stop()} className="h-8 rounded-md border border-border-strong! px-3 text-xs font-medium">Stop</button> : (
           <>
@@ -299,15 +324,18 @@ function ShareLink() {
 
 function SettingsDialog({ onClose }: { onClose: () => void }) {
   const { settings: s, busy, agentBusy } = useLab();
-  const [symbol, setSymbol] = useState("");
+  const [symbol, setSymbol] = useState(""), [kind, setKind] = useState(s.market.source === "twelvedata" ? "stocks" : "crypto");
   const num = "mt-1 w-full rounded-lg border border-border bg-bg px-2.5 py-2 font-mono text-xs outline-none focus:border-accent!";
   const cost = (p: Partial<typeof s.customCost>) => lab.saveSettings({ costName: "custom", customCost: { ...s.customCost, ...p } });
   const parse = (v: string) => Math.max(0, Math.min(500, Number(v) || 0)) / 1e4;
   return (
     <Dialog title="Settings" onClose={onClose}>
       <div className="space-y-6 p-4 text-xs leading-5 text-fg-soft">
-        <form onSubmit={(e) => { e.preventDefault(); if (symbol.trim() && !busy && !agentBusy) { void lab.setMarket({ symbol: symbol.trim().toUpperCase().replace(/[^A-Z0-9]/g, "") }); onClose(); } }}>
-          <label>Any Binance spot symbol<div className="flex gap-2"><input className={num} value={symbol} onChange={(e) => setSymbol(e.target.value)} placeholder="SUIUSDT" /><button className="mt-1 rounded-lg border border-border px-3 hover:border-border-strong!">Load</button></div></label>
+        <form onSubmit={(e) => { e.preventDefault(); const v = symbol.trim().toUpperCase(); if (v && !busy && !agentBusy) { void lab.setMarket(kind === "stocks" ? { source: "twelvedata", symbol: v.replace(/[^A-Z0-9./:-]/g, "") } : { source: "binance", symbol: v.replace(/[^A-Z0-9]/g, "") }); onClose(); } }}>
+          <label>Any symbol<div className="flex gap-2">
+            <select aria-label="Kind of market" className={num + " w-36!"} value={kind} onChange={(e) => setKind(e.target.value)}><option value="crypto">Crypto (Binance)</option><option value="stocks">Stock, ETF, forex</option></select>
+            <input className={num} value={symbol} onChange={(e) => setSymbol(e.target.value)} placeholder={kind === "stocks" ? "AAPL, SPY, EUR/USD" : "SUIUSDT"} /><button className="mt-1 rounded-lg border border-border px-3 hover:border-border-strong!">Load</button></div></label>
+          {kind === "stocks" && <p className="mt-1 text-muted">Stocks and forex load through Twelve Data with your own free key. <button type="button" className="text-accent hover:underline" onClick={() => { onClose(); lab.set({ hub: "data" }); }}>Add or change it</button></p>}
         </form>
         <div><p className="mb-1 font-medium text-fg">Show results in money</p><AccountFields /></div>
         <div className="grid grid-cols-2 gap-3">
@@ -317,7 +345,7 @@ function SettingsDialog({ onClose }: { onClose: () => void }) {
           <label>Agent backtests per idea<select className={num} value={s.budget} onChange={(e) => lab.saveSettings({ budget: Number(e.target.value) })}>{[4, 8, 12, 20].map((n) => <option key={n}>{n}</option>)}</select></label>
         </div>
         <div><p className="font-medium text-fg">Sealed from {fmt.day(s.sealDate)}</p><p className="text-muted">Set the first time you opened the playground and the same for every market, so switching coin or timeframe cannot leak it. Datasets too short for that date seal their last fifth instead.</p></div>
-        <div><p className="font-medium text-fg">Where things are kept</p><p className="text-muted">Prices, strategies, runs and conversations are stored in this browser only. Clearing site data deletes them, so export the notebook now and then.</p></div>
+        <div><p className="font-medium text-fg">Where things are kept</p><p className="text-muted">Prices, strategies, runs, conversations, memory and research are stored in this browser only. Clearing site data deletes them, so export now and then. <button className="text-accent hover:underline" onClick={() => { onClose(); lab.set({ hub: "privacy" }); }}>Privacy, export and delete</button></p></div>
       </div>
     </Dialog>
   );

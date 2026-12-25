@@ -8,8 +8,8 @@ import { download } from "@/lib/playground/util";
 import { Dialog } from "./Dialog";
 
 export function ReportDialog({ run, onClose }: { run: Run; onClose: () => void }) {
-  const { strategies, versions } = useLab();
-  const html = useMemo(() => buildReport(run, strategies.find((s) => s.id === run.strategyId), versions.find((v) => v.id === run.versionId)), [run, strategies, versions]);
+  const { strategies, versions, settings } = useLab();
+  const html = useMemo(() => buildReport(run, strategies.find((s) => s.id === run.strategyId), versions.find((v) => v.id === run.versionId), settings.sim), [run, strategies, versions, settings.sim]);
   const name = `${run.strategyName}-v${run.versionN}-${run.market.symbol}-${run.market.tf}`.replace(/[^\w-]+/g, "-").toLowerCase();
   return (
     <Dialog wide title="Report" onClose={onClose} actions={

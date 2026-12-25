@@ -45,7 +45,7 @@ const META: Record<string, { keywords: string; description: string }> = {
     description: "The nine-step gauntlet that decides whether an edge is real.",
   },
   "/docs/guides/playground": {
-    keywords: "playground browser pyodide api key claude gemini openai ollama agent crypto binance csv chart notebook sealed holdout chat replay monte carlo parameters sweep panels trades random entry",
+    keywords: "playground browser pyodide api key claude gemini openai ollama agent crypto binance csv chart notebook sealed holdout chat replay monte carlo parameters sweep panels trades random entry research papers sources memory activity log account simulator position sizing drawdown prop 100k stocks forex etf twelve data privacy keys multiple models scorecard sharpe risk reward",
     description: "Write, test and try to kill a crypto strategy without leaving the browser.",
   },
   "/docs/guides/first-backtest": {

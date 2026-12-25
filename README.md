@@ -42,8 +42,20 @@ lib/                    nav.ts (navigation tree), shiki.ts (highlighter)
 `/playground` runs the edgekit library in the browser through Pyodide, in a sandboxed worker. It has no backend.
 It is chat-first: an agent on the user's own API key writes, backtests, replays and stress-tests a strategy, and every
 step is a card in the conversation. It is written for traders who do not code: results are shown in money for the user's account size, gates are named as plain
-questions, and the agent ends with a trade plan. The workspace is ten dockable panels (chat, code, chart, results, trades,
-trade plan, gauntlet, Monte Carlo, parameters, notebook). The gauntlet has ten gates and the most recent year of data stays sealed.
+questions, and the agent ends with a trade plan. The workspace is dockable panels (chat, code, chart, results with a scorecard, trades, trade plan, account simulator, compare, gauntlet,
+Monte Carlo, parameters, notebook, research, memory, activity log). The gauntlet has ten gates and the most recent year of data stays sealed.
+
+What the harness can do beyond backtesting:
+
+- **Deep research** (`lib/playground/research.ts`): plan, search, read, extract, cited brief, on Crossref, OpenAlex, Wikipedia and Jina Reader, all called straight from the browser.
+- **Several AIs with roles** (`lib/playground/llm.ts`, `lab.ts`): a main model for reasoning and a fast model for reading sources and quick answers.
+- **Memory and an activity log**, both stored locally and editable by the user.
+- **Account simulation and position sizing** (`lib/playground/sim.ts`): balance, risk per trade, drawdown and daily limits, profit target, reshuffled futures.
+- **More markets**: Binance for crypto with no key; Twelve Data for stocks, ETFs, forex and metals with the user's own key; CSV for anything else.
+
+Privacy rules the code keeps to, and that changes must keep to: no backend and no analytics; API keys live in web storage only (never IndexedDB, exports,
+reports or the Python sandbox); every outside host the page calls is listed in the Privacy tab; the agent can only open links the user or a search supplied.
+See [CONTRIBUTING.md](./CONTRIBUTING.md) and [SECURITY.md](./SECURITY.md).
 
 ```
 app/playground/           route

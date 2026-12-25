@@ -38,12 +38,12 @@ export type Holdout = {
 export type Cost = { spread_rt: number; swap_day: number };
 
 export type Dataset = {
-  key: string; source: "binance" | "csv"; symbol: string; tf: string; stepMs: number;
+  key: string; source: "binance" | "csv" | "twelvedata"; symbol: string; tf: string; stepMs: number;
   t: Float64Array; o: Float64Array; h: Float64Array; l: Float64Array; c: Float64Array; v: Float64Array;
   requestedFrom: number; fetchedAt: number; gaps: number; hash: string;
 };
 
-export type Market = { source: "binance" | "csv"; symbol: string; tf: string; since: number; until?: number };
+export type Market = { source: "binance" | "csv" | "twelvedata"; symbol: string; tf: string; since: number; until?: number };
 
 export type Hypothesis = { idea: string; mechanism: string; prediction: string; kill: string; parameters?: string; at: number };
 

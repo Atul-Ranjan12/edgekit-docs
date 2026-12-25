@@ -92,6 +92,45 @@ export async function loadBinance(m: Market, onProgress?: (p: number) => void, s
   return slice(full, full.t.findIndex((t) => t >= from), full.t.length);
 }
 
+// ---- stocks, ETFs, forex and metals: Twelve Data, with the person's own (free) key ----
+const TD: Record<string, string> = { "15m": "15min", "30m": "30min", "1h": "1h", "2h": "2h", "4h": "4h", "8h": "8h", "1d": "1day" };
+export const STOCK_TFS = Object.keys(TD);
+export const STOCK_IDEAS = ["SPY", "QQQ", "AAPL", "MSFT", "NVDA", "TSLA", "AMZN", "GOOGL", "META", "GLD", "EUR/USD", "GBP/USD", "USD/JPY", "XAU/USD"];
+export const STOCK_PEERS = ["SPY", "QQQ", "AAPL", "MSFT"];
+
+export async function loadTwelve(m: Market, key: string, onProgress?: (p: number) => void, signal?: AbortSignal): Promise<Dataset> {
+  const interval = TD[m.tf];
+  if (!interval) throw new Error(`${m.tf} bars are not available for this market. Use ${STOCK_TFS.join(", ")}.`);
+  if (!key) throw new Error("Stocks and forex need a Twelve Data key. Add a free one under AI & keys.");
+  const id = `twelvedata:${m.symbol}:${m.tf}`, old = await db.get<Dataset>("datasets", id);
+  if (old && old.requestedFrom <= m.since && Date.now() - old.fetchedAt < 12 * H) return slice(old, Math.max(0, old.t.findIndex((t) => t >= m.since)), old.t.length);
+  const cols: number[][] = [[], [], [], [], [], []], dayBars = m.tf === "1d";
+  let end = "", pages = 0;
+  for (; pages < 6; pages++) { // 5,000 bars a request, newest first; the free plan allows 8 requests a minute
+    const u = `https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(m.symbol)}&interval=${interval}&outputsize=5000&timezone=UTC&start_date=${new Date(m.since).toISOString().slice(0, 10)}${end ? `&end_date=${encodeURIComponent(end)}` : ""}&apikey=${encodeURIComponent(key)}`;
+    const r = await fetch(u, { signal });
+    const j = (await r.json()) as { status?: string; message?: string; code?: number; values?: Record<string, string>[] };
+    if (j.status === "error" || !r.ok) {
+      if (pages && j.code === 429) break; // out of requests for this minute: keep what arrived
+      throw new Error(j.code === 401 ? "Twelve Data rejected the key." : j.code === 429 ? "Twelve Data is rate limiting this key. Wait a minute and try again." : `Twelve Data: ${j.message ?? r.status}`);
+    }
+    const rows = j.values ?? [];
+    for (const v of rows) {
+      const t = Date.parse(v.datetime.length <= 10 ? `${v.datetime}T00:00:00Z` : `${v.datetime.replace(" ", "T")}Z`);
+      if (!Number.isFinite(t)) continue;
+      cols[0].push(t); cols[1].push(Number(v.open)); cols[2].push(Number(v.high)); cols[3].push(Number(v.low)); cols[4].push(Number(v.close)); cols[5].push(Number(v.volume) || 0);
+    }
+    onProgress?.(Math.min(0.95, (pages + 1) / 3));
+    if (rows.length < 5000 || dayBars) break;
+    end = rows[rows.length - 1].datetime; // the oldest bar of this page
+    if (Date.parse(end.replace(" ", "T") + "Z") <= m.since) break;
+  }
+  if (!cols[0].length) throw new Error(`No ${m.tf} bars for ${m.symbol}. Check the symbol: stocks look like AAPL, forex like EUR/USD.`);
+  const full = finish({ source: "twelvedata", symbol: m.symbol, tf: m.tf, stepMs: TIMEFRAMES[m.tf], requestedFrom: m.since }, cols);
+  await db.put("datasets", full);
+  return full;
+}
+
 export function slice(d: Dataset, a: number, b: number): Dataset {
   if (a <= 0 && b >= d.t.length) return d;
   const f = (x: Float64Array) => x.slice(Math.max(a, 0), b);

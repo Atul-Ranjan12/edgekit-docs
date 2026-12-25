@@ -32,6 +32,7 @@ const upto = (pts: { time: unknown }[], t: number) => { let a = 0, b = pts.lengt
 export function Chart() {
   const host = useRef<HTMLDivElement>(null);
   const chart = useRef<IChartApi | null>(null);
+  const nRef = useRef(0); // bars on the chart, for restoring the view when a hidden chart is shown
   const built = useRef<Built | null>(null);
   const lines = useRef<IPriceLine[]>([]);
   const legend = useRef<HTMLDivElement>(null);
@@ -58,8 +59,15 @@ export function Chart() {
     });
     chart.current = c;
     const watch = new MutationObserver(() => setTheme((n) => n + 1));
+    let wide = host.current!.clientWidth >= 40; // a chart built while its tab is hidden has no width, and its view collapses
+    const shown = new ResizeObserver(() => {
+      const now = (host.current?.clientWidth ?? 0) >= 40;
+      if (now && !wide && nRef.current) requestAnimationFrame(() => c.timeScale().setVisibleLogicalRange({ from: Math.max(0, nRef.current - 260), to: nRef.current + 8 }));
+      wide = now;
+    });
+    shown.observe(host.current!);
     watch.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
-    return () => { watch.disconnect(); c.remove(); chart.current = null; built.current = null; };
+    return () => { shown.disconnect(); watch.disconnect(); c.remove(); chart.current = null; built.current = null; };
   }, []);
 
   const writeLegend = useCallback((i: number | null) => {
@@ -190,6 +198,7 @@ export function Chart() {
     const b: Built = { price, tracks, marks: createSeriesMarkers(ps, []), markers, mk: 0, quiet: false, legend: labels };
     built.current = b;
     seek(b, rpRef.current ? T(rpRef.current.i) : Infinity);
+    nRef.current = n;
     c.timeScale().setVisibleLogicalRange(keep ?? { from: n - 260, to: n + 8 });
     writeLegend(null);
     setGen((g) => g + 1);
@@ -344,7 +353,7 @@ export function Chart() {
           </div>
         </div>
         {sealed > 0 && !rp && (
-          <div className="absolute right-20 top-2 z-10 rounded border border-border bg-bg px-2 py-1 font-mono text-[10.5px] text-muted"
+          <div className="absolute right-20 top-2 z-10 rounded border border-border bg-bg px-2 py-1 font-mono text-[10.5px] text-muted max-sm:hidden"
             title="The newest data is withheld from the chart, the agent and every test, so there is something honest left to check against.">
             Sealed from {fmt.day(sealAt)}
           </div>

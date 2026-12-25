@@ -8,6 +8,7 @@ import { barsSvg, equitySvg, gateSvg, monthGrid } from "@/lib/playground/plots";
 import { excursion } from "@/lib/playground/ta";
 import type { Gate, GateStatus, Run } from "@/lib/playground/types";
 import { download, errText, fmt } from "@/lib/playground/util";
+import { Scorecard } from "./Hub";
 import { ReportDialog } from "./ReportDialog";
 
 // Plot strings are built from numbers and fixed labels only (see plots.ts), so this is safe to inline.
@@ -35,7 +36,7 @@ const RunLine = ({ run }: { run: Run }) => (
 export function ResultsView() {
   const { run, busy } = useLab();
   if (!run) return <Empty title={busy ? `${busy.label}…` : "No result yet"}>Run the code, or describe a strategy in the chat. Every run is kept in the notebook.</Empty>;
-  return <div><RunLine run={run} /><Summary run={run} /></div>;
+  return <div><RunLine run={run} /><Summary run={run} /><div className="px-4 pb-5"><Scorecard run={run} /></div></div>;
 }
 export function GauntletView() {
   const { run, gates } = useLab();

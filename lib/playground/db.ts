@@ -32,4 +32,10 @@ export const db = {
   all: <T>(s: StoreName) => tx(s, "readonly", (o) => o.getAll()) as Promise<T[]>,
   put: (s: StoreName, v: unknown) => tx(s, "readwrite", (o) => o.put(v)),
   del: (s: StoreName, k: string) => tx(s, "readwrite", (o) => o.delete(k)),
+  /** Remove the whole database. Used only by "delete everything". */
+  wipe: async () => {
+    (await open()).close();
+    handle = null;
+    await new Promise<void>((res) => { const q = indexedDB.deleteDatabase("edgekit-playground"); q.onsuccess = q.onerror = q.onblocked = () => res(); });
+  },
 };

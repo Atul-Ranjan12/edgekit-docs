@@ -19,27 +19,33 @@ print("REAL EDGE" if p < 0.01 else "rejected")         # rejected: dead after co
 
 const STEPS = [
   { t: "Describe", d: "Say it the way you would to another trader: “buy the pullback in an uptrend, sell at the old high”. The AI turns it into exact rules and shows you every assumption it made.", k: "Chat" },
+  { t: "Research", d: "See who has tested it before you. The AI searches published papers and the web, reads the sources and brings back a short brief with every link, plus the ideas worth testing.", k: "Research" },
   { t: "Watch", d: "The chart replays years of real prices bar by bar, taking your trades as it goes: every entry, stop and exit, with the running score.", k: "Replay" },
   { t: "Test", d: "Ten checks that separate a real edge from a lucky stretch: higher fees, different years, other coins, random entries. You get a straight answer in plain words.", k: "Gauntlet" },
-  { t: "Trade it", d: "Leave with a plan you can follow by hand: when to enter, where the stop goes, how big to trade, and how bad the worst losing streak was.", k: "Trade plan" },
+  { t: "Size it", d: "Put the trades through an account like yours: a $100,000 balance, a 10% drawdown limit, a daily loss limit. See the chance of breaking your rules, and the position size that keeps you inside them.", k: "Account sim" },
+  { t: "Trade it", d: "Leave with a plan you can follow by hand and a report you can keep: when to enter, where the stop goes, how big to trade, and how bad the worst losing streak was.", k: "Trade plan" },
 ];
 const PANELS = [
-  ["Chat", "Describe the idea and ask anything about the result. It works with your own key from Claude, OpenAI, Google and others."],
+  ["Chat", "Describe the idea and ask anything about the result. It works with your own keys from Claude, OpenAI, Google and others: one model for the thinking, a faster one for the reading."],
   ["Chart", "Your trades on real candles, with stops, indicators and a card for any trade you click."],
   ["Results in money", "What it made on your account size, the worst drop, the longest losing streak."],
   ["Every trade", "Entry, exit, why it closed, and how far it went for and against you."],
+  ["Scorecard", "Edge per trade, risk against reward, Sharpe, worst drop, sample size and cost drag, each graded and explained."],
+  ["Account simulator", "Your balance, your risk per trade, your drawdown and daily limits. What would have happened, and how often it breaks."],
+  ["Research", "Everything the AI has read for you in one place: briefs, findings and source links, ready to turn into a test."],
   ["Trade plan", "The rules in plain sentences, a position-size calculator, and what to expect."],
-  ["What if", "Thousands of reshuffled futures, and sliders to see whether the settings matter."],
+  ["Memory and log", "Notes the AI keeps about how you trade, which you can edit, and a record of every test anyone ran."],
 ];
 const FAQ = [
   ["Do I need to code?", "No. You describe the strategy and the AI writes the code. You can read and edit it if you want to."],
   ["What does it cost?", "edgekit is free and open source. The AI chat runs on your own API key, which you get from Anthropic, OpenAI or Google and pay them for by use. A ChatGPT or Claude chat subscription does not include a key. Google has a free tier."],
-  ["Which markets?", "Twenty major crypto pairs from Binance, from 15-minute to daily bars, going back to 2018. You can load any other market as a CSV file."],
-  ["Where does my strategy go?", "Nowhere. It runs in your browser and is stored there. Only your chat messages go to the AI provider you chose."],
+  ["Which markets?", "Twenty major crypto pairs with no key at all, from 15-minute to daily bars, back to 2018. Stocks, ETFs, forex and gold through a free Twelve Data key that stays in your browser. Anything else as a CSV file."],
+  ["Where does my strategy go?", "Nowhere. It runs in your browser and is stored there. Your chat goes to the AI provider you chose, and research sends search terms to public indexes. The Privacy tab lists every service the page talks to, with a switch beside each."],
+  ["Can I use more than one AI?", "Yes. Add a key for each provider you like, then pick a main model for the thinking and a fast, cheap one for reading sources and quick questions."],
   ["Will it tell me what to trade?", "No. It tests your rules and tells you what the history says. It is not investment advice, and a backtest is never a promise."],
 ];
-const FACTS = ["No coding", "Results in dollars", "Bar-by-bar replay", "10 honesty checks", "A year of prices held back", "Position-size calculator", "Trade plan you can print",
-  "9 AI providers", "No account", "Free and open source"];
+const FACTS = ["No coding", "Results in dollars", "Crypto, stocks and forex", "Research with sources", "Bar-by-bar replay", "10 honesty checks", "A year of prices held back", "$100k account simulator",
+  "Position sizing", "Reports you can keep", "Several AIs at once", "Memory you can edit", "No account", "Free and open source"];
 
 function Shot({ id, label }: { id: string; label: string }) {
   return (
@@ -70,8 +76,8 @@ export default function Home() {
         </h1>
         <div className="mt-8 grid items-end gap-8 lg:grid-cols-[1fr_auto]">
           <p className="soft-in max-w-[54ch] text-[17px] leading-7 text-fg-soft" style={{ "--i": 3 } as React.CSSProperties}>
-            You already have the idea: buy the pullback, sell the breakout, fade the spike. Type it in plain words. edgekit turns it into exact rules, replays it on
-            years of real prices, and tells you honestly whether it would have made money. Find out here, not in your account.
+            You already have the idea: buy the pullback, sell the breakout, fade the spike. Type it in plain words. edgekit turns it into exact rules, checks what research says,
+            replays it on years of real prices, and tells you honestly whether it would have made money and how big to trade it. Find out here, not in your account.
           </p>
           <div className="soft-in flex flex-wrap items-center gap-x-6 gap-y-3" style={{ "--i": 4 } as React.CSSProperties}>
             <Link href="/playground" className="group inline-flex items-center gap-3 rounded-full bg-fg py-3 pl-6 pr-5 text-[15px] font-medium text-bg transition-transform duration-300 active:scale-[0.97]">
@@ -82,7 +88,7 @@ export default function Home() {
         </div>
         <div className="soft-in mt-12" style={{ "--i": 5 } as React.CSSProperties}>
           <HeroDemo />
-          <p className="eyebrow mt-3">(A simplified recording. The numbers are from a real run of this rule on Bitcoin.)</p>
+          <p className="eyebrow mt-3">(A simplified recording. The trading numbers are from a real run of this rule on Bitcoin.)</p>
         </div>
       </section>
 
@@ -114,7 +120,7 @@ export default function Home() {
       <section id="how" className={`${wrap} scroll-mt-16 py-24 sm:py-32`}>
         <div className="flex flex-wrap items-end justify-between gap-6">
           <h2 className="display max-w-[14ch] text-[clamp(2rem,4.6vw,3.75rem)] font-semibold text-fg" data-reveal>From an idea to a plan.</h2>
-          <p className="eyebrow" data-reveal>(Four steps, in order)</p>
+          <p className="eyebrow" data-reveal>(Six steps, in order)</p>
         </div>
         <ol className="mt-12 border-t border-border">
           {STEPS.map((s, i) => (

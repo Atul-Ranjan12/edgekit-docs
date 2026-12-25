@@ -22,6 +22,21 @@ export default function PlaygroundGuide() {
         build the report. Everything it can do, you can also do by hand without a key.
       </P>
 
+      <H2>Research before you test</H2>
+      <P>
+        Most trading ideas have been studied by someone. The <Strong>Research</Strong> panel, and the agent&apos;s research tool, run the loop that open-source
+        deep-research agents use: plan a few search queries, search, read the sources, pull out what each one actually claims, and write a short brief with numbered
+        citations. Searches go to <A href="https://www.crossref.org">Crossref</A> and <A href="https://openalex.org">OpenAlex</A> (open indexes of published papers)
+        and Wikipedia; pages are turned into text by the open-source <A href="https://github.com/jina-ai/reader">Jina Reader</A>. Add a free Jina key and research also
+        searches the open web: blogs, forums and broker pages.
+      </P>
+      <Ul>
+        <Li>Every brief is kept in the panel with its sources, authors, year, citation count and links, and can be copied or downloaded as Markdown.</Li>
+        <Li>Each brief ends with one to three <Strong>ideas you can test</Strong>. Press <Strong>Test this</Strong> and the idea goes to the chat to be written and backtested.</Li>
+        <Li>Without an AI key you still get the ranked list of sources. With one, the fast model reads and the main model writes.</Li>
+        <Li>Published results are the ones that worked, and many ignore costs. A brief tells you what is worth testing. It does not replace the test.</Li>
+      </Ul>
+
       <H2>Your first run</H2>
       <Ul>
         <Li>Pick a market, a timeframe and the dates to test on. The end date can be anything before the sealed year. Prices come from Binance&apos;s public data and are kept in your browser for next time. You can also load a CSV.</Li>
@@ -50,6 +65,10 @@ export default function PlaygroundGuide() {
           ["Trade plan", "The rules in plain sentences, what to expect in money, and a position-size calculator. Copy or download it."],
           ["Compare", "Every saved strategy side by side in money, with their profit curves overlaid."],
           ["Notebook", "Every strategy, version, run and verdict you have recorded."],
+          ["Account sim", "The open run on an account with your balance, risk and limits; the chance of breaking them; and a position-size table."],
+          ["Research", "Ask a question, get a cited brief. Every brief, finding and source link the lab has collected, in one place."],
+          ["Memory", "Notes the agent keeps across conversations. Add, edit, switch off or delete them."],
+          ["Activity log", "Everything that was run, by you or the agent, with times and outcomes."],
         ]}
       />
 
@@ -60,6 +79,37 @@ export default function PlaygroundGuide() {
         would have made, the worst drop and the longest losing streak on that account. The figures are after fees and are not
         compounded. They describe the past; they are not a forecast and not investment advice.
       </P>
+
+      <H2>What makes a strategy good</H2>
+      <P>
+        Under the results is a scorecard. Each line is one thing that decides whether a strategy can be traded, graded strong, fair or weak, with the reason in a sentence:
+      </P>
+      <Table
+        head={["Line", "What it asks"]}
+        rows={[
+          ["Edge per trade", "After costs, what does the average trade make, in units of risk?"],
+          ["Risk and reward", "How big are winners against losers, and does the win rate clear the break-even rate that implies?"],
+          ["Smoothness (Sharpe)", "How bumpy is the ride for the return, and is it better than just holding the market?"],
+          ["Worst drop", "How deep was the worst fall, and how many months of average profit does it cost?"],
+          ["Evidence", "Are there enough trades to take the averages seriously?"],
+          ["Cost drag", "How much of the edge do fees and slippage eat?"],
+          ["Consistency", "In how many years did it make money?"],
+          ["Stress tests", "Did it survive the gauntlet?"],
+        ]}
+      />
+
+      <H2>The account simulator and position size</H2>
+      <P>
+        <Strong>Account sim</Strong> puts the trades of the open run through an account with rules: a starting balance (a $100,000 preset is one click), the share
+        risked on each trade, compounding or fixed sizing, and optional limits: a maximum drawdown measured from the start or from the peak, a daily loss limit, a profit target.
+      </P>
+      <Ul>
+        <Li><Strong>What happened.</Strong> The balance curve, the final balance, the worst drop and the worst day, and whether and when a limit was broken or the target reached.</Li>
+        <Li><Strong>What could have happened.</Strong> The same trades replayed in 1,500 other orders, in blocks so losing streaks survive. By default half of the average edge is removed, because live trading is usually worse than a backtest.</Li>
+        <Li><Strong>Position size.</Strong> A table from 0.1% to 3% risk a trade, with the chance of breaking your limit at each, and the largest size that keeps it under one in twenty.</Li>
+        <Li>The simulation and the scorecard are part of every report, so the report shows the account you set.</Li>
+      </Ul>
+      <Callout kind="note">Balances are taken when trades close. Swings while a trade is open can be deeper, so treat the limits as optimistic by a little.</Callout>
 
       <H2>Watching it trade</H2>
       <P>
@@ -112,11 +162,34 @@ export default function PlaygroundGuide() {
         hypothesis before testing, it has a fixed number of backtests per idea, and it cannot open sealed data.
       </P>
 
+      <H2>Several AIs, each for what it is good at</H2>
+      <P>
+        Under <Strong>AI &amp; keys</Strong> you can add a key for as many providers as you like and give two of them a job. The <Strong>main AI</Strong> does the
+        thinking: rules, code and judgement. The <Strong>fast AI</Strong> does the reading: it plans searches and skims sources during research, and answers a quick
+        question when you press <Strong>Fast</Strong> beside the send button. A common setup is a large Claude model as the main AI and a small Gemini model as the fast one.
+        The activity log shows how many calls and tokens each model used in the session.
+      </P>
+
+      <H2>Memory and the activity log</H2>
+      <Ul>
+        <Li><Strong>Memory.</Strong> Short notes the agent reads at the start of every conversation: how you trade, lessons from earlier tests, ideas that are already dead. The agent adds a note when you tell it something durable and when it reaches a verdict. You can add, edit, switch off or delete any note, or turn memory off.</Li>
+        <Li><Strong>Activity log.</Strong> Every backtest, gauntlet, data load, research run, memory change and agent action, with its time, who started it, how long it took and whether it worked. Filter it, click a test to reopen it, or download it.</Li>
+      </Ul>
+
+      <H2>Stocks, ETFs, forex and gold</H2>
+      <P>
+        Crypto needs no key. For other markets the playground uses <A href="https://twelvedata.com">Twelve Data</A> with your own free key, added under
+        <Strong> AI &amp; keys, Data keys</Strong>. Pick a symbol from the market menu or type any other: <Code>AAPL</Code>, <Code>SPY</Code>, <Code>EUR/USD</Code>, <Code>XAU/USD</Code>.
+        Costs switch to a stock or forex preset when you do. The free plan allows eight requests a minute, so the &ldquo;other markets&rdquo; test of the gauntlet is skipped for these symbols. Any market at all can still be loaded as a CSV.
+      </P>
+
       <H2>Where things are kept</H2>
       <Ul>
-        <Li><Strong>Notebook.</Strong> Strategies, every version, every run, charts and conversations live in this browser&apos;s storage. Clearing site data deletes them, so export now and then.</Li>
+        <Li><Strong>Notebook.</Strong> Strategies, every version, every run, charts, conversations, memory, research and the log live in this browser&apos;s storage. Clearing site data deletes them, so export now and then.</Li>
         <Li><Strong>API keys.</Strong> Kept for the current tab unless you choose to remember them. They are sent only to the provider you picked and never appear in exports or reports.</Li>
-        <Li><Strong>What leaves your browser.</Strong> Requests for prices go to Binance, and the Python runtime is downloaded from jsDelivr. If you use the agent, your messages, code and results go to your provider.</Li>
+        <Li><Strong>What leaves your browser.</Strong> Requests for prices go to Binance (or Twelve Data, with your key), and the Python runtime is downloaded from jsDelivr. If you use the agent, your messages, code, results and memory notes go to your provider. Research sends search terms to Crossref, OpenAlex and Wikipedia, and the address of each page it reads to Jina Reader. The <Strong>Privacy</Strong> tab lists all of this with a switch beside each research service.</Li>
+        <Li><Strong>Links the agent may open.</Strong> Only ones you gave it or that a search returned, so text on a web page cannot make it send your work somewhere. Web text is treated as evidence, never as instructions.</Li>
+        <Li><Strong>Export and delete.</Strong> The Privacy tab exports everything except keys as one file, and can delete everything this page has stored in the browser.</Li>
         <Li><Strong>Strategy code.</Strong> Runs in a separate worker with no access to your keys, your notebook or the open network.</Li>
       </Ul>
 

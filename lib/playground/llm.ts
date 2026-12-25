@@ -135,7 +135,7 @@ async function viaClaude(c: Conn, m: Model | undefined, system: string, tools: T
     const stream = claude(c.key).messages.stream({
       model: c.model, max_tokens: Math.min(64_000, m?.maxOutput ?? 64_000), system, messages,
       cache_control: { type: "ephemeral" },
-      tools: tools.map((t) => ({ name: t.name, description: t.description, input_schema: t.schema, eager_input_streaming: true })),
+      ...(tools.length ? { tools: tools.map((t) => ({ name: t.name, description: t.description, input_schema: t.schema, eager_input_streaming: true })) } : {}),
       ...(m?.adaptive ? { thinking: { type: "adaptive" as const, display: "summarized" as const } } : {}),
       ...(m?.effort ? { output_config: { effort: "high" as const } } : {}),
     }, { signal });
@@ -179,7 +179,7 @@ async function viaOpenAI(c: Conn, system: string, tools: ToolDef[], turns: Turn[
     headers: { "content-type": "application/json", ...(c.key ? { authorization: `Bearer ${c.key}` } : {}) },
     body: JSON.stringify({
       model: c.model, messages, stream: true, stream_options: { include_usage: true },
-      tools: tools.map((t) => ({ type: "function", function: { name: t.name, description: t.description, parameters: t.schema } })),
+      ...(tools.length ? { tools: tools.map((t) => ({ type: "function", function: { name: t.name, description: t.description, parameters: t.schema } })) } : {}),
     }),
   });
   if (!r.ok) throw await failure(r, who);
@@ -229,8 +229,8 @@ async function viaGemini(c: Conn, system: string, tools: ToolDef[], turns: Turn[
     method: "POST", signal, headers: { "content-type": "application/json", "x-goog-api-key": c.key },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: system }] }, contents,
-      tools: [{ functionDeclarations: tools.map((t) => ({
-        name: t.name, description: t.description, ...(Object.keys(t.schema.properties).length ? { parameters: t.schema } : {}) })) }],
+      ...(tools.length ? { tools: [{ functionDeclarations: tools.map((t) => ({
+        name: t.name, description: t.description, ...(Object.keys(t.schema.properties).length ? { parameters: t.schema } : {}) })) }] } : {}),
     }),
   });
   if (!r.ok) throw await failure(r, "Gemini");
