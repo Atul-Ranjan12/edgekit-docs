@@ -170,6 +170,7 @@ export default function Home() {
             <div className="mt-8 flex flex-wrap gap-x-6 gap-y-3 text-[15px]" data-reveal>
               <Link href="/docs/quickstart" className="wipe pb-0.5 text-fg">Quickstart</Link>
               <Link href="/docs/concepts/gauntlet" className="wipe pb-0.5 text-fg">The gauntlet</Link>
+              <Link href="/whitepaper" className="wipe pb-0.5 text-fg">White paper</Link>
               <Link href="/docs/api" className="wipe pb-0.5 text-fg">API reference</Link>
               <a href={GITHUB} target="_blank" rel="noreferrer" className="wipe pb-0.5 text-fg">GitHub ↗</a>
             </div>
@@ -238,7 +239,7 @@ export default function Home() {
             <div><p className="text-[22px] font-semibold tracking-[-0.03em]">edgekit</p><p className="eyebrow mt-3 max-w-[28ch] normal-case tracking-normal">『Assume every edge is fake until proven otherwise.』</p></div>
             {[
               ["Product", [["Playground", "/playground"], ["Playground guide", "/docs/guides/playground"], ["Quickstart", "/docs/quickstart"]]],
-              ["Reference", [["Docs", "/docs"], ["API", "/docs/api"], ["The gauntlet", "/docs/concepts/gauntlet"], ["Gallery", "/docs/gallery"]]],
+              ["Reference", [["Docs", "/docs"], ["API", "/docs/api"], ["The gauntlet", "/docs/concepts/gauntlet"], ["White paper", "/whitepaper"], ["Gallery", "/docs/gallery"]]],
               ["Learn", [["Tutorials", "/tutorials"], ["Prob & Stats", "/probstats"], ["GitHub ↗", GITHUB]]],
             ].map(([h, links]) => (
               <div key={h as string}><p className="eyebrow">{h as string}</p>

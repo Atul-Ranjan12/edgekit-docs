@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { GATES } from "@/lib/playground/gauntlet";
+import { GATES, rulesLine } from "@/lib/playground/gauntlet";
 import { forward, lab, useLab } from "@/lib/playground/lab";
 import { fmtPc, GATE_PLAIN, gateName, money, usd, verdictLine } from "@/lib/playground/plain";
 import { barsSvg, equitySvg, gateSvg, monthGrid } from "@/lib/playground/plots";
@@ -136,6 +136,7 @@ function Gauntlet({ gates, run }: { gates: Gate[] | null; run: Run | null }) {
         <div className="border-b border-border px-4 py-3">
           <p className={`text-base font-semibold ${TONE[run.verdict.verdict]}`}>{verdictLine(run.verdict, gates).title}</p>
           <p className="mt-0.5 max-w-prose text-xs leading-5 text-fg-soft">{verdictLine(run.verdict, gates).body}</p>
+          {run.verdict.custom_rules && Object.keys(run.verdict.custom_rules).length > 0 && <p className="mt-1 max-w-prose font-mono text-[10.5px] leading-4 text-warn">Judged with changed pass marks, {rulesLine(run.verdict.custom_rules)}</p>}
           <p className="mt-1 font-mono text-[10.5px] text-muted">{run.verdict.headline}</p>
           {run.verdict.verdict !== "killed" && (() => { const f = forward(run); return (
             <p className="mt-2 text-xs leading-5 text-fg-soft">Plan around <b className="font-mono font-semibold text-fg">{fmt.r(f.plan_around_r_per_year)}</b> a year, not the backtest&apos;s {fmt.r(f.backtest_r_per_year)}. R is one unit of risk: what you lose when the stop is hit. <span className="text-muted">{f.why}</span></p>); })()}

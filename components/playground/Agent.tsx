@@ -232,13 +232,13 @@ function Conversation() {
 const DOING: Record<string, string> = {
   set_costs: "Setting costs", set_dates: "Setting the dates", set_account: "Setting the account", ask_user: "Waiting for your answer",
   research: "Researching", find_sources: "Searching for sources", read_page: "Reading the page", remember: "Saving to memory", simulate_account: "Simulating the account",
-  lab_notebook: "Reading the notebook", order_flow: "Reading the order flow", market_anatomy: "Measuring the market", set_market: "Loading the market", propose_hypothesis: "Writing down the rules", write_plan: "Writing the trade plan",
+  lab_notebook: "Reading the notebook", order_flow: "Reading the order flow", regime_report: "Finding where it earns and loses", portfolio_fit: "Checking how it fits with your other strategies", test_change: "Testing the change against a control", market_anatomy: "Measuring the market", set_market: "Loading the market", propose_hypothesis: "Writing down the rules", write_plan: "Writing the trade plan",
   write_strategy: "Writing strategy.py", edit_strategy: "Editing strategy.py", run_backtest: "Running the backtest", run_gauntlet: "Running the gauntlet", conclude: "Writing the verdict",
   inspect_trades: "Reading the trades", show_on_chart: "Moving the chart", replay: "Starting the replay", open_report: "Opening the report",
 };
 const DID: Record<string, string> = {
   set_costs: "Set costs", set_dates: "Set dates", set_account: "Set account", ask_user: "Asked you",
-  lab_notebook: "Read notebook", order_flow: "Order flow", market_anatomy: "Measured the market", set_market: "Loaded market", propose_hypothesis: "Your rules", write_plan: "Trade plan",
+  lab_notebook: "Read notebook", order_flow: "Order flow", regime_report: "Where it earns and loses", portfolio_fit: "Portfolio fit", test_change: "Change test", market_anatomy: "Measured the market", set_market: "Loaded market", propose_hypothesis: "Your rules", write_plan: "Trade plan",
   write_strategy: "Write strategy.py", edit_strategy: "Edit strategy.py", run_backtest: "Backtest", run_gauntlet: "Gauntlet", conclude: "Verdict",
   inspect_trades: "Read trades", show_on_chart: "Chart", replay: "Replay", open_report: "Report", sweep_parameter: "Parameter sweep", monte_carlo: "Monte Carlo",
   research: "Research", find_sources: "Find sources", read_page: "Read page", remember: "Remembered", forget_memory: "Forgot", simulate_account: "Account simulation",

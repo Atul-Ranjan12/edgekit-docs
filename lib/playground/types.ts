@@ -28,7 +28,7 @@ export type Gate = {
   data: Record<string, unknown>; progress?: number;
 };
 
-export type Verdict = { verdict: "killed" | "unproven" | "survived"; headline: string; failed: string[]; warned: string[] };
+export type Verdict = { verdict: "killed" | "unproven" | "survived"; headline: string; failed: string[]; warned: string[]; rules?: string; custom_rules?: Record<string, number> };
 
 export type Holdout = {
   status: "pass" | "warn" | "fail"; headline: string; sealed: Side; dev: Side;

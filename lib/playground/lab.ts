@@ -7,7 +7,7 @@ import { barFlow, bookSummary } from "./flow";
 import type { PracticeLog } from "./practice";
 import { db } from "./db";
 import { Engine, PyError, type Bars, type EngineStatus } from "./engine";
-import { runGauntlet } from "./gauntlet";
+import { runGauntlet, rulesLine, type Rules } from "./gauntlet";
 import { chat, partialString, PROVIDERS, type Conn, type Model, type ProviderId } from "./llm";
 import { SYSTEM, TOOLS } from "./prompt";
 import { TEMPLATES } from "./templates";
@@ -30,6 +30,7 @@ export type Settings = {
   market: Market; strategyId?: string; chatId?: string;
   account?: number; riskPct?: number; // for showing results in money; the tests themselves run in R
   services?: Services; memoryOn?: boolean; sim?: SimRules;
+  rules?: Rules; // gauntlet pass marks that differ from the house rules
 };
 export type Memo = { id: string; at: number; kind: "preference" | "lesson" | "dead end" | "fact"; text: string; by: "you" | "agent"; on: boolean };
 export type LogItem = { id: string; at: number; kind: "test" | "agent" | "research" | "data" | "memory"; title: string; detail?: string; ok: boolean; ms?: number; by: "you" | "agent"; runId?: string; strategy?: string };
@@ -427,7 +428,7 @@ export class Lab {
       const l = this.ledger(f.market.symbol, f.fingerprint);
       const prior = l.trials + (l.fingerprints.has(f.fingerprint) ? 0 : 1);
       const out = await runGauntlet(this.engine, {
-        code, params: {}, cost: f.cost, dev, perms: this.state.settings.perms, priorTrials: prior, priorSharpes: l.sharpes,
+        code, params: {}, cost: f.cost, dev, perms: this.state.settings.perms, rules: this.state.settings.rules, priorTrials: prior, priorSharpes: l.sharpes,
         peers: () => this.peers(dev.ds),
       }, (gates) => this.set({ gates }));
       return await this.record({
@@ -792,6 +793,7 @@ export class Lab {
       `Costs: ${this.costLabel}, ${(this.cost.spread_rt * 1e4).toFixed(1)} bps round trip plus ${(this.cost.swap_day * 1e4).toFixed(1)} bps a day.`,
       `Their account for money figures: ${usd(account(settings).size)}, risking ${account(settings).risk}% on each trade, so 1R = ${usd((account(settings).size * account(settings).risk) / 100)}.`,
       `Configurations already counted on ${d.symbol}: ${l.trials}. Budget: ${settings.budget} backtests per hypothesis.`,
+      `Gauntlet pass marks: ${rulesLine(settings.rules)}. Only the person changes these, in Settings. If they are easier than the house rules, say so whenever you report a verdict.`,
       `Current strategy: "${current.name}". Hypothesis: ${current.hypothesis ? current.hypothesis.idea : "none registered"}.`,
       seen ? "The editor code is unchanged since you last saw it." : `Editor code:\n${code}`,
       ...this.memoryLines(),
@@ -897,6 +899,62 @@ export class Lab {
           live_book_now: book,
           note: "bar_flow is in every bar of the test data and can be backtested. live_book_now is a single moment and cannot.",
         });
+      }
+      case "portfolio_fit": {
+        const run = this.state.run;
+        if (!run || run.backtest.equity.r.length < 60) throw new Error("Open a run with at least 60 days of results first.");
+        const daily = (r: Run) => { const m = new Map<number, number>(); r.backtest.equity.t.forEach((t, i) => m.set(Math.floor(t / DAY), r.backtest.equity.r[i] - (i ? r.backtest.equity.r[i - 1] : 0))); return m; };
+        const stat = (x: number[]) => { const mu = x.reduce((a, b) => a + b, 0) / x.length, sd = Math.sqrt(x.reduce((a, b) => a + (b - mu) ** 2, 0) / Math.max(x.length - 1, 1)); return { mu, sd, sharpe: sd > 0 ? (mu / sd) * Math.sqrt(365) : 0 }; };
+        const dd = (x: number[]) => { let eq = 0, pk = 0, w = 0; for (const v of x) { eq += v; pk = Math.max(pk, eq); w = Math.max(w, pk - eq); } return w; };
+        const mine = daily(run), seen = new Set<string>([run.strategyId + run.market.symbol]), rows: object[] = [];
+        for (const o of this.state.runs) {
+          const key = o.strategyId + o.market.symbol;
+          if (seen.has(key) || o.id === run.id || !o.backtest?.equity?.r?.length) continue;
+          seen.add(key);
+          const theirs = daily(o), a: number[] = [], b: number[] = [];
+          for (const [d, v] of mine) { const w = theirs.get(d); if (w !== undefined) { a.push(v); b.push(w); } }
+          if (a.length < 60) continue;
+          const sa = stat(a), sb = stat(b);
+          if (!(sa.sd > 0 && sb.sd > 0)) continue;
+          const corr = a.reduce((s, v, i) => s + (v - sa.mu) * (b[i] - sb.mu), 0) / ((a.length - 1) * sa.sd * sb.sd);
+          const both = a.map((v, i) => v / sa.sd + b[i] / sb.sd), sc = stat(both), unit = stat(a.map((v) => v / sa.sd));
+          const down = a.map((v, i) => [v, b[i]]).filter(([v]) => v < 0);
+          rows.push({ with: `${o.backtest.name} on ${o.market.symbol} ${o.market.tf}`, shared_days: a.length, correlation: +corr.toFixed(2),
+            sharpe_this: +sa.sharpe.toFixed(2), sharpe_other: +sb.sharpe.toFixed(2), sharpe_together_equal_risk: +sc.sharpe.toFixed(2),
+            drawdown_together_vs_this_alone: +(dd(both) / 2 / Math.max(dd(a.map((v) => v / sa.sd)), 1e-9)).toFixed(2),
+            other_also_lost_on_my_losing_days: +(down.filter(([, w]) => w < 0).length / Math.max(down.length, 1)).toFixed(2), unit_sharpe: +unit.sharpe.toFixed(2) });
+          if (rows.length >= 6) break;
+        }
+        if (!rows.length) return JSON.stringify({ note: "No other saved strategy shares 60 or more days with this run. Backtest a second strategy over the same dates, then ask again." });
+        return JSON.stringify({ this_run: `${run.backtest.name} on ${run.market.symbol} ${run.market.tf}`, pairs: rows,
+          reading: "Correlation under about 0.3 means the two lose at different times, and running both at equal risk should lift the Sharpe and shrink the drawdown relative to size. Correlation above about 0.7 means it is the same bet twice. Sharpe together is in-sample for both, so treat it as an upper bound." });
+      }
+      case "regime_report": {
+        if (!this.state.dev) throw new Error("No market is loaded.");
+        const { code, dev, ...f } = this.frame("agent", "Regime report");
+        return JSON.stringify(await this.engine.call("regimes", { code, params: f.params, cost: f.cost }, dev));
+      }
+      case "test_change": {
+        needHypothesis();
+        if (!this.state.dev) throw new Error("No market is loaded.");
+        const changes: Record<string, number> = {};
+        for (const part of String(call.input.change ?? "").split(/[,;\n]+/)) {
+          const m = /^\s*([A-Za-z_]\w*)\s*[=:]\s*(-?[\d.]+(?:e-?\d+)?|true|false)\s*$/i.exec(part);
+          if (m) changes[m[1]] = /true/i.test(m[2]) ? 1 : /false/i.test(m[2]) ? 0 : Number(m[2]);
+        }
+        const names = Object.keys(changes);
+        if (!names.length) throw new Error("Give the change as name=value, such as use_filter=1. Names must match __init__.");
+        const { code, dev, ...f } = this.frame("agent", `Change test: ${names.map((k) => `${k}=${changes[k]}`).join(", ")}`);
+        type Brief = { trades: number; expectancy_r: number; total_r: number; sharpe: number };
+        const out = await this.engine.call<{ with_the_change: Brief; verdict: string }>("compare", { code, params: f.params, changes, cost: f.cost }, dev);
+        // a tried configuration is a tried configuration: it goes on the ledger like a sweep point
+        const v = out.with_the_change;
+        const sweep: Sweep = { id: uid(), at: Date.now(), symbol: f.market.symbol, tf: f.market.tf, strategyId: f.strategyId, fingerprint: f.fingerprint, param: names.join("+"),
+          rows: [{ value: changes[names[0]], sharpe: v.sharpe, ev: v.expectancy_r, total: v.total_r, n: v.trades }] };
+        const sweeps = [sweep, ...this.state.sweeps].slice(0, 200);
+        this.set({ sweeps });
+        void db.put("meta", { key: "sweeps", items: sweeps });
+        return JSON.stringify({ reason_given: String(call.input.reason ?? ""), ...out, configurations_counted_on_market: this.ledger().trials });
       }
       case "market_anatomy":
         if (!this.state.dev) throw new Error("No market is loaded.");

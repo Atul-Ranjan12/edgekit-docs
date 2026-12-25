@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { STOCK_IDEAS, STOCK_TFS, SYMBOLS, TIMEFRAMES } from "@/lib/playground/data";
+import { cleanRules, RULE_FIELDS } from "@/lib/playground/gauntlet";
 import { COSTS, lab, PANELS, useLab, type PanelId, type Slot } from "@/lib/playground/lab";
 import { TEMPLATES } from "@/lib/playground/templates";
 import { fmt } from "@/lib/playground/util";
@@ -461,10 +462,42 @@ function SettingsDialog({ onClose }: { onClose: () => void }) {
           <label>Shuffled markets per test<select className={num} value={s.perms} onChange={(e) => lab.saveSettings({ perms: Number(e.target.value) })}>{[100, 200, 500, 1000].map((n) => <option key={n}>{n}</option>)}</select></label>
           <label>Agent backtests per idea<select className={num} value={s.budget} onChange={(e) => lab.saveSettings({ budget: Number(e.target.value) })}>{[4, 8, 12, 20].map((n) => <option key={n}>{n}</option>)}</select></label>
         </div>
+        <RuleFields />
         <div><p className="font-medium text-fg">Sealed from {fmt.day(s.sealDate)}</p><p className="text-muted">Set the first time you opened the playground and the same for every market, so switching coin or timeframe cannot leak it. Datasets too short for that date seal their last fifth instead.</p></div>
         <div><p className="font-medium text-fg">Where it runs</p><p className="text-muted">On this computer. Backtests, the gauntlet, simulations and charts are computed in this browser tab, on your processor. There is no edgekit server doing the work and nothing to upload. The only things that leave are the requests you can see in Privacy: prices from the market data source, and your chat to the AI provider you chose.</p></div>
         <div><p className="font-medium text-fg">Where things are kept</p><p className="text-muted">Prices, strategies, runs, conversations, memory and research are stored in this browser only. Clearing site data deletes them, so export now and then. <button className="text-accent hover:underline" onClick={() => { onClose(); lab.set({ hub: "privacy" }); }}>Privacy, export and delete</button></p></div>
       </div>
     </Dialog>
+  );
+}
+
+/** The gauntlet's pass marks. Defaults are the house rules; anything changed is stamped on every verdict. */
+function RuleFields() {
+  const { settings } = useLab();
+  const [open, setOpen] = useState(false);
+  const custom = cleanRules(settings.rules), n = Object.keys(custom).length;
+  const num = "mt-1 w-full rounded-lg border border-border bg-bg px-2.5 py-1.5 font-mono text-xs outline-none focus:border-accent!";
+  const put = (key: string, v: number) => lab.saveSettings({ rules: cleanRules({ ...custom, [key]: v }) });
+  return (
+    <div>
+      <div className="flex items-center justify-between gap-3">
+        <p className="font-medium text-fg">Gauntlet pass marks <span className="ml-1 font-normal text-muted">{n ? `${n} changed` : "house rules"}</span></p>
+        <span className="flex gap-3">
+          {n > 0 && <button type="button" className="cursor-pointer text-accent hover:underline" onClick={() => lab.saveSettings({ rules: {} })}>Reset</button>}
+          <button type="button" className="cursor-pointer text-accent hover:underline" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Hide" : "Change"}</button>
+        </span>
+      </div>
+      <p className="text-muted">How strict each test is. Making a mark easier does not make a strategy better, it makes the test easier, so changed marks are shown next to every verdict.</p>
+      {open && (
+        <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2">
+          {RULE_FIELDS.map((f) => (
+            <label key={f.key} title={f.hint} className={custom[f.key] != null ? "text-fg" : undefined}>{f.label}
+              <input className={num} type="number" min={f.min} max={f.max} step={f.step} value={custom[f.key] ?? f.def}
+                onChange={(e) => { const v = Number(e.target.value); if (e.target.value !== "" && Number.isFinite(v)) put(f.key, v); }} />
+            </label>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
