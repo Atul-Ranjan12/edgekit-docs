@@ -297,7 +297,7 @@ function Toolbar() {
         {dev && loading === null && <>{fmt.int(dev.ds.t.length)} bars, {fmt.day(dev.ds.t[0])} to {fmt.day(dev.ds.t[dev.ds.t.length - 1])}{data?.gaps ? `, ${fmt.int(data.gaps)} missing` : ""}</>}
       </span>
       <div className="ml-auto flex min-w-0 items-center gap-1 max-sm:order-2 sm:gap-2">
-        {engine.state === "ready" && <span title="Backtests, checks, simulations and charts are computed in this browser, on your processor. Your strategies, data and results are stored here and never sent to an edgekit server." className="flex items-center gap-1.5 whitespace-nowrap font-mono text-[10.5px] uppercase tracking-[0.08em] text-muted max-xl:hidden"><i className="h-1.5 w-1.5 rounded-full bg-accent" />Runs on this computer</span>}
+        {engine.state === "ready" && <i role="img" aria-label="Runs on this computer" title="Runs on this computer: backtests, checks, simulations and charts are computed in this browser. Nothing is sent to an edgekit server." className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent max-sm:hidden" />}
         {engine.state !== "ready" && <span aria-live="polite" className={`min-w-0 max-w-72 truncate text-[11px] max-sm:hidden ${engine.state === "error" ? "text-danger" : "text-muted"}`} title={engine.msg}>{engine.msg}{engine.state === "loading" ? "…" : ""}</span>}
         <PanelsMenu />
         <button onClick={() => lab.set({ hub: "ai" })} className="h-8 rounded-md px-2 text-xs text-muted hover:text-fg">AI &amp; keys</button>
