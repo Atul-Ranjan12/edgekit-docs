@@ -16,7 +16,7 @@ export default function PlaygroundGuide() {
 
       <H2>Chat first</H2>
       <P>
-        Connect a model with your own key and say what you want: &ldquo;buy the 50-bar high, stop two ATR, exit at the 20-bar
+        You do not need to code. Connect a model with your own key and say what you want, as loosely as you would to another trader: &ldquo;buy the 50-bar high, stop two ATR, exit at the 20-bar
         low&rdquo;. The agent writes down the idea and what would prove it wrong, writes the code in front of you, backtests it,
         and shows each step as a card you can open. Ask it to replay the trades, explain one of them, sweep a parameter or
         build the report. Everything it can do, you can also do by hand without a key.
@@ -24,7 +24,7 @@ export default function PlaygroundGuide() {
 
       <H2>Your first run</H2>
       <Ul>
-        <Li>Pick a market, a timeframe and a start date. Prices come from Binance&apos;s public data and are kept in your browser for next time. You can also load a CSV.</Li>
+        <Li>Pick a market, a timeframe and the dates to test on. The end date can be anything before the sealed year. Prices come from Binance&apos;s public data and are kept in your browser for next time. You can also load a CSV.</Li>
         <Li>Choose a starting point under <Strong>New</Strong>, or write your own. The interface is the same <A href="/docs/guides/custom-strategy">BaseStrategy</A> you would use in Python.</Li>
         <Li>Press <Strong>Run</Strong>, or Ctrl or Cmd + Enter. You get trades on the chart, results after costs, and a check for look-ahead.</Li>
         <Li>Press <Strong>Gauntlet</Strong> to try to break it.</Li>
@@ -47,13 +47,24 @@ export default function PlaygroundGuide() {
           ["Gauntlet", "The ten gates and the verdict."],
           ["Monte Carlo", "Thousands of reshuffled futures: range of outcomes, drawdowns, and which comes first, a target or a loss limit."],
           ["Parameters", "Sliders that rewrite the defaults in the code, and one-parameter sweeps."],
+          ["Trade plan", "The rules in plain sentences, what to expect in money, and a position-size calculator. Copy or download it."],
+          ["Compare", "Every saved strategy side by side in money, with their profit curves overlaid."],
           ["Notebook", "Every strategy, version, run and verdict you have recorded."],
         ]}
       />
 
+      <H2>Results in money</H2>
+      <P>
+        The tests run in R, where 1R is the amount lost when the stop is hit. To read them as money, set your account size and
+        the share you risk on each trade under <Strong>Settings</Strong> or in the Trade plan. Results then show what the rules
+        would have made, the worst drop and the longest losing streak on that account. The figures are after fees and are not
+        compounded. They describe the past; they are not a forecast and not investment advice.
+      </P>
+
       <H2>Watching it trade</H2>
       <P>
-        <Strong>Replay</Strong> on the chart rebuilds the backtest one bar at a time, with the open position, the stop and the
+        After a backtest the chart sweeps through the whole run in a few seconds and stops with every trade in view.
+        <Strong> Replay</Strong> does it again; pick a speed other than Quick to go one bar at a time, with the open position, the stop and the
         running score. Space pauses, the arrow keys step, and <Strong>Next trade</Strong> jumps ahead. Speeds run from 1× to
         256×. The chart also has candles, bars or a line, a log scale, moving averages, Bollinger and Donchian bands, RSI and
         ATR, a go-to-date box and an image download.
@@ -81,6 +92,8 @@ export default function PlaygroundGuide() {
         A strategy that passes also gets an <Strong>honest forward</Strong> figure: the backtest expectancy cut to about
         two thirds, because edges decay once traded and real fills are worse than simulated ones. Monte Carlo can apply the same cut.
       </P>
+
+      <P>Each gate is shown as the question it answers, such as &ldquo;Beats random entries&rdquo;, with its technical name beside it.</P>
 
       <H2>Sealed data</H2>
       <P>

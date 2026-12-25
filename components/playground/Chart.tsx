@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  AreaSeries, BarSeries, BaselineSeries, CandlestickSeries, createChart, createSeriesMarkers, HistogramSeries, LineSeries,
+  BarSeries, BaselineSeries, CandlestickSeries, createChart, createSeriesMarkers, HistogramSeries, LineSeries,
   type IChartApi, type IPriceLine, type ISeriesApi, type ISeriesMarkersPluginApi, type SeriesMarker, type SeriesType, type Time, type UTCTimestamp,
 } from "lightweight-charts";
 import { lab, useLab } from "@/lib/playground/lab";
@@ -15,7 +15,8 @@ type Kind = keyof typeof KINDS;
 type Ind = { kind: Kind; n: number };
 type Prefs = { type: "candles" | "bars" | "line"; log: boolean; volume: boolean; trades: boolean; stops: boolean; equity: boolean; dd: boolean; inds: Ind[] };
 const DEFAULTS: Prefs = { type: "candles", log: false, volume: true, trades: true, stops: true, equity: true, dd: false, inds: [] };
-const SPEEDS = [1, 4, 16, 64, 256];
+const SPEEDS = [0, 1, 4, 16, 64, 256]; // 0 is the quick sweep: the whole run in a few seconds, however long it is
+const QUICK_SECONDS = 4;
 const BARS_PER_SECOND = 6;
 
 type Pt = { time: UTCTimestamp; [k: string]: unknown };
@@ -167,8 +168,12 @@ export function Chart() {
       }
       const eq = run.backtest.equity;
       if (prefs.equity && eq.t.length) {
-        add(c.addSeries(AreaSeries, { lineWidth: 2, lineColor: up, topColor: up + "33", bottomColor: up + "00", priceLineVisible: false, priceFormat: { type: "custom", formatter: (v: number) => fmt.r(v) } }, pane),
-          eq.t.map((x, i) => ({ time: x as UTCTimestamp, value: eq.r[i] })));
+        // Profit only changes when a trade closes, so it is drawn as steps from the first bar to the last, green above zero and red below.
+        const pts: Pt[] = eq.t.map((x, i) => ({ time: x as UTCTimestamp, value: eq.r[i] })).filter((p, i, a) => i === a.length - 1 || a[i + 1].time > p.time);
+        if (pts[0].time > T(0)) pts.unshift({ time: T(0), value: 0 });
+        if (pts[pts.length - 1].time < T(n - 1)) pts.push({ time: T(n - 1), value: pts[pts.length - 1].value });
+        add(c.addSeries(BaselineSeries, { baseValue: { type: "price", price: 0 }, lineType: 1, lineWidth: 2, topLineColor: up, topFillColor1: up + "33", topFillColor2: up + "05", bottomLineColor: down, bottomFillColor1: down + "05", bottomFillColor2: down + "33",
+          title: "Profit", priceLineVisible: false, priceFormat: { type: "custom", formatter: (v: number) => fmt.r(v) } }, pane), pts);
         if (prefs.dd) {
           const dd = drawdown(eq.r);
           add(c.addSeries(BaselineSeries, { baseValue: { type: "price", price: 0 }, lineWidth: 1, topLineColor: none, topFillColor1: none, topFillColor2: none, bottomLineColor: down, bottomFillColor1: down + "11", bottomFillColor2: down + "44",
@@ -180,7 +185,7 @@ export function Chart() {
     }
     const panes = c.panes();
     panes[0]?.setStretchFactor(5);
-    panes.slice(1).forEach((p) => p.setStretchFactor(1.2));
+    panes.slice(1).forEach((p) => p.setStretchFactor(1.5));
 
     const b: Built = { price, tracks, marks: createSeriesMarkers(ps, []), markers, mk: 0, quiet: false, legend: labels };
     built.current = b;
@@ -217,17 +222,27 @@ export function Chart() {
     const t = d.t[to] / 1000;
     if (cur && to > cur.i && to - cur.i < 2000) step(b, t); else seek(b, t);
     const next = { i: to, playing: cur?.playing ?? false, speed: cur?.speed ?? 16, ...patch };
-    if (to >= d.t.length - 1) next.playing = false;
+    if (to >= d.t.length - 1) {
+      next.playing = false;
+      if (next.speed === 0) { // the quick sweep ends on the finished chart, every trade in view
+        setRp(null);
+        rpRef.current = null;
+        seek(b, Infinity);
+        chart.current?.timeScale().setVisibleLogicalRange({ from: 0, to: d.t.length + 8 });
+        return;
+      }
+    }
     rpRef.current = next;
     setRp(next);
   }, []);
 
   useEffect(() => {
     if (!replayAsk || !trades.length || !dev || !built.current) return;
-    const from = Math.max(1, trades[0].ei - 40);
+    const from = Math.max(1, trades[0].ei - 40), n = dev.ds.t.length;
     rpRef.current = null;
-    goto(from, { playing: true, speed: rp?.speed ?? 16 });
-    chart.current?.timeScale().setVisibleLogicalRange({ from: from - 160, to: from + 12 });
+    chart.current?.timeScale().setVisibleLogicalRange({ from: 0, to: n + 8 }); // the whole history, filled in left to right
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) { seek(built.current, Infinity); return; }
+    goto(from, { playing: true, speed: 0 });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- starts on request only
   }, [replayAsk]);
   useEffect(() => { if (rpRef.current && !fits) stopReplay(); }, [fits, stopReplay]);
@@ -239,10 +254,17 @@ export function Chart() {
     const tick = (now: number) => {
       const cur = rpRef.current;
       if (!cur?.playing) return;
-      acc += ((now - prev) / 1000) * BARS_PER_SECOND * cur.speed;
+      const total = lab.get().dev?.ds.t.length ?? 0;
+      acc += ((now - prev) / 1000) * (cur.speed === 0 ? total / QUICK_SECONDS : BARS_PER_SECOND * cur.speed);
       prev = now;
       const n = Math.floor(acc);
-      if (n > 0) { acc -= n; goto(cur.i + n); chart.current?.timeScale().scrollToRealTime(); writeLegend(null); }
+      if (n > 0) {
+        acc -= n;
+        goto(cur.i + n);
+        // a new bar nudges the view along; the quick sweep holds the whole history still instead
+        if (cur.speed !== 0) chart.current?.timeScale().scrollToRealTime(); else if (rpRef.current) chart.current?.timeScale().setVisibleLogicalRange({ from: 0, to: total + 8 });
+        writeLegend(null);
+      }
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
@@ -359,10 +381,11 @@ export function Chart() {
             <div className="flex items-center gap-1 px-2 py-1">
               <button className={tb} aria-label="Back to the first trade" onClick={() => goto(Math.max(1, trades[0].ei - 40), { playing: false })}>⏮</button>
               <button className={`${tb} w-14 text-accent!`} onClick={() => goto(rp.i >= dev.ds.t.length - 1 ? Math.max(1, trades[0].ei - 40) : rp.i, { playing: !rp.playing })}>{rp.playing ? "Pause" : "Play"}</button>
-              <button className={tb} title="Step one bar" onClick={() => goto(rp.i + 1, { playing: false })}>+1</button>
+              <button className={tb} title="Step one bar" onClick={() => goto(rp.i + 1, { playing: false, speed: rp.speed || 16 })}>+1</button>
               <button className={tb} title="Jump to the next entry" onClick={() => { const nx = trades.find((q) => q.ei > rp.i); if (nx) goto(nx.ei, { playing: false }); }}>Next trade</button>
               <input aria-label="Replay position" type="range" min={1} max={dev.ds.t.length - 1} value={rp.i} onChange={(e) => goto(Number(e.target.value), { playing: false })} className="mx-2 h-1 min-w-0 flex-1 accent-[var(--accent)]" />
-              {SPEEDS.map((s) => <button key={s} aria-pressed={rp.speed === s} className={`${tb} ${on(rp.speed === s)}`} onClick={() => goto(rp.i, { speed: s })}>{s}×</button>)}
+              {SPEEDS.map((s) => <button key={s} aria-pressed={rp.speed === s} className={`${tb} ${on(rp.speed === s)}`} title={s === 0 ? "Sweep through the whole run in a few seconds" : "Bar by bar, following the price"}
+                onClick={() => { goto(rp.i, { speed: s }); chart.current?.timeScale().setVisibleLogicalRange(s === 0 ? { from: 0, to: dev.ds.t.length + 8 } : { from: rp.i - 160, to: rp.i + 12 }); }}>{s === 0 ? "Quick" : `${s}×`}</button>)}
               <button className={tb} onClick={stopReplay}>Done</button>
             </div>
           </div>

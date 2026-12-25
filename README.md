@@ -41,8 +41,9 @@ lib/                    nav.ts (navigation tree), shiki.ts (highlighter)
 
 `/playground` runs the edgekit library in the browser through Pyodide, in a sandboxed worker. It has no backend.
 It is chat-first: an agent on the user's own API key writes, backtests, replays and stress-tests a strategy, and every
-step is a card in the conversation. The workspace is nine dockable panels (chat, code, chart, results, trades, gauntlet,
-Monte Carlo, parameters, notebook). The gauntlet has ten gates and the most recent year of data stays sealed.
+step is a card in the conversation. It is written for traders who do not code: results are shown in money for the user's account size, gates are named as plain
+questions, and the agent ends with a trade plan. The workspace is ten dockable panels (chat, code, chart, results, trades,
+trade plan, gauntlet, Monte Carlo, parameters, notebook). The gauntlet has ten gates and the most recent year of data stays sealed.
 
 ```
 app/playground/           route

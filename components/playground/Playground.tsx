@@ -7,13 +7,15 @@ import { TEMPLATES } from "@/lib/playground/templates";
 import { fmt } from "@/lib/playground/util";
 import { Agent } from "./Agent";
 import { Chart } from "./Chart";
+import { CompareView } from "./Compare";
 import { Dialog } from "./Dialog";
 import { Editor } from "./Editor";
 import { MonteCarloView, ParamsView } from "./Labs";
+import { AccountFields, PlanView } from "./Plan";
 import { GauntletView, NotebookView, Reports, ResultsView, TradesView } from "./Results";
 
 const sel = "h-8 rounded-md border border-border bg-bg px-2 text-xs text-fg outline-none transition hover:border-border-strong! focus:border-accent!";
-const STARTS = [2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025].map((y) => [String(y), Date.UTC(y, 0, 1)] as const);
+const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 
 /** Two panes with a draggable divider. The split is remembered. */
 function Split({ id, dir, initial, children }: { id: string; dir: "row" | "col"; initial: number; children: [React.ReactNode, React.ReactNode] }) {
@@ -36,7 +38,7 @@ function Split({ id, dir, initial, children }: { id: string; dir: "row" | "col";
 
 const VIEWS: Record<PanelId, () => React.ReactNode> = {
   chart: () => <Chart />, chat: () => <Agent />, code: () => <CodePane />, results: () => <ResultsView />, trades: () => <TradesView />,
-  gauntlet: () => <GauntletView />, montecarlo: () => <MonteCarloView />, params: () => <ParamsView />, notebook: () => <NotebookView />,
+  gauntlet: () => <GauntletView />, montecarlo: () => <MonteCarloView />, params: () => <ParamsView />, plan: () => <PlanView />, compare: () => <CompareView />, notebook: () => <NotebookView />,
 };
 const FILL: PanelId[] = ["chart", "chat", "code"]; // these manage their own scrolling
 const SLOT_NAME: Record<Slot, string> = { a: "top left", b: "bottom left", c: "top right", d: "bottom right" };
@@ -191,8 +193,15 @@ function PanelsMenu() {
 }
 
 function Toolbar() {
-  const { settings, data, dev, busy, engine, loading, agentBusy } = useLab();
+  const { settings, data, dev, busy, engine, loading, agentBusy, sealAt } = useLab();
   const [conf, setConf] = useState(false);
+  const pickDate = (v: string, which: "since" | "until") => {
+    const ms = Date.parse(`${v}T00:00:00Z`), cur = settings.market;
+    if (!v && which === "until") { if (cur.until) void lab.setRange({ until: undefined }); return; }
+    if (!Number.isFinite(ms) || ms === cur[which]) return;
+    if (which === "since" ? cur.until && ms >= cur.until : ms <= cur.since) return;
+    void lab.setRange({ [which]: which === "until" ? ms + 86_399_999 : ms });
+  };
   const file = useRef<HTMLInputElement>(null);
   const m = settings.market, csv = m.source === "csv", locked = !!busy || agentBusy;
   const pickSymbol = (v: string) => {
@@ -211,16 +220,21 @@ function Toolbar() {
       <select aria-label="Timeframe" className={sel} value={m.tf} disabled={locked || csv} onChange={(e) => void lab.setMarket({ tf: e.target.value })}>
         {!TIMEFRAMES[m.tf] && <option value={m.tf}>{m.tf}</option>}{Object.keys(TIMEFRAMES).map((t) => <option key={t}>{t}</option>)}
       </select>
-      <select aria-label="Start of history" className={sel} value={m.since} disabled={locked || csv} onChange={(e) => void lab.setMarket({ since: Number(e.target.value) })}>
-        {!STARTS.some(([, v]) => v === m.since) && <option value={m.since}>From {fmt.day(m.since)}</option>}{STARTS.map(([y, v]) => <option key={y} value={v}>From {y}</option>)}
-      </select>
+      <span className={`${sel} flex items-center gap-1.5 pr-1`} title="The dates the strategy is tested on. The most recent year stays sealed for the final check.">
+        <input aria-label="Test from" type="date" className="w-[6.9rem] bg-transparent outline-none disabled:opacity-50" disabled={locked || csv} defaultValue={day(m.since)} key={`f${m.since}`} min="2017-01-01" max={sealAt ? day(sealAt) : undefined}
+          onBlur={(e) => pickDate(e.target.value, "since")} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
+        <span className="text-muted">to</span>
+        <input aria-label="Test until" type="date" className="w-[6.9rem] bg-transparent outline-none disabled:opacity-50" disabled={locked} defaultValue={m.until ? day(m.until) : ""} key={`u${m.until}`} max={sealAt ? day(sealAt - 86_400_000) : undefined}
+          onBlur={(e) => pickDate(e.target.value, "until")} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
+        {m.until && <button aria-label="Use all dates up to the sealed year" className="px-1 text-muted hover:text-fg" disabled={locked} onClick={() => void lab.setRange({ until: undefined })}>✕</button>}
+      </span>
       <select aria-label="Costs" className={sel} value={COSTS[settings.costName] ? settings.costName : "custom"} disabled={locked} title={COSTS[settings.costName]?.note}
         onChange={(e) => { lab.saveSettings({ costName: e.target.value }); if (e.target.value === "custom") setConf(true); }}>
         {Object.entries(COSTS).map(([k, c]) => <option key={k} value={k}>{c.label}, {(c.cost.spread_rt * 1e4).toFixed(0)} bps</option>)}
         <option value="custom">Custom, {(settings.customCost.spread_rt * 1e4).toFixed(0)} bps</option>
       </select>
       <span className="hidden text-[11px] text-muted xl:inline">
-        {dev && loading === null && <>{fmt.int(dev.ds.t.length)} bars from {fmt.day(dev.ds.t[0])}{data?.gaps ? `, ${fmt.int(data.gaps)} missing` : ""}</>}
+        {dev && loading === null && <>{fmt.int(dev.ds.t.length)} bars, {fmt.day(dev.ds.t[0])} to {fmt.day(dev.ds.t[dev.ds.t.length - 1])}{data?.gaps ? `, ${fmt.int(data.gaps)} missing` : ""}</>}
       </span>
       <div className="ml-auto flex items-center gap-2">
         {engine.state !== "ready" && <span aria-live="polite" className={`max-w-72 truncate text-[11px] ${engine.state === "error" ? "text-danger" : "text-muted"}`} title={engine.msg}>{engine.msg}{engine.state === "loading" ? "…" : ""}</span>}
@@ -229,7 +243,7 @@ function Toolbar() {
         {busy ? <button onClick={() => lab.stop()} className="h-8 rounded-md border border-border-strong! px-3 text-xs font-medium">Stop</button> : (
           <>
             <button disabled={!dev || agentBusy} onClick={() => void lab.gauntlet()} className="h-8 rounded-md border border-border px-3 text-xs font-medium text-fg transition hover:border-border-strong! disabled:opacity-40">Gauntlet</button>
-            <button disabled={!dev || agentBusy} onClick={() => void lab.backtest()} title="Ctrl or Cmd + Enter" className="h-8 rounded-md bg-accent px-4 text-xs font-semibold text-accent-fg transition hover:opacity-90 disabled:opacity-40">Run</button>
+            <button disabled={!dev || agentBusy} onClick={() => void lab.runAndShow()} title="Ctrl or Cmd + Enter" className="h-8 rounded-md bg-accent px-4 text-xs font-semibold text-accent-fg transition hover:opacity-90 disabled:opacity-40">Run</button>
           </>
         )}
       </div>
@@ -295,6 +309,7 @@ function SettingsDialog({ onClose }: { onClose: () => void }) {
         <form onSubmit={(e) => { e.preventDefault(); if (symbol.trim() && !busy && !agentBusy) { void lab.setMarket({ symbol: symbol.trim().toUpperCase().replace(/[^A-Z0-9]/g, "") }); onClose(); } }}>
           <label>Any Binance spot symbol<div className="flex gap-2"><input className={num} value={symbol} onChange={(e) => setSymbol(e.target.value)} placeholder="SUIUSDT" /><button className="mt-1 rounded-lg border border-border px-3 hover:border-border-strong!">Load</button></div></label>
         </form>
+        <div><p className="mb-1 font-medium text-fg">Show results in money</p><AccountFields /></div>
         <div className="grid grid-cols-2 gap-3">
           <label>Custom round-trip cost, bps<input className={num} type="number" min={0} step={0.5} defaultValue={Number((s.customCost.spread_rt * 1e4).toFixed(2))} onChange={(e) => cost({ spread_rt: parse(e.target.value) })} /></label>
           <label>Holding cost, bps a day<input className={num} type="number" min={0} step={0.5} defaultValue={Number((s.customCost.swap_day * 1e4).toFixed(2))} onChange={(e) => cost({ swap_day: parse(e.target.value) })} /></label>

@@ -3,6 +3,7 @@
 import { useMemo, useRef, useState } from "react";
 import { GATES } from "@/lib/playground/gauntlet";
 import { forward, lab, useLab } from "@/lib/playground/lab";
+import { fmtPc, GATE_PLAIN, gateName, money, usd, verdictLine } from "@/lib/playground/plain";
 import { barsSvg, equitySvg, gateSvg, monthGrid } from "@/lib/playground/plots";
 import { excursion } from "@/lib/playground/ta";
 import type { Gate, GateStatus, Run } from "@/lib/playground/types";
@@ -51,12 +52,31 @@ export function Reports() {
   return run ? <ReportDialog run={run} onClose={() => lab.report(null)} /> : null;
 }
 
+/** The result as a trader would say it: dollars on their account, and the two numbers that test their nerve. */
+function Money({ run }: { run: Run }) {
+  const { settings } = useLab(), m = money(run, settings), up = m.total > 0;
+  return (
+    <div className="rounded-lg border border-border px-3.5 py-3">
+      <p className="text-[13px] leading-6 text-fg-soft">
+        Risking <button className="font-mono text-fg underline decoration-dotted underline-offset-4" title="Change account size and risk" onClick={() => lab.reveal("plan")}>{fmtPc(m.risk)} of {usd(m.size)}</button> on every trade,
+        this would have {up ? "made" : "lost"} <strong className={`font-mono text-base ${up ? "text-accent" : "text-danger"}`}>{usd(Math.abs(m.total))}</strong> ({fmtPc(m.totalPct, true)}) over {m.years.toFixed(1)} years,
+        about {usd(m.year, true)} a year.
+      </p>
+      <p className="mt-1 text-[13px] leading-6 text-fg-soft">
+        It won about <strong className="text-fg">{Math.round(m.wins * 10)} trades in 10</strong>. The average win was {usd(m.avgWin)} and the average loss {usd(Math.abs(m.avgLoss))}.
+        The hard parts: a worst drop of <strong className="text-fg">{usd(m.drop)}</strong> ({fmtPc(m.dropPct)}) and <strong className="text-fg">{m.streak} losses in a row</strong>.
+      </p>
+      <p className="mt-1.5 text-[11px] text-muted">After fees, not compounded. The past is the best case, so read it as a ceiling. {!run.verdict && "It has not been stress-tested yet."}</p>
+    </div>
+  );
+}
+
 function Summary({ run }: { run: Run }) {
   const b = run.backtest, s = b.stats;
   const tiles: [string, string, string?][] = [
-    ["Expectancy", fmt.r(s.ev_r, 3), `${fmt.r(s.gross_ev_r, 3)} before costs`], ["Profit factor", fmt.n(s.pf), `${fmt.pct(s.win_rate)} wins`],
-    ["Sharpe", fmt.n(s.sharpe), `holding: ${fmt.n(s.hold_sharpe)}`], ["Per year", fmt.r(s.ann_r), `${fmt.int(s.per_year)} trades a year`],
-    ["Max drawdown", `${s.max_dd_r.toFixed(1)}R`, `${s.booked_dd_r.toFixed(1)}R at exits`], ["Trades", fmt.int(s.n), `in market ${fmt.pct(s.exposure)}`],
+    ["Average trade", fmt.r(s.ev_r, 3), `${fmt.r(s.gross_ev_r, 3)} before fees. 1R = your risk`], ["Profit factor", fmt.n(s.pf), `won ÷ lost. ${fmt.pct(s.win_rate)} wins`],
+    ["Sharpe", fmt.n(s.sharpe), `smoothness. Just holding: ${fmt.n(s.hold_sharpe)}`], ["Per year", fmt.r(s.ann_r), `${fmt.int(s.per_year)} trades a year`],
+    ["Worst drop", `${s.max_dd_r.toFixed(1)}R`, `peak to bottom, open trades included`], ["Trades", fmt.int(s.n), `in market ${fmt.pct(s.exposure)}`],
   ];
   const leak = run.audit?.status === "fail";
   return (
@@ -68,6 +88,7 @@ function Summary({ run }: { run: Run }) {
           <p className="mt-1 text-xs leading-5 text-muted">Ignore the numbers below until this is fixed. A missing lag() is the usual cause.</p>
         </div>
       )}
+      {!leak && s.n > 0 && <Money run={run} />}
       <dl className={`grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-3 2xl:grid-cols-6 ${leak ? "opacity-50" : ""}`}>
         {tiles.map(([k, v, sub]) => (
           <div key={k} className="bg-bg px-3 py-2.5"><dt className="text-[11px] text-muted">{k}</dt><dd className="font-mono text-base font-semibold tabular-nums text-fg">{v}</dd><dd className="text-[11px] text-muted">{sub}</dd></div>
@@ -102,8 +123,8 @@ function Gauntlet({ gates, run }: { gates: Gate[] | null; run: Run | null }) {
   if (!gates) {
     return (
       <div className="p-4">
-        <p className="max-w-prose text-xs leading-5 text-fg-soft">A good backtest is where doubt starts. The gauntlet tries to break the current code in {GATES.length} ways, cheapest first. One failure kills it.</p>
-        <ol className="mt-3 grid gap-x-6 gap-y-1 text-xs text-muted sm:grid-cols-2">{GATES.map(([id, t], i) => <li key={id}><span className="mr-2 font-mono">{i + 1}</span>{t}</li>)}</ol>
+        <p className="max-w-prose text-xs leading-5 text-fg-soft">Almost any idea looks good on a single backtest. The gauntlet asks {GATES.length} questions that separate a real edge from luck, cheapest first. One failure is enough to stop.</p>
+        <ol className="mt-3 grid gap-x-6 gap-y-1 text-xs text-muted sm:grid-cols-2">{GATES.map(([id, t], i) => <li key={id} title={t}><span className="mr-2 font-mono">{i + 1}</span>{GATE_PLAIN[id] ?? t}</li>)}</ol>
         <button disabled={!!busy} onClick={() => void lab.gauntlet()} className="mt-4 rounded-lg bg-accent px-3.5 py-2 text-xs font-semibold text-accent-fg disabled:opacity-40">Run the gauntlet</button>
       </div>
     );
@@ -112,12 +133,11 @@ function Gauntlet({ gates, run }: { gates: Gate[] | null; run: Run | null }) {
     <div>
       {run?.verdict && (
         <div className="border-b border-border px-4 py-3">
-          <p className={`text-base font-semibold ${TONE[run.verdict.verdict]}`}>{run.verdict.headline}</p>
-          <p className="mt-0.5 text-xs text-muted">
-            {{ killed: "Record why and move on. Tuning until it passes only teaches it the test.", unproven: "Nothing broke it, but the evidence is thin where marked.", survived: "The next test is data it has never seen." }[run.verdict.verdict]}
-          </p>
+          <p className={`text-base font-semibold ${TONE[run.verdict.verdict]}`}>{verdictLine(run.verdict, gates).title}</p>
+          <p className="mt-0.5 max-w-prose text-xs leading-5 text-fg-soft">{verdictLine(run.verdict, gates).body}</p>
+          <p className="mt-1 font-mono text-[10.5px] text-muted">{run.verdict.headline}</p>
           {run.verdict.verdict !== "killed" && (() => { const f = forward(run); return (
-            <p className="mt-2 text-xs leading-5 text-fg-soft">Plan around <b className="font-mono font-semibold text-fg">{fmt.r(f.plan_around_r_per_year)}</b> a year, not the backtest&apos;s {fmt.r(f.backtest_r_per_year)}. <span className="text-muted">{f.why}</span></p>); })()}
+            <p className="mt-2 text-xs leading-5 text-fg-soft">Plan around <b className="font-mono font-semibold text-fg">{fmt.r(f.plan_around_r_per_year)}</b> a year, not the backtest&apos;s {fmt.r(f.backtest_r_per_year)}. R is one unit of risk: what you lose when the stop is hit. <span className="text-muted">{f.why}</span></p>); })()}
         </div>
       )}
       <ol>
@@ -127,7 +147,7 @@ function Gauntlet({ gates, run }: { gates: Gate[] | null; run: Run | null }) {
             <li key={g.id} className="flex gap-3 border-b border-border px-4 py-3">
               <Mark s={g.status} />
               <div className="min-w-0 flex-1">
-                <p className={`text-xs font-medium ${g.status === "queued" || g.status === "skip" ? "text-muted" : "text-fg"}`}>{g.title}</p>
+                <p className={`text-xs font-medium ${g.status === "queued" || g.status === "skip" ? "text-muted" : "text-fg"}`}>{gateName(g)} <span className="ml-1.5 font-mono text-[10.5px] font-normal text-muted">{g.title}</span></p>
                 {g.summary && <p className="mt-0.5 text-xs leading-5 text-muted">{g.summary}</p>}
                 {g.status === "running" && g.progress !== undefined && <div className="mt-2 h-1 max-w-60 overflow-hidden rounded bg-surface-2"><div className="h-full bg-accent transition-[width]" style={{ width: `${g.progress * 100}%` }} /></div>}
               </div>

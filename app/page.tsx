@@ -18,22 +18,28 @@ p = ek.validation.mcpt(trades.r.sum(), null_stat, n=1000)
 print("REAL EDGE" if p < 0.01 else "rejected")         # rejected: dead after costs`;
 
 const STEPS = [
-  { t: "Describe", d: "Say the rule the way you would to a colleague. The agent pre-registers it, with what would prove it wrong, before a single number exists.", k: "Chat" },
-  { t: "Watch", d: "The code appears as it is written. Then the chart replays history bar by bar: every entry, stop and exit, with the running score.", k: "Replay" },
-  { t: "Break", d: "Ten tests, cheapest first. Look-ahead, costs, shuffled markets, random entries with the same exits. One failure kills it.", k: "Gauntlet" },
-  { t: "Seal", d: "The most recent year is hidden from you, the agent and every test. You may open it once, at the end.", k: "Sealed year" },
-  { t: "Record", d: "Every version, run, trade and verdict is kept in your browser. Dead ideas are filed as carefully as live ones.", k: "Notebook" },
+  { t: "Describe", d: "Say it the way you would to another trader: “buy the pullback in an uptrend, sell at the old high”. The AI turns it into exact rules and shows you every assumption it made.", k: "Chat" },
+  { t: "Watch", d: "The chart replays years of real prices bar by bar, taking your trades as it goes: every entry, stop and exit, with the running score.", k: "Replay" },
+  { t: "Test", d: "Ten checks that separate a real edge from a lucky stretch: higher fees, different years, other coins, random entries. You get a straight answer in plain words.", k: "Gauntlet" },
+  { t: "Trade it", d: "Leave with a plan you can follow by hand: when to enter, where the stop goes, how big to trade, and how bad the worst losing streak was.", k: "Trade plan" },
 ];
 const PANELS = [
-  ["Chat", "Talk to Claude, GPT, Gemini or a local model with your own key. It writes, edits and tests in front of you."],
-  ["Chart", "Candles, volume, indicators, trade lines with stops, and a card for any trade you click."],
-  ["Code", "One Python file, one class. Edit it yourself, or let the agent. Every tested version is pinned."],
-  ["Trades", "Each trade with entry, exit, reason, cost and how far it went for and against."],
-  ["Monte Carlo", "Two thousand futures from the same trades: range of outcomes, drawdowns, target before limit."],
-  ["Parameters", "Sliders that rewrite the code, and sweeps that show a plateau or a lucky spike. Every try is counted."],
+  ["Chat", "Describe the idea and ask anything about the result. It works with your own key from Claude, OpenAI, Google and others."],
+  ["Chart", "Your trades on real candles, with stops, indicators and a card for any trade you click."],
+  ["Results in money", "What it made on your account size, the worst drop, the longest losing streak."],
+  ["Every trade", "Entry, exit, why it closed, and how far it went for and against you."],
+  ["Trade plan", "The rules in plain sentences, a position-size calculator, and what to expect."],
+  ["What if", "Thousands of reshuffled futures, and sliders to see whether the settings matter."],
 ];
-const FACTS = ["10 validation gates", "Sealed final year", "Every trial counted", "Look-ahead audit on every run", "Bar-by-bar replay", "Monte Carlo", "Parameter sweeps",
-  "9 model providers", `${TESTS} library tests`, "No account", "Open source"];
+const FAQ = [
+  ["Do I need to code?", "No. You describe the strategy and the AI writes the code. You can read and edit it if you want to."],
+  ["What does it cost?", "edgekit is free and open source. The AI chat runs on your own API key, which you get from Anthropic, OpenAI or Google and pay them for by use. A ChatGPT or Claude chat subscription does not include a key. Google has a free tier."],
+  ["Which markets?", "Twenty major crypto pairs from Binance, from 15-minute to daily bars, going back to 2018. You can load any other market as a CSV file."],
+  ["Where does my strategy go?", "Nowhere. It runs in your browser and is stored there. Only your chat messages go to the AI provider you chose."],
+  ["Will it tell me what to trade?", "No. It tests your rules and tells you what the history says. It is not investment advice, and a backtest is never a promise."],
+];
+const FACTS = ["No coding", "Results in dollars", "Bar-by-bar replay", "10 honesty checks", "A year of prices held back", "Position-size calculator", "Trade plan you can print",
+  "9 AI providers", "No account", "Free and open source"];
 
 function Shot({ id, label }: { id: string; label: string }) {
   return (
@@ -56,27 +62,27 @@ export default function Home() {
 
       {/* hero: the product is the picture */}
       <section className={`${wrap} pb-16 pt-14 sm:pt-20`}>
-        <p className="eyebrow soft-in">(Open source · runs in your browser)</p>
+        <p className="eyebrow soft-in">(For traders · free · runs in your browser)</p>
         <h1 className="display mt-5 max-w-[15ch] text-[clamp(2.75rem,8.4vw,7.25rem)] font-semibold text-fg">
-          <span className="line-mask"><span style={{ "--i": 0 } as React.CSSProperties}>Describe a strategy.</span></span>
+          <span className="line-mask"><span style={{ "--i": 0 } as React.CSSProperties}>Describe your strategy.</span></span>
           <span className="line-mask"><span style={{ "--i": 1 } as React.CSSProperties}>Watch it trade.</span></span>
-          <span className="line-mask"><span style={{ "--i": 2 } as React.CSSProperties} className="font-serif-accent text-accent">Then try to kill it.</span></span>
+          <span className="line-mask"><span style={{ "--i": 2 } as React.CSSProperties} className="text-accent">Then trade it.</span></span>
         </h1>
         <div className="mt-8 grid items-end gap-8 lg:grid-cols-[1fr_auto]">
-          <p className="soft-in max-w-[52ch] text-[17px] leading-7 text-fg-soft" style={{ "--i": 3 } as React.CSSProperties}>
-            edgekit is a research toolkit for systematic trading, and a playground that runs it in your browser. Tell it an idea in plain words. It writes the code,
-            trades it through years of real prices, and runs ten tests built to prove it wrong.
+          <p className="soft-in max-w-[54ch] text-[17px] leading-7 text-fg-soft" style={{ "--i": 3 } as React.CSSProperties}>
+            You already have the idea: buy the pullback, sell the breakout, fade the spike. Type it in plain words. edgekit turns it into exact rules, replays it on
+            years of real prices, and tells you honestly whether it would have made money. Find out here, not in your account.
           </p>
           <div className="soft-in flex flex-wrap items-center gap-x-6 gap-y-3" style={{ "--i": 4 } as React.CSSProperties}>
             <Link href="/playground" className="group inline-flex items-center gap-3 rounded-full bg-fg py-3 pl-6 pr-5 text-[15px] font-medium text-bg transition-transform duration-300 active:scale-[0.97]">
-              <span className="roll"><span>Open the playground</span></span><Arrow />
+              <span className="roll"><span>Test my strategy</span></span><Arrow />
             </Link>
-            <Link href="/docs" className="wipe pb-0.5 text-[15px] text-fg">Read the docs</Link>
+            <a href="#how" className="wipe pb-0.5 text-[15px] text-fg">How it works</a>
           </div>
         </div>
         <div className="soft-in mt-12" style={{ "--i": 5 } as React.CSSProperties}>
           <HeroDemo />
-          <p className="eyebrow mt-3">(A simplified recording. The numbers are from a real run of this rule.)</p>
+          <p className="eyebrow mt-3">(A simplified recording. The numbers are from a real run of this rule on Bitcoin.)</p>
         </div>
       </section>
 
@@ -93,22 +99,22 @@ export default function Home() {
       <section className="ink grain relative">
         <div className={`${wrap} relative z-10 py-24 sm:py-36`}>
           <p className="eyebrow" data-reveal>(Why it exists)</p>
-          <p className="display mt-6 max-w-[22ch] text-[clamp(2rem,5vw,4.25rem)] font-medium" data-reveal>
-            A good backtest is where doubt <span className="font-serif-accent text-accent">starts.</span>
+          <p className="display mt-6 max-w-[20ch] text-[clamp(2rem,5vw,4.25rem)] font-medium" data-reveal>
+            Every strategy works <span className="text-accent">in your head.</span>
           </p>
           <div className="mt-12 grid gap-8 text-[17px] leading-7 text-fg-soft md:grid-cols-3">
-            <p data-reveal style={{ "--i": 0 } as React.CSSProperties}>Most edges are one of three things: the market drifting up, a peek at tomorrow&apos;s price, or noise that was tuned until it looked like skill.</p>
-            <p data-reveal style={{ "--i": 1 } as React.CSSProperties}>A language model makes this worse. It can try a hundred variations in an hour and will happily report the one that worked.</p>
-            <p data-reveal style={{ "--i": 2 } as React.CSSProperties}>So the playground counts every variation, hides the last year, and makes the idea beat a twin that enters at random. What survives is worth your time.</p>
+            <p data-reveal style={{ "--i": 0 } as React.CSSProperties}>You remember the pullbacks that bounced. You forget the ones that kept falling, the fees, and the six losses in a row that would have made you quit.</p>
+            <p data-reveal style={{ "--i": 1 } as React.CSSProperties}>The honest way to find out is to write the rule down exactly and run it on every bar of the last few years. That used to take a programmer.</p>
+            <p data-reveal style={{ "--i": 2 } as React.CSSProperties}>Now it takes a sentence. And because one good backtest proves little, edgekit also checks whether the result is skill or luck before you trust it.</p>
           </div>
         </div>
       </section>
 
       {/* how it goes */}
-      <section className={`${wrap} py-24 sm:py-32`}>
+      <section id="how" className={`${wrap} scroll-mt-16 py-24 sm:py-32`}>
         <div className="flex flex-wrap items-end justify-between gap-6">
-          <h2 className="display max-w-[14ch] text-[clamp(2rem,4.6vw,3.75rem)] font-semibold text-fg" data-reveal>From a sentence to a verdict.</h2>
-          <p className="eyebrow" data-reveal>(Five steps, in order)</p>
+          <h2 className="display max-w-[14ch] text-[clamp(2rem,4.6vw,3.75rem)] font-semibold text-fg" data-reveal>From an idea to a plan.</h2>
+          <p className="eyebrow" data-reveal>(Four steps, in order)</p>
         </div>
         <ol className="mt-12 border-t border-border">
           {STEPS.map((s, i) => (
@@ -127,8 +133,8 @@ export default function Home() {
         <div className={`${wrap} grid gap-x-16 gap-y-10 py-24 lg:grid-cols-[1fr_1.4fr]`}>
           <div>
             <p className="eyebrow" data-reveal>(The workspace)</p>
-            <h2 className="display mt-5 max-w-[12ch] text-[clamp(2rem,4.2vw,3.25rem)] font-semibold text-fg" data-reveal>Nine panels. Arrange them your way.</h2>
-            <p className="mt-6 max-w-[44ch] text-[15.5px] leading-6 text-fg-soft" data-reveal>Drag a tab to another corner, resize any edge, fill the screen with one panel, close what you do not need. The layout is remembered.</p>
+            <h2 className="display mt-5 max-w-[12ch] text-[clamp(2rem,4.2vw,3.25rem)] font-semibold text-fg" data-reveal>Everything on one screen.</h2>
+            <p className="mt-6 max-w-[44ch] text-[15.5px] leading-6 text-fg-soft" data-reveal>Chat on one side, your trades on the chart on the other. Drag panels around, resize them, or fill the screen with one. It remembers how you left it.</p>
             <Link href="/playground" data-reveal className="group mt-8 inline-flex items-center gap-3 rounded-full border border-fg py-2.5 pl-5 pr-4 text-[14px] font-medium text-fg transition-colors duration-300 hover:bg-fg hover:text-bg">
               <span className="roll"><span>Try it now</span></span><Arrow />
             </Link>
@@ -148,8 +154,8 @@ export default function Home() {
       <section className={`${wrap} py-24 sm:py-32`}>
         <div className="grid gap-x-16 gap-y-10 lg:grid-cols-[1fr_1.15fr]">
           <div>
-            <p className="eyebrow" data-reveal>(The library)</p>
-            <h2 className="display mt-5 max-w-[13ch] text-[clamp(2rem,4.2vw,3.25rem)] font-semibold text-fg" data-reveal>The same engine, in <span className="font-serif-accent">your</span> Python.</h2>
+            <p className="eyebrow" data-reveal>(For coders)</p>
+            <h2 className="display mt-5 max-w-[13ch] text-[clamp(2rem,4.2vw,3.25rem)] font-semibold text-fg" data-reveal>The same engine, in your Python.</h2>
             <p className="mt-6 max-w-[46ch] text-[15.5px] leading-6 text-fg-soft" data-reveal>
               The playground is the edgekit library running in a sandbox. Install it and you get the rest: data loading, sizing, prop-firm simulation, reports and export to a live bot.
               {" "}{MODULES.length} modules, {TESTS} tests, numpy and pandas at the core.
@@ -173,6 +179,20 @@ export default function Home() {
             </li>
           ))}
         </ul>
+      </section>
+
+      {/* questions a trader asks first */}
+      <section className="border-t border-border">
+        <div className={`${wrap} grid gap-x-16 gap-y-8 py-24 lg:grid-cols-[1fr_1.6fr]`}>
+          <div><p className="eyebrow" data-reveal>(Before you start)</p><h2 className="display mt-5 max-w-[10ch] text-[clamp(2rem,4.2vw,3.25rem)] font-semibold text-fg" data-reveal>Fair questions.</h2></div>
+          <dl className="border-t border-border">
+            {FAQ.map(([q, a]) => (
+              <div key={q} data-reveal className="grid gap-x-8 gap-y-1.5 border-b border-border py-5 sm:grid-cols-[14rem_1fr]">
+                <dt className="text-[17px] font-medium tracking-[-0.01em] text-fg">{q}</dt><dd className="text-[15px] leading-6 text-fg-soft">{a}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
       </section>
 
       {/* learn */}
@@ -204,7 +224,7 @@ export default function Home() {
           <Link href="/playground" className="group block" data-reveal>
             <p className="eyebrow">(Start)</p>
             <p className="display mt-6 text-[clamp(2.75rem,9vw,8.5rem)] font-semibold">
-              Bring an idea.<br />Leave knowing<br /><span className="font-serif-accent text-accent">if it is real</span> <span aria-hidden className="inline-block transition-transform duration-700 ease-[var(--ease-hover)] group-hover:translate-x-4">→</span>
+              Bring your idea.<br />Leave with<br /><span className="text-accent">a plan</span> <span aria-hidden className="inline-block transition-transform duration-700 ease-[var(--ease-hover)] group-hover:translate-x-4">→</span>
             </p>
           </Link>
           <footer className="mt-28 grid gap-10 border-t border-border pt-8 text-[14px] sm:grid-cols-[1.4fr_1fr_1fr_1fr]">
@@ -218,7 +238,7 @@ export default function Home() {
                 <ul className="mt-3 space-y-2">{(links as string[][]).map(([l, href]) => <li key={l}><Link href={href} className="wipe pb-0.5 text-fg-soft hover:text-fg">{l}</Link></li>)}</ul></div>
             ))}
           </footer>
-          <p className="eyebrow mt-12">Research software. Not investment advice. Backtests are not promises.</p>
+          <p className="eyebrow mt-12">edgekit tests trading rules. It is not investment advice, and a backtest is not a promise. Trading can lose money.</p>
         </div>
       </section>
     </div>

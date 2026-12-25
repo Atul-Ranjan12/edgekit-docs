@@ -43,13 +43,16 @@ export type Dataset = {
   requestedFrom: number; fetchedAt: number; gaps: number; hash: string;
 };
 
-export type Market = { source: "binance" | "csv"; symbol: string; tf: string; since: number };
+export type Market = { source: "binance" | "csv"; symbol: string; tf: string; since: number; until?: number };
 
 export type Hypothesis = { idea: string; mechanism: string; prediction: string; kill: string; parameters?: string; at: number };
 
+/** The rules as a person would follow them by hand. */
+export type Plan = { entry: string; stop: string; exit: string; avoid?: string; at: number };
+
 export type Strategy = {
   id: string; name: string; createdAt: number; updatedAt: number; draft: string;
-  hypothesis?: Hypothesis; conclusion?: { verdict: string; lesson: string; at: number };
+  hypothesis?: Hypothesis; conclusion?: { verdict: string; lesson: string; at: number }; plan?: Plan;
 };
 
 export type Version = { id: string; strategyId: string; n: number; code: string; hash: string; at: number; author: "you" | "agent"; note?: string };

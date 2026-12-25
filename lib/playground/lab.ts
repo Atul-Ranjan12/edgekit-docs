@@ -7,6 +7,7 @@ import { chat, partialString, PROVIDERS, type Conn, type Model, type ProviderId 
 import { SYSTEM, TOOLS } from "./prompt";
 import { TEMPLATES } from "./templates";
 import { monteCarlo } from "./mc";
+import { account, gateName, moneyLine, usd, verdictLine } from "./plain";
 import { excursion } from "./ta";
 import type { Backtest, Cost, Dataset, Gate, Holdout, Market, Params, Run, Strategy, ToolCall, Trade, Turn, Version } from "./types";
 import { errText, fmt, hash, isAbort, uid } from "./util";
@@ -20,22 +21,23 @@ export const COSTS: Record<string, { label: string; cost: Cost; note: string }> 
 export type Settings = {
   key: "settings"; sealDate: number; perms: number; budget: number; costName: string; customCost: Cost;
   market: Market; strategyId?: string; chatId?: string;
+  account?: number; riskPct?: number; // for showing results in money; the tests themselves run in R
 };
 type Chat = { id: string; at: number; title: string; turns: Turn[]; tokens: { input: number; output: number } };
 type Busy = { kind: "backtest" | "gauntlet" | "holdout" | "sweep"; label: string } | null;
 
-// ---- the workspace: nine panels in up to four groups, two per column ---------
-export type PanelId = "chart" | "chat" | "code" | "results" | "trades" | "gauntlet" | "montecarlo" | "params" | "notebook";
+// ---- the workspace: ten panels in up to four groups, two per column ---------
+export type PanelId = "chart" | "chat" | "code" | "results" | "trades" | "gauntlet" | "montecarlo" | "params" | "plan" | "compare" | "notebook";
 export type Slot = "a" | "b" | "c" | "d"; // a over b on the left, c over d on the right
 export type Layout = { slots: Record<Slot, PanelId[]>; active: Record<Slot, PanelId | null>; max: Slot | null };
 export const PANELS: Record<PanelId, { title: string; home: Slot }> = {
   chart: { title: "Chart", home: "a" }, chat: { title: "Chat", home: "c" }, code: { title: "Code", home: "c" },
   results: { title: "Results", home: "b" }, trades: { title: "Trades", home: "b" }, gauntlet: { title: "Gauntlet", home: "b" },
-  montecarlo: { title: "Monte Carlo", home: "b" }, params: { title: "Parameters", home: "b" }, notebook: { title: "Notebook", home: "b" },
+  montecarlo: { title: "Monte Carlo", home: "b" }, params: { title: "Parameters", home: "b" }, plan: { title: "Trade plan", home: "b" }, compare: { title: "Compare", home: "b" }, notebook: { title: "Notebook", home: "b" },
 };
-const LAYOUT = "playground-layout-v1";
+const LAYOUT = "playground-layout-v3";
 export const defaultLayout = (): Layout => ({
-  slots: { a: ["chart"], b: ["results", "trades", "gauntlet", "montecarlo", "params", "notebook"], c: ["chat", "code"], d: [] },
+  slots: { a: ["chart"], b: ["results", "trades", "plan", "compare", "gauntlet", "montecarlo", "params", "notebook"], c: ["chat", "code"], d: [] },
   active: { a: "chart", b: "results", c: "chat", d: null }, max: null,
 });
 function readLayout(): Layout {
@@ -121,7 +123,7 @@ export class Lab {
     if (shared) { /* the linked strategy is already open */ } else if (cur) this.selectStrategy(cur.id); else await this.newStrategy("sma");
     if (settings.market.source === "csv") {
       const ds = (await db.all<Dataset>("datasets")).find((d) => d.source === "csv" && d.symbol === settings.market.symbol);
-      if (ds) { this.useData(ds); return; }
+      if (ds) { try { this.useData(ds); } catch (e) { this.set({ loading: null, dataError: errText(e) }); } return; }
       this.saveSettings({ market: defaults().market });
     }
     await this.loadMarket();
@@ -145,6 +147,19 @@ export class Lab {
     return this.loadMarket();
   }
 
+  /** Change the dates being tested. A new start may need more history; a new end only re-cuts what is loaded. */
+  async setRange(p: { since?: number; until?: number }) {
+    const old = this.state.settings.market, market = { ...old, ...p };
+    this.saveSettings({ market });
+    if (market.since === old.since && this.state.data) {
+      try { this.useData(this.state.data); return true; } catch (e) { this.saveSettings({ market: old }); this.set({ dataError: errText(e) }); return false; }
+    }
+    if (old.source === "csv") return false;
+    const ok = await this.loadMarket();
+    if (!ok) this.saveSettings({ market: old });
+    return ok;
+  }
+
   async loadMarket(): Promise<boolean> {
     this.loadCtl?.abort();
     const ctl = (this.loadCtl = new AbortController());
@@ -162,9 +177,12 @@ export class Lab {
   }
 
   private useData(ds: Dataset) {
-    const i = sealIndex(ds, this.state.settings.sealDate);
-    const dev = slice(ds, 0, i);
-    this.set({ data: ds, dev: { key: `${ds.key}:${ds.hash}:${i}`, ds: dev }, sealAt: ds.t[i] ?? 0, loading: null, dataError: "", run: null, gates: null, focus: null, sel: null });
+    const i = sealIndex(ds, this.state.settings.sealDate), until = this.state.settings.market.until;
+    let j = i; // an end date narrows the test window; it can never reach into the sealed stretch
+    if (until) { j = 0; while (j < i && ds.t[j] <= until) j++; }
+    if (until && j < 400) throw new Error(`That range has only ${j} bars. Choose a later end date or an earlier start.`);
+    const dev = slice(ds, 0, j);
+    this.set({ data: ds, dev: { key: `${ds.key}:${ds.hash}:${j}`, ds: dev }, sealAt: ds.t[i] ?? 0, loading: null, dataError: "", run: null, gates: null, focus: null, sel: null });
   }
 
   async loadCsv(file: File) {
@@ -282,6 +300,13 @@ export class Lab {
 
   private fail(e: unknown) {
     this.set({ busy: null, gates: null, error: isAbort(e) ? null : { message: errText(e), line: e instanceof PyError ? e.line : null } });
+  }
+
+  /** Backtest, then sweep the chart through the run so the trades are seen being taken. */
+  async runAndShow() {
+    const r = await this.backtest();
+    if (r?.backtest.trades.length && this.visible("chart")) this.watch(r.id);
+    return r;
   }
 
   async backtest(by: "you" | "agent" = "you", note?: string): Promise<Run | null> {
@@ -534,6 +559,7 @@ export class Lab {
       "<lab_state>",
       `Market: ${d.symbol} ${d.tf}, ${d.t.length} development bars from ${fmt.day(d.t[0])} to ${fmt.day(d.t[d.t.length - 1])}. Sealed from ${fmt.day(sealAt)}.`,
       `Costs: ${this.costLabel}, ${(this.cost.spread_rt * 1e4).toFixed(1)} bps round trip plus ${(this.cost.swap_day * 1e4).toFixed(1)} bps a day.`,
+      `Their account for money figures: ${usd(account(settings).size)}, risking ${account(settings).risk}% on each trade, so 1R = ${usd((account(settings).size * account(settings).risk) / 100)}.`,
       `Configurations already counted on ${d.symbol}: ${l.trials}. Budget: ${settings.budget} backtests per hypothesis.`,
       `Current strategy: "${current.name}". Hypothesis: ${current.hypothesis ? current.hypothesis.idea : "none registered"}.`,
       seen ? "The editor code is unchanged since you last saw it." : `Editor code:\n${code}`,
@@ -653,14 +679,15 @@ export class Lab {
         withinBudget();
         const r = await this.backtest("agent", a.note);
         if (!r) throw lastError();
-        return JSON.stringify({ ...brief(r), backtests_left: Math.max(0, this.state.settings.budget - tried().size) });
+        return JSON.stringify({ ...brief(r), in_money: moneyLine(r, this.state.settings), backtests_left: Math.max(0, this.state.settings.budget - tried().size) });
       }
       case "run_gauntlet": {
         needHypothesis();
         withinBudget();
         const r = await this.gauntlet("agent");
         if (!r) throw lastError();
-        return JSON.stringify({ verdict: r.verdict!.verdict, headline: r.verdict!.headline, gates: r.gates!.map((g) => ({ gate: g.title, status: g.status, result: g.summary })), trials_counted: r.trials,
+        return JSON.stringify({ verdict: r.verdict!.verdict, headline: r.verdict!.headline, in_plain_words: verdictLine(r.verdict!, r.gates),
+          gates: r.gates!.map((g) => ({ gate: g.title, asks: gateName(g), status: g.status, result: g.summary })), trials_counted: r.trials,
           ...(r.verdict!.verdict === "killed" ? {} : { honest_forward: forward(r) }) });
       }
       case "inspect_trades": {
@@ -716,6 +743,10 @@ export class Lab {
         this.report(this.state.run.id);
         return "The report is open in front of the person. They can download it as a single HTML file.";
       }
+      case "write_plan":
+        this.putStrategy({ ...cur(), updatedAt: Date.now(), plan: { entry: a.entry, stop: a.stop, exit: a.exit, avoid: a.avoid, at: Date.now() } });
+        this.reveal("plan");
+        return "The plan is saved and open in the Trade plan panel.";
       case "conclude":
         this.putStrategy({ ...cur(), updatedAt: Date.now(), conclusion: { verdict: a.verdict, lesson: a.lesson, at: Date.now() } });
         return "Recorded in the notebook.";

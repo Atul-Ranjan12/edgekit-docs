@@ -42,7 +42,7 @@ export function Editor() {
       state: EditorState.create({
         doc: lab.get().code,
         extensions: [
-          Prec.highest(keymap.of([{ key: "Mod-Enter", run: () => { void lab.backtest(); return true; } }])),
+          Prec.highest(keymap.of([{ key: "Mod-Enter", run: () => { void lab.runAndShow(); return true; } }])),
           basicSetup, keymap.of([indentWithTab]), python(), indentUnit.of("    "), theme, colors,
           lock.current.of(EditorState.readOnly.of(false)),
           EditorView.updateListener.of((u) => { if (u.docChanged && lab.get().liveCode === null) lab.setCode(u.state.doc.toString()); }),

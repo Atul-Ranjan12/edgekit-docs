@@ -131,7 +131,7 @@ h3:hover .anchor-link { opacity: 1; }
 
 /* ---- home page: one ease, masked rises, a rolling label, grain ---------------- */
 :root { --ease-out: cubic-bezier(0.22, 1, 0.36, 1); --ease-hover: cubic-bezier(0.16, 1, 0.3, 1); }
-.font-serif-accent { font-family: var(--font-serif), ui-serif, Georgia, serif; font-style: italic; font-weight: 400; letter-spacing: -0.01em; }
+.font-serif-accent { color: var(--accent); }
 .eyebrow { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 .display { letter-spacing: -0.045em; line-height: 0.96; text-wrap: balance; }
 

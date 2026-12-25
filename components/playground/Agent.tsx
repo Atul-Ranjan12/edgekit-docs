@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { forward, lab, readKeys, useLab } from "@/lib/playground/lab";
 import { defaultModel, listModels, partialString, PROVIDERS, type ProviderId } from "@/lib/playground/llm";
+import { gateName, money, usd, verdictLine } from "@/lib/playground/plain";
 import { equitySvg } from "@/lib/playground/plots";
 import type { Gate, Run, Turn } from "@/lib/playground/types";
 import { errText, fmt } from "@/lib/playground/util";
@@ -25,6 +26,8 @@ function Connect({ onDone, canCancel }: { onDone: () => void; canCancel: boolean
   const [base, setBase] = useState(saved.bases.custom ?? PROVIDERS.custom.base);
   const [remember, setRemember] = useState(saved.remembered);
   const [state, setState] = useState<{ busy: boolean; error: string }>({ busy: false, error: "" });
+  const [found, setFound] = useState<Awaited<ReturnType<typeof listModels>> | null>(null); // the key checked out; now pick a model
+  const [model, setModel] = useState("");
   const p = PROVIDERS[provider];
 
   const connect = async () => {
@@ -32,7 +35,8 @@ function Connect({ onDone, canCancel }: { onDone: () => void; canCancel: boolean
     try {
       const k = key.trim(), models = await listModels({ provider, key: k, base });
       if (!models.length) throw new Error("Connected, but no usable models were listed.");
-      const conn = { provider, key: k, base: provider === "custom" ? base : undefined, model: defaultModel(provider, models) };
+      if (!found) { setFound(models); setModel(defaultModel(provider, models)); setState({ busy: false, error: "" }); return; }
+      const conn = { provider, key: k, base: provider === "custom" ? base : undefined, model: models.some((m) => m.id === model) ? model : defaultModel(provider, models) };
       const { keys, bases } = readKeys();
       const next = JSON.stringify({ conn, keys: { ...keys, [provider]: k }, bases: provider === "custom" ? { ...bases, custom: base } : bases });
       localStorage.removeItem(KEYS);
@@ -49,24 +53,34 @@ function Connect({ onDone, canCancel }: { onDone: () => void; canCancel: boolean
 
   return (
     <form className="h-full overflow-y-auto p-4" onSubmit={(e) => { e.preventDefault(); void connect(); }}>
-      <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted">(Connect a model)</p>
-      <h3 className="mt-2 text-lg font-semibold tracking-tight text-fg">Describe a strategy. Watch it trade.</h3>
-      <p className="mt-1.5 max-w-prose text-[13px] leading-6 text-muted">The agent writes the code, backtests it, replays every trade on the chart and then tries to break it. It uses your own API key, billed by your provider. The code editor, backtests and gauntlet all work without one.</p>
+      <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted">(Connect an AI)</p>
+      <h3 className="mt-2 text-lg font-semibold tracking-tight text-fg">Describe your strategy. Watch it trade.</h3>
+      <p className="mt-1.5 max-w-prose text-[13px] leading-6 text-muted">Say it the way you would to another trader: &ldquo;buy the pullback, sell at the old high&rdquo;. The AI turns it into exact rules, replays every trade on the chart, tests it and writes you a plan. No coding.</p>
+      <details className="mt-2 max-w-prose text-[13px] leading-6 text-muted">
+        <summary className="cursor-pointer text-fg-soft hover:text-fg">What is an API key, and do I have one?</summary>
+        <p className="mt-1.5">It is a password that lets this page use an AI on your behalf. A ChatGPT, Claude or Gemini chat subscription does not include one: the key comes from the same company&apos;s developer site, and is usually pay-as-you-go. Google offers a free tier, which is the cheapest way to try this.</p>
+        <ol className="mt-1.5 list-decimal space-y-0.5 pl-5"><li>Pick a provider below and press <b className="font-medium text-fg-soft">Get one</b>.</li><li>Sign in there, create a key and copy it.</li><li>Paste it here. It stays in this browser and is sent only to that provider.</li></ol>
+        <p className="mt-1.5">Without a key you can still load a ready-made strategy from the Code tab and run every test.</p>
+      </details>
       <div role="radiogroup" aria-label="Provider" className="mt-3 flex flex-wrap gap-1.5">
         {(Object.keys(PROVIDERS) as ProviderId[]).map((id) => (
-          <button type="button" role="radio" aria-checked={provider === id} key={id} onClick={() => { setProvider(id); setKey(saved.keys[id] ?? ""); setState({ busy: false, error: "" }); }}
+          <button type="button" role="radio" aria-checked={provider === id} key={id} onClick={() => { setProvider(id); setKey(saved.keys[id] ?? ""); setFound(null); setState({ busy: false, error: "" }); }}
             className={`rounded-md border px-2.5 py-1 text-xs transition ${provider === id ? "border-accent! bg-accent-soft font-medium text-accent" : "border-border text-fg-soft hover:border-border-strong!"}`}>{PROVIDERS[id].label}</button>
         ))}
       </div>
       <div className="mt-3 grid max-w-md gap-2.5">
         {provider === "custom" && <label className="text-xs text-fg-soft">Address (OpenAI-compatible)<input className={`mt-1 ${field}`} value={base} onChange={(e) => setBase(e.target.value)} spellCheck={false} /></label>}
         <label className="text-xs text-fg-soft">API key {p.keyUrl && <a className="ml-1 text-accent hover:underline" href={p.keyUrl} target="_blank" rel="noreferrer">Get one</a>}
-          <input className={`mt-1 font-mono ${field}`} type="password" autoComplete="off" value={key} placeholder={p.hint} onChange={(e) => setKey(e.target.value)} /></label>
+          <input className={`mt-1 font-mono ${field}`} type="password" autoComplete="off" value={key} placeholder={p.hint} onChange={(e) => { setKey(e.target.value); setFound(null); }} /></label>
+        {found && (
+          <label className="text-xs text-fg-soft">Model <span className="text-muted">({found.length} available with this key. You can switch at any time above the chat.)</span>
+            <select aria-label="Choose a model" className={`mt-1 ${field}`} value={model} onChange={(e) => setModel(e.target.value)}>{found.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}</select></label>
+        )}
         <label className="flex items-start gap-2 text-xs leading-5 text-fg-soft"><input type="checkbox" className="mt-1 accent-[var(--accent)]" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
           <span>Remember on this device. Otherwise the key is forgotten when you close the tab.</span></label>
         {state.error && <p role="alert" className="text-xs leading-5 text-danger">{state.error}</p>}
         <div className="flex gap-2">
-          <button disabled={state.busy || (provider !== "custom" && !key.trim())} className="rounded-lg bg-accent px-3.5 py-2 text-xs font-semibold text-accent-fg disabled:opacity-40">{state.busy ? "Checking key…" : "Connect"}</button>
+          <button disabled={state.busy || (provider !== "custom" && !key.trim())} className="rounded-lg bg-accent px-3.5 py-2 text-xs font-semibold text-accent-fg disabled:opacity-40">{state.busy ? "Checking key…" : found ? "Start" : "Connect"}</button>
           {canCancel && <button type="button" onClick={onDone} className="rounded-lg border border-border px-3 py-2 text-xs text-fg-soft">Cancel</button>}
           {canCancel && <button type="button" onClick={forget} className="rounded-lg px-3 py-2 text-xs text-muted hover:text-danger">Forget all keys</button>}
         </div>
@@ -77,10 +91,10 @@ function Connect({ onDone, canCancel }: { onDone: () => void; canCancel: boolean
 }
 
 const STARTERS: [string, string][] = [
-  ["Breakout", "Buy when price breaks the 50-bar high and sell short at the 50-bar low. Stop 2 ATR away, exit at the opposite 20-bar extreme. Build it and show me the trades."],
-  ["Pullback", "In an uptrend (close above the 200-bar average), buy when RSI(2) drops below 10 and exit when it crosses 60. Stop 3 ATR."],
-  ["Find one", "Look at this market and test one idea you think has a real mechanism behind it."],
-  ["Break it", "Try to break the strategy in the editor. Run the gauntlet and tell me what kills it."],
+  ["Buy the pullback", "In an uptrend, I buy when price pulls back and then turns up again. I get out when it reaches the previous high, or if it drops below the low of the pullback."],
+  ["Trade the breakout", "I buy when price breaks above the high of the last 50 bars, and sell short when it breaks the low. Stop 2 ATR away. I hold until it breaks the other way over 20 bars."],
+  ["Oversold bounce", "When RSI drops below 30 I buy, and I sell when RSI gets back above 50. I only do this when price is above its 200-bar average."],
+  ["Test what is here", "Explain the strategy in the editor in plain words, test it properly, and tell me if it is worth trading."],
 ];
 
 /** Where the current idea stands in the protocol. Read from what is on record, so it cannot be skipped ahead. */
@@ -91,10 +105,10 @@ function Protocol() {
     !!current?.hypothesis, versions.some((v) => v.strategyId === current?.id), mine.length > 0,
     mine.some((r) => r.kind === "gauntlet"), mine.some((r) => r.kind === "holdout"), !!current?.conclusion,
   ];
-  const steps = ["Pre-register", "Build", "Backtest", "Gauntlet", "Sealed", "Verdict"];
+  const steps = ["Rules", "Code", "Backtest", "Gauntlet", "Unseen year", "Verdict"];
   const at = done.lastIndexOf(true) + 1;
   return (
-    <ol aria-label="Research protocol" className="flex shrink-0 items-center gap-x-3 overflow-x-auto border-b border-border px-3 py-1.5 font-mono text-[10.5px] uppercase tracking-[0.06em]">
+    <ol aria-label="Where this strategy stands" className="flex shrink-0 items-center gap-x-3 overflow-x-auto border-b border-border px-3 py-1.5 font-mono text-[10.5px] uppercase tracking-[0.06em]">
       {steps.map((s, i) => (
         <li key={s} aria-current={i === at ? "step" : undefined} className={`flex shrink-0 items-center gap-1.5 ${done[i] ? "text-fg-soft" : i === at ? "text-accent" : "text-muted/60"}`}>
           <span className={done[i] ? "text-accent" : ""}>{done[i] ? "✓" : `0${i + 1}`}</span>{s}
@@ -116,6 +130,13 @@ function Conversation({ onSetup }: { onSetup: () => void }) {
   }, [conn, models.length]);
   useEffect(() => { if (stick.current) end.current?.scrollIntoView({ block: "end" }); }, [chat, live, liveCode, agentError, gates]);
 
+  const ta = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => { // the box grows with what is typed, wrapped lines included, then scrolls
+    const el = ta.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  }, [text]);
   const send = (t: string) => { if (t.trim() && !agentBusy) { stick.current = true; setText(""); void lab.send(t); } };
   const pick = (model: string) => {
     const next = { ...conn!, model };
@@ -142,7 +163,7 @@ function Conversation({ onSetup }: { onSetup: () => void }) {
         {!chat.turns.length && (
           <div className="mx-auto max-w-xl pt-4">
             <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted">(New idea)</p>
-            <h3 className="mt-2 text-xl font-semibold leading-tight tracking-tight text-fg">Tell me the strategy.<br /><span className="text-muted">I will write it, trade it through history and try to kill it.</span></h3>
+            <h3 className="mt-2 text-xl font-semibold leading-tight tracking-tight text-fg">Tell me the strategy.<br /><span className="text-muted">I will turn it into exact rules, show you every trade, and test it honestly.</span></h3>
             <ul className="mt-6 border-t border-border">
               {STARTERS.map(([k, s], i) => (
                 <li key={k} className="border-b border-border">
@@ -164,18 +185,19 @@ function Conversation({ onSetup }: { onSetup: () => void }) {
       </div>
       <form className="shrink-0 border-t border-border p-3" onSubmit={(e) => { e.preventDefault(); send(text); }}>
         <div className="mb-2 flex flex-wrap items-center gap-1.5">
-          <button type="button" className={chip} disabled={!idle || !dev} onClick={() => void lab.backtest()}>Backtest</button>
+          <button type="button" className={chip} disabled={!idle || !dev} onClick={() => void lab.runAndShow()}>Backtest</button>
           <button type="button" className={chip} disabled={!idle || !dev} onClick={() => void lab.gauntlet()}>Gauntlet</button>
           <button type="button" className={chip} disabled={!run?.backtest.trades.length || !!busy} onClick={() => lab.watch()}>Watch it trade</button>
+          <button type="button" className={chip} onClick={() => lab.reveal("plan")}>Trade plan</button>
           <button type="button" className={chip} disabled={!run} onClick={() => lab.report(run!.id)}>Report</button>
           <button type="button" className={chip} onClick={() => lab.setPane("code")}>View code</button>
           {chat.tokens.input > 0 && <span className="ml-auto font-mono text-[10px] text-muted">{fmt.int(chat.tokens.input)} in · {fmt.int(chat.tokens.output)} out</span>}
         </div>
         <div className="flex items-end gap-2 rounded-lg border border-border px-3 py-2.5 focus-within:border-accent!">
           <span aria-hidden className="pb-px font-mono text-[13px] text-accent">›</span>
-          <textarea aria-label="Message the agent" rows={Math.min(8, Math.max(1, text.split("\n").length))} value={text} placeholder="Describe a strategy, or ask about a result" onChange={(e) => setText(e.target.value)}
+          <textarea ref={ta} aria-label="Message the agent" rows={1} value={text} placeholder="Describe a strategy, or ask about a result" onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(text); } }}
-            className="max-h-40 min-h-5 flex-1 resize-none bg-transparent text-[13px] leading-5 text-fg outline-none placeholder:text-muted" />
+            className="max-h-[40vh] min-h-5 flex-1 resize-none overflow-y-auto bg-transparent text-[13px] leading-5 text-fg outline-none placeholder:text-muted" />
           {agentBusy ? <button type="button" onClick={() => lab.stopAgent()} className="rounded-md border border-border-strong! px-2.5 py-1 text-xs text-fg">Stop</button>
             : <button disabled={!text.trim()} className="rounded-md bg-accent px-2.5 py-1 text-xs font-semibold text-accent-fg disabled:opacity-40">Send</button>}
         </div>
@@ -185,12 +207,12 @@ function Conversation({ onSetup }: { onSetup: () => void }) {
 }
 
 const DOING: Record<string, string> = {
-  lab_notebook: "Reading the notebook", market_anatomy: "Measuring the market", set_market: "Loading the market", propose_hypothesis: "Pre-registering",
+  lab_notebook: "Reading the notebook", market_anatomy: "Measuring the market", set_market: "Loading the market", propose_hypothesis: "Writing down the rules", write_plan: "Writing the trade plan",
   write_strategy: "Writing strategy.py", edit_strategy: "Editing strategy.py", run_backtest: "Running the backtest", run_gauntlet: "Running the gauntlet", conclude: "Writing the verdict",
   inspect_trades: "Reading the trades", show_on_chart: "Moving the chart", replay: "Starting the replay", open_report: "Opening the report",
 };
 const DID: Record<string, string> = {
-  lab_notebook: "Read notebook", market_anatomy: "Measured the market", set_market: "Loaded market", propose_hypothesis: "Pre-registration",
+  lab_notebook: "Read notebook", market_anatomy: "Measured the market", set_market: "Loaded market", propose_hypothesis: "Your rules", write_plan: "Trade plan",
   write_strategy: "Write strategy.py", edit_strategy: "Edit strategy.py", run_backtest: "Backtest", run_gauntlet: "Gauntlet", conclude: "Verdict",
   inspect_trades: "Read trades", show_on_chart: "Chart", replay: "Replay", open_report: "Report",
 };
@@ -262,11 +284,11 @@ function Call({ name, input, result, failed, runId }: { name: string; input: Rec
       return (
         <Step name={title} arg={s("name")}>
           <dl className="grid gap-x-4 gap-y-2 text-[12.5px] leading-5 sm:grid-cols-[7rem_1fr]">
-            {([["Rule", "idea"], ["Mechanism", "mechanism"], ["Expect", "prediction"], ["Parameters", "parameters"], ["Kills it", "kill_criterion"]] as const).filter(([, k]) => s(k)).map(([label, k]) => (
+            {([["The rule", "idea"], ["Why it might work", "mechanism"], ["Expect", "prediction"], ["Settings", "parameters"], ["Proves it wrong", "kill_criterion"]] as const).filter(([, k]) => s(k)).map(([label, k]) => (
               <div key={k} className="contents"><dt className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-muted sm:pt-0.5">{label}</dt><dd className="text-fg-soft">{s(k)}</dd></div>
             ))}
           </dl>
-          <p className="mt-2 font-mono text-[10.5px] uppercase tracking-[0.06em] text-muted">Frozen before the first test</p>
+          <p className="mt-2 font-mono text-[10.5px] uppercase tracking-[0.06em] text-muted">Written down before testing, so the result cannot bend it</p>
         </Step>
       );
     case "run_backtest": return run ? <Step name={title} arg={s("note")}><RunCard run={run} /></Step> : <Step name={title} arg={s("note") || brief(result)} />;
@@ -289,10 +311,11 @@ const brief = (s?: string) => { try { const j = JSON.parse(s ?? ""); return j.he
 
 /** A backtest in the conversation: the numbers, the curve, and the ways into it. */
 function RunCard({ run }: { run: Run }) {
-  const s = run.backtest.stats, leak = run.audit?.status === "fail";
+  const { settings } = useLab();
+  const s = run.backtest.stats, leak = run.audit?.status === "fail", m = money(run, settings);
   const tiles: [string, string, boolean?][] = [
-    ["Trades", fmt.int(s.n)], ["Expectancy", fmt.r(s.ev_r, 3), s.ev_r > 0], ["Win rate", fmt.pct(s.win_rate)],
-    ["Profit factor", fmt.n(s.pf)], ["Sharpe", fmt.n(s.sharpe)], ["Total", fmt.r(s.total_r), s.total_r > 0], ["Max drawdown", `${s.max_dd_r.toFixed(1)}R`],
+    [`On ${usd(m.size)}`, usd(m.total, true), s.total_r > 0], ["A year", usd(m.year, true), s.total_r > 0], ["Worst drop", usd(-m.drop)], ["Wins", `${Math.round(m.wins * 10)} in 10`],
+    ["Trades", fmt.int(s.n)], ["Avg trade", fmt.r(s.ev_r, 2), s.ev_r > 0], ["Losing streak", String(m.streak)],
   ];
   return (
     <div className="overflow-hidden rounded-md border border-border">
@@ -323,7 +346,7 @@ function GateList({ gates }: { gates: Gate[] }) {
         <li key={g.id} className="flex gap-2">
           <span className="w-5 shrink-0 text-right text-muted/70">{String(i + 1).padStart(2, "0")}</span>
           <span className={`w-3 shrink-0 text-center font-bold ${MARK[g.status][1]} ${g.status === "running" ? "animate-pulse motion-reduce:animate-none" : ""}`}>{MARK[g.status][0]}</span>
-          <span className={`w-44 shrink-0 truncate ${g.status === "queued" || g.status === "skip" ? "text-muted" : "text-fg"}`}>{g.title}</span>
+          <span className={`w-44 shrink-0 truncate ${g.status === "queued" || g.status === "skip" ? "text-muted" : "text-fg"}`}>{gateName(g)}</span>
           <span className="min-w-0 flex-1 truncate font-sans text-muted" title={g.summary}>{g.status === "running" && g.progress !== undefined ? `${Math.round(g.progress * 100)}%` : g.summary}</span>
         </li>
       ))}
@@ -336,7 +359,7 @@ function GauntletCard({ run }: { run: Run }) {
   const f = v.verdict === "killed" ? null : forward(run);
   return (
     <div className="overflow-hidden rounded-md border border-border">
-      <p className={`border-b border-border px-3 py-2 text-sm font-semibold ${tone}`}>{v.headline}</p>
+      <p className={`border-b border-border px-3 py-2 text-sm font-semibold ${tone}`}>{verdictLine(v, run.gates).title} <span className="ml-1 font-mono text-[10.5px] font-normal text-muted">{v.headline}</span></p>
       <div className="px-3 py-2"><GateList gates={run.gates ?? []} /></div>
       {f && <p className="border-t border-border px-3 py-2 text-xs leading-5 text-fg-soft">Plan around <b className="font-mono font-semibold text-fg">{fmt.r(f.plan_around_r_per_year)}</b> a year, not the backtest&apos;s {fmt.r(f.backtest_r_per_year)}. <span className="text-muted">{f.why}</span></p>}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border px-3 py-2">

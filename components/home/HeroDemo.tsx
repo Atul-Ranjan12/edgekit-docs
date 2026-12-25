@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 // A scripted loop of what the playground does. The numbers are from a real run of this rule on BTC 4h, 2018 to 2025.
-const ASK = "Buy the 50-bar high, sell the 50-bar low. Stop 2 ATR. Exit at the opposite 20-bar extreme.";
+const ASK = "I buy when price breaks the high of the last 50 bars and sell short when it breaks the low. Stop 2 ATR. I hold until it breaks the other way.";
 const CODE = [
   "class Breakout(ek.strategy.BaseStrategy):",
   "    def __init__(self, channel=50, exit_n=20, stop_mult=2.0):",
@@ -15,8 +15,8 @@ const CODE = [
   "            return EntryIntent(1, P[\"up\"][i], self.stop_mult * P[\"atr\"][i])",
 ];
 const GATES: [string, "pass" | "warn" | "fail"][] = [
-  ["Causality", "pass"], ["Sample size", "pass"], ["Cost stress", "pass"], ["Walk-forward blocks", "warn"], ["Alpha, not beta", "warn"],
-  ["Parameter plateau", "pass"], ["Other coins", "pass"], ["Random-entry control", "pass"], ["Permutation test", "pass"], ["Deflated Sharpe", "fail"],
+  ["No peeking at the future", "pass"], ["Enough trades", "pass"], ["Survives higher fees", "pass"], ["Works in different years", "warn"], ["More than riding the market", "warn"],
+  ["Not tied to exact settings", "pass"], ["Works on other coins", "pass"], ["Beats random entries", "pass"], ["Better than luck", "pass"], ["Still good after every version tried", "fail"],
 ];
 const N = 72;
 function candles() { // a fixed walk, the same on the server and in the browser
@@ -60,10 +60,10 @@ export function HeroDemo() {
   }, { eq: 0, pts: [] }).pts;
 
   return (
-    <div id="hero-demo" className="overflow-hidden rounded-[6px] border border-border bg-bg shadow-[var(--shadow)]" aria-label="A recording of the playground: a strategy is described, written, traded through history and tested" role="img">
+    <div id="hero-demo" className="overflow-hidden rounded-[6px] border border-border bg-bg shadow-[var(--shadow)]" aria-label="A recording of the playground: a trader describes a strategy, it is written as code, traded through history and tested" role="img">
       <div className="flex items-center gap-3 border-b border-border px-3 py-2 font-mono text-[10.5px] uppercase tracking-[0.08em] text-muted">
         <span className="text-fg">BTC / USDT</span><span>4h</span><span className="hidden sm:inline">2018 to 2025</span>
-        <span className="ml-auto flex items-center gap-1.5"><i className={`h-1.5 w-1.5 rounded-full ${done ? "bg-danger" : "bg-accent"}`} />{t < T.ask ? "listening" : t < T.code ? "writing" : t < T.chart ? "trading" : done ? "killed" : "testing"}</span>
+        <span className="ml-auto flex items-center gap-1.5"><i className={`h-1.5 w-1.5 rounded-full ${done ? "bg-danger" : "bg-accent"}`} />{t < T.ask ? "listening" : t < T.code ? "writing" : t < T.chart ? "trading" : done ? "not proven" : "testing"}</span>
       </div>
       <div className="grid md:grid-cols-[1.25fr_1fr]">
         <div className="relative border-b border-border md:border-b-0 md:border-r">
@@ -98,7 +98,7 @@ export function HeroDemo() {
             </div>
           )}
           {shown >= N && (
-            <p className="font-mono text-[11px] text-fg"><span className="mr-1.5 text-[8px] text-accent">●</span>Backtest <span className="text-muted">356 trades · </span><span className="text-accent">+0.264R</span><span className="text-muted"> each · Sharpe 0.75</span></p>
+            <p className="font-mono text-[11px] text-fg"><span className="mr-1.5 text-[8px] text-accent">●</span>Backtest <span className="text-muted">356 trades · on $10,000 </span><span className="text-accent">+$9,390</span><span className="text-muted"> · 3 wins in 10</span></p>
           )}
           {gates > 0 && (
             <div>
@@ -106,7 +106,7 @@ export function HeroDemo() {
               <p className="mt-1 flex flex-wrap gap-x-1.5 gap-y-0.5 font-mono text-[11px]">
                 {GATES.slice(0, gates).map(([k, s]) => <span key={k} title={k} className={s === "pass" ? "text-accent" : s === "warn" ? "text-warn" : "text-danger"}>{s === "pass" ? "✓" : s === "warn" ? "!" : "✕"}</span>)}
               </p>
-              {done && <p className="mt-1.5 text-[12.5px] font-semibold text-danger">Killed by Deflated Sharpe <span className="font-normal text-muted">after 19 configurations tried.</span></p>}
+              {done && <p className="mt-1.5 text-[12.5px] font-semibold text-danger">Do not trade this yet. <span className="font-normal text-muted">After 19 versions tried, it could still be luck.</span></p>}
             </div>
           )}
         </div>
