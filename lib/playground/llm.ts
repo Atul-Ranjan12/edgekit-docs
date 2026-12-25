@@ -117,7 +117,24 @@ function parseInput(s: string): Record<string, unknown> {
   } catch { return { INVALID_JSON: s }; }
 }
 
+// Conversations whose saved thinking no longer matches what comes before it. Claude ties each thinking block to the
+// system prompt, tools and messages that preceded it, so a conversation saved before this page was updated (new tools,
+// new instructions) is rejected with a 400 when it is continued. For those the API is asked to drop the old thinking.
+const dropThinking = new Set<string>();
+const convKey = (turns: Turn[]) => { const t = turns.find((x) => x.role === "user"); return t && t.role === "user" ? t.text.slice(0, 200) : ""; };
+const boundElsewhere = (e: unknown) => e instanceof Anthropic.APIError && e.status === 400 && /bound to a different conversation/i.test(JSON.stringify(e.error ?? "") + e.message);
+
 async function viaClaude(c: Conn, m: Model | undefined, system: string, tools: ToolDef[], turns: Turn[], h: StreamHooks, signal: AbortSignal): Promise<Reply> {
+  const key = convKey(turns);
+  try { return await askClaude(c, m, system, tools, turns, h, signal, dropThinking.has(key)); }
+  catch (e) {
+    if (!boundElsewhere(e) || dropThinking.has(key)) throw claudeError(e);
+    dropThinking.add(key);
+    try { return await askClaude(c, m, system, tools, turns, h, signal, true); } catch (e2) { throw claudeError(e2); }
+  }
+}
+
+async function askClaude(c: Conn, m: Model | undefined, system: string, tools: ToolDef[], turns: Turn[], h: StreamHooks, signal: AbortSignal, drop: boolean): Promise<Reply> {
   const messages: Anthropic.MessageParam[] = turns.map((t): Anthropic.MessageParam => {
     if (t.role === "user") return { role: "user", content: userText(t) };
     if (t.role === "tool") {
@@ -131,14 +148,19 @@ async function viaClaude(c: Conn, m: Model | undefined, system: string, tools: T
       ],
     };
   });
-  try {
-    const stream = claude(c.key).messages.stream({
+  {
+    const body = {
       model: c.model, max_tokens: Math.min(64_000, m?.maxOutput ?? 64_000), system, messages,
-      cache_control: { type: "ephemeral" },
+      cache_control: { type: "ephemeral" as const },
       ...(tools.length ? { tools: tools.map((t) => ({ name: t.name, description: t.description, input_schema: t.schema, eager_input_streaming: true })) } : {}),
       ...(m?.adaptive ? { thinking: { type: "adaptive" as const, display: "summarized" as const } } : {}),
       ...(m?.effort ? { output_config: { effort: "high" as const } } : {}),
-    }, { signal });
+    };
+    const plain = () => claude(c.key).messages.stream(body, { signal });
+    // The beta endpoint returns the same events and blocks for what this page uses, so it is read as the ordinary stream.
+    const stream = drop
+      ? claude(c.key).beta.messages.stream({ ...body, betas: ["thinking-binding-controls-2026-08-01"], thinking: { type: "adaptive", display: "summarized", block_binding: { prefix_mismatch_behavior: "drop_block" } } } as never, { signal }) as unknown as ReturnType<typeof plain>
+      : plain();
     let tool = "", json = "";
     for await (const e of stream) {
       if (e.type === "content_block_start") {
@@ -158,7 +180,7 @@ async function viaClaude(c: Conn, m: Model | undefined, system: string, tools: T
       usage: { input: msg.usage.input_tokens + (msg.usage.cache_read_input_tokens ?? 0) + (msg.usage.cache_creation_input_tokens ?? 0), output: msg.usage.output_tokens },
       stop: msg.stop_reason === "tool_use" ? "tools" : msg.stop_reason === "max_tokens" ? "length" : msg.stop_reason === "refusal" ? "refused" : "done",
     };
-  } catch (e) { throw claudeError(e); }
+  }
 }
 
 const safeId = (id: string) => id.replace(/[^a-zA-Z0-9_-]/g, "_");
