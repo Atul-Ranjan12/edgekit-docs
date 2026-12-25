@@ -3,6 +3,7 @@ import { loadBinance, loadTwelve, parseCsv, PEERS, sealIndex, slice, STOCK_TFS, 
 import { readUrl, research, type Brief, type Services } from "./research";
 import { cleanRules, simMany, simulate, simWords, sizing, type SimRules } from "./sim";
 import { calc } from "./calc";
+import { bookLegs, bookReport, bookWords, cleanBook, legKey, type BookRules } from "./book";
 import { barFlow, bookSummary } from "./flow";
 import type { PracticeLog } from "./practice";
 import { db } from "./db";
@@ -31,6 +32,7 @@ export type Settings = {
   account?: number; riskPct?: number; // for showing results in money; the tests themselves run in R
   services?: Services; memoryOn?: boolean; sim?: SimRules;
   rules?: Rules; // gauntlet pass marks that differ from the house rules
+  book?: BookRules; // several strategies and markets on one account
 };
 export type Memo = { id: string; at: number; kind: "preference" | "lesson" | "dead end" | "fact"; text: string; by: "you" | "agent"; on: boolean };
 export type LogItem = { id: string; at: number; kind: "test" | "agent" | "research" | "data" | "memory"; title: string; detail?: string; ok: boolean; ms?: number; by: "you" | "agent"; runId?: string; strategy?: string };
@@ -40,7 +42,7 @@ type Chat = { id: string; at: number; title: string; turns: Turn[]; tokens: { in
 type Busy = { kind: "backtest" | "gauntlet" | "holdout" | "sweep"; label: string } | null;
 
 // ---- the workspace: ten panels in up to four groups, two per column ---------
-export type PanelId = "chart" | "chat" | "code" | "results" | "trades" | "gauntlet" | "montecarlo" | "params" | "plan" | "compare" | "notebook" | "research" | "simulate" | "memory" | "log" | "flow";
+export type PanelId = "chart" | "chat" | "code" | "results" | "trades" | "gauntlet" | "montecarlo" | "params" | "plan" | "compare" | "notebook" | "research" | "simulate" | "memory" | "log" | "flow" | "book";
 export type Slot = "a" | "b" | "c" | "d"; // a over b on the left, c over d on the right
 export type Layout = { slots: Record<Slot, PanelId[]>; active: Record<Slot, PanelId | null>; max: Slot | null };
 export const PANELS: Record<PanelId, { title: string; home: Slot }> = {
@@ -48,12 +50,12 @@ export const PANELS: Record<PanelId, { title: string; home: Slot }> = {
   results: { title: "Results", home: "b" }, trades: { title: "Trades", home: "b" }, gauntlet: { title: "Gauntlet", home: "b" },
   montecarlo: { title: "Monte Carlo", home: "b" }, params: { title: "Parameters", home: "b" }, plan: { title: "Trade plan", home: "b" }, compare: { title: "Compare", home: "b" }, notebook: { title: "Notebook", home: "b" },
   research: { title: "Research", home: "c" }, simulate: { title: "Account sim", home: "b" }, memory: { title: "Memory", home: "b" }, log: { title: "Activity log", home: "b" },
-  flow: { title: "Order flow", home: "b" },
+  flow: { title: "Order flow", home: "b" }, book: { title: "Book", home: "b" },
 };
 const LAYOUT = "playground-layout-v3", KNOWN = "playground-panels-known";
 const FIRST: PanelId[] = ["chart", "chat", "code", "results", "trades", "gauntlet", "montecarlo", "params", "plan", "compare", "notebook"];
 export const defaultLayout = (): Layout => ({
-  slots: { a: ["chart"], b: ["results", "trades", "flow", "plan", "simulate", "compare", "gauntlet", "montecarlo", "params", "notebook", "memory", "log"], c: ["chat", "research", "code"], d: [] },
+  slots: { a: ["chart"], b: ["results", "trades", "flow", "plan", "simulate", "book", "compare", "gauntlet", "montecarlo", "params", "notebook", "memory", "log"], c: ["chat", "research", "code"], d: [] },
   active: { a: "chart", b: "results", c: "chat", d: null }, max: null,
 });
 function readLayout(): Layout {
@@ -401,10 +403,10 @@ export class Lab {
     return r;
   }
 
-  async backtest(by: "you" | "agent" = "you", note?: string): Promise<Run | null> {
+  async backtest(by: "you" | "agent" = "you", note?: string, quiet = false): Promise<Run | null> {
     if (this.state.busy) return null;
     this.set({ busy: { kind: "backtest", label: "Running backtest" }, error: null, gates: null });
-    if (!this.visible("trades") && !this.visible("montecarlo") && !this.visible("params")) this.reveal("results");
+    if (!quiet && !this.visible("trades") && !this.visible("montecarlo") && !this.visible("params")) this.reveal("results");
     try {
       const { code, dev, ...f } = this.frame(by, note);
       const args = { code, cost: f.cost };
@@ -735,6 +737,24 @@ export class Lab {
   }
   stopResearch() { this.researchCtl?.abort(); }
   removeBrief(id: string) { this.set({ research: this.state.research.filter((b) => b.id !== id) }); this.saveList("research"); }
+
+  /** Backtest the open strategy on each market in turn, then come back to the market that was open. Each run is saved as usual. */
+  async runOnMarkets(symbols: string[], by: "you" | "agent" = "you"): Promise<{ done: Run[]; failed: string[] }> {
+    const home = this.state.settings.market, done: Run[] = [], failed: string[] = [];
+    for (const symbol of [...new Set(symbols)]) {
+      if (!(await this.setMarket({ source: home.source === "csv" ? "binance" : home.source, symbol, tf: home.tf }))) { failed.push(symbol); continue; }
+      const r = await this.backtest(by, "Leg of a book", true);
+      if (r) done.push(r); else failed.push(symbol);
+    }
+    if (home.source !== "csv" && this.state.settings.market.symbol !== home.symbol) await this.setMarket({ source: home.source, symbol: home.symbol, tf: home.tf });
+    return { done, failed };
+  }
+
+  /** The book made of the latest test of every strategy on every market, under the saved book rules or the ones given. */
+  bookFor(rules = cleanBook(this.state.settings.book)) {
+    const legs = bookLegs(this.state.runs), report = bookReport(legs, rules);
+    return { rules, legs, report, words: report ? bookWords(report, rules, (s) => fmt.day(s * 1000)) : [] };
+  }
 
   /** The account simulation for a run, under the saved rules or the ones given. */
   simFor(run: Run, rules = cleanRules(this.state.settings.sim)) {
@@ -1135,6 +1155,25 @@ export class Lab {
         return `Remembered as [${m.id}].`;
       }
       case "forget_memory": this.forget(a.id, "agent"); return "Forgotten.";
+      case "book_report": {
+        const want = (a.markets ?? "").toUpperCase().split(/[\s,;]+/).filter((s) => /^[A-Z0-9./:-]{2,20}$/.test(s)).slice(0, 12);
+        let failed: string[] = [];
+        if (want.length) failed = (await this.runOnMarkets(want, "agent")).failed;
+        const open = cur().id, mine = bookLegs(this.state.runs), scope = /all/i.test(a.include ?? "") ? mine : mine.filter((r) => r.strategyId === open || (!want.length && /saved|every/i.test(a.include ?? "")));
+        const use = scope.length ? scope : mine;
+        const rules = cleanBook({ ...this.state.settings.book, balance: a.balance as never, risk: a.risk_pct as never, ...(a.sizing ? { sizing: /fix/i.test(a.sizing) ? "fixed" as const : "compound" as const } : {}),
+          off: mine.filter((r) => !use.includes(r)).map(legKey) });
+        this.saveSettings({ book: rules });
+        this.reveal("book");
+        const { report, words } = this.bookFor(rules);
+        if (!report) throw new Error("No book could be built. Backtest the strategy on at least one market over at least a month of shared dates first, or pass markets.");
+        return JSON.stringify({ in_plain_words: words, account: rules.balance, sizing: rules.sizing, from: fmt.day(report.from * 1000), to: fmt.day(report.to * 1000),
+          return_per_year_pct: +report.cagrPct.toFixed(1), total_return_pct: +report.retPct.toFixed(1), max_drawdown_pct: +report.maxDdPct.toFixed(1), max_drawdown_closed_trades_only_pct: +report.bookedDdPct.toFixed(1), worst_day_pct: +report.worstDayPct.toFixed(1), sharpe: +report.sharpe.toFixed(2),
+          trades: report.n, win_rate: +report.winRate.toFixed(2), most_positions_open: report.maxOpen, most_at_risk_pct: +report.maxHeatPct.toFixed(1), average_weekly_correlation: report.avgCorr == null ? null : +report.avgCorr.toFixed(2),
+          legs: report.legs.map((x) => ({ strategy: x.name, market: x.symbol + " " + x.tf, risk_pct: x.risk, trades: x.n, total_r: +x.totalR.toFixed(1), profit: Math.round(x.pnl) })),
+          by_year: report.byYear.map((y) => ({ year: y.year, return_pct: +y.retPct.toFixed(1), drawdown_pct: +y.ddPct.toFixed(1), trades: y.trades })),
+          markets_that_did_not_load: failed, caveats: report.notes });
+      }
       case "simulate_account": {
         const run = this.state.run;
         if (!run || run.backtest.trades.length < 10) throw new Error("Run a backtest with at least 10 trades first.");
