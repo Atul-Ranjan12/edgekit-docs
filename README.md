@@ -8,9 +8,13 @@ typed TSX pages (no MDX) using a small set of prose primitives — see [`AUTHORI
 
 ## Develop
 
+Needs Node 20 or newer. Nothing else: there is no backend, database or environment variable.
+
 ```bash
+git clone https://github.com/Atul-Ranjan12/edgekit-docs.git
+cd edgekit-docs
 npm install
-npm run dev      # http://localhost:3000
+npm run dev      # http://localhost:3000, the playground is at /playground
 ```
 
 ## Build
@@ -81,3 +85,7 @@ The worker's Content-Security-Policy is set in `next.config.ts`; a host that ign
 
 Content is kept accurate against the edgekit source — signatures and examples mirror
 `edgekit/docs/API_REFERENCE.md` and the real modules.
+
+## Licence
+
+[MIT](LICENSE). The playground and docs are free to use, change and self-host. Nothing here is investment advice.
