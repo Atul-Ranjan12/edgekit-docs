@@ -35,7 +35,7 @@ export async function searchCrossref(q: string, n: number, signal?: AbortSignal)
   }));
 }
 export async function searchOpenAlex(q: string, n: number, signal?: AbortSignal, key?: string): Promise<Source[]> {
-  const u = `https://api.openalex.org/works?search=${encodeURIComponent(q)}&per-page=${n}&select=id,title,publication_year,cited_by_count,doi,primary_location,authorships,abstract_inverted_index${key ? `&api_key=${encodeURIComponent(key)}` : ""}`;
+  const u = `https://api.openalex.org/works?search=${encodeURIComponent(q)}&per-page=${n}&filter=language:en&select=id,title,publication_year,cited_by_count,doi,primary_location,authorships,abstract_inverted_index${key ? `&api_key=${encodeURIComponent(key)}` : ""}`;
   const j = (await (await get(u, signal)).json()) as { results?: J[] };
   return (j.results ?? []).filter((w) => w.title).map((w) => {
     const inv = w.abstract_inverted_index as Record<string, number[]> | null, words: string[] = [];
@@ -79,7 +79,7 @@ export function looseJson<T>(s: string): T | null {
   try { return JSON.parse(s.slice(start, end + 1)) as T; } catch { return null; }
 }
 const norm = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().slice(0, 80);
-const score = (s: Source, pos: number) => Math.log10((s.cited ?? 0) + 1) * 1.2 + (s.year ? Math.max(0, 1.2 - (new Date().getFullYear() - s.year) * 0.04) : 0.4) + (s.abstract ? 1 : 0) + (s.kind === "web" ? 1.2 : 0) - pos * 0.12;
+const score = (s: Source, pos: number) => Math.log10((s.cited ?? 0) + 1) * 2 + (s.year ? Math.max(0, 1.2 - (new Date().getFullYear() - s.year) * 0.04) : 0.4) + (s.abstract ? 1 : 0) + (s.kind === "web" ? 1.2 : 0) - pos * 0.12;
 
 const Q_SYS = `You plan literature searches about trading strategies. Given a question, reply with only a JSON array of short search queries (3 to 8 words each) for academic indexes and the web. Use the standard names researchers use (for example "time series momentum", "short-term reversal", "volatility breakout"). Cover the idea itself, the evidence against it, and transaction costs or out-of-sample decay. Never include personal details, account sizes or exact parameter values.`;
 const X_SYS = `You read sources for a trader who wants to know whether a trading idea has evidence behind it. For each numbered source, say what it actually claims that bears on the question: the rule tested, the market and period, the size of the effect, and whether costs or out-of-sample data were considered. Use only what the text says. Reply with only a JSON array: [{"n": 1, "relevance": 0-3, "finding": "one or two plain sentences"}]. relevance 0 means unrelated, 3 means it tests this idea directly.`;
