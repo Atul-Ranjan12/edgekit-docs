@@ -240,6 +240,7 @@ export const DOCS_NAV: NavSection[] = [
       { title: "Causality", href: "/docs/concepts/causality" },
       { title: "The OHLC contract", href: "/docs/concepts/ohlc" },
       { title: "The validation gauntlet", href: "/docs/concepts/gauntlet", badge: "core" },
+      { title: "White paper: an audit and nine tests", href: "/whitepaper" },
     ],
   },
   {

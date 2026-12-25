@@ -487,7 +487,7 @@ function RuleFields() {
           <button type="button" className="cursor-pointer text-accent hover:underline" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Hide" : "Change"}</button>
         </span>
       </div>
-      <p className="text-muted">How strict each test is. Making a mark easier does not make a strategy better, it makes the test easier, so changed marks are shown next to every verdict.</p>
+      <p className="text-muted">How strict each test is. Making a mark easier does not make a strategy better, it makes the test easier, so changed marks are shown next to every verdict. <Link href="/whitepaper" target="_blank" className="text-accent hover:underline">Why these tests</Link></p>
       {open && (
         <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2">
           {RULE_FIELDS.map((f) => (
