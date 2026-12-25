@@ -34,7 +34,7 @@ export default function Page() {
         </div>
 
         <Callout kind="note" title="In short">
-          A backtest is a story about the past, and most of the good ones are false. The gauntlet is one audit followed by nine tests. Each asks a single plain question, and a strategy must survive all of them. On 300 simulated markets where the truth is known, it killed every one of the 60 strategies that had been tuned on pure noise, and passed 95% of the strategies that had a strong real edge. It is deliberately strict, and this paper says plainly what that costs.
+          A backtest is a story about the past, and most of the good ones are false. The gauntlet is one audit followed by nine tests. Each asks a single plain question, and a strategy must survive all of them. On 300 simulated markets where the truth is known, it killed every one of the 60 strategies that had been tuned on pure noise, and passed 95% of the strategies that had a strong real edge. The published record says why this matters: across 215 commercial strategies the median Sharpe ratio fell by 73% from backtest to live trading. Every test below comes with a measurement of what it catches.
         </Callout>
 
         <H2>The problem in one picture</H2>
@@ -53,6 +53,24 @@ export default function Page() {
         <Fig src="lookahead.png" n={2} alt="Two equity curves on a random market: the one that peeks one bar ahead rises smoothly.">The same five-bar rule on a random market, written two ways. The only difference is one bar of look-ahead. The audit flags the red version before any other number is shown.</Fig>
         <P>There is a fifth, quieter problem: too little evidence. A Sharpe ratio is a noisy estimate <Ref n="7" />. Telling a true Sharpe ratio S apart from zero takes about (2/S)² years of data. A true Sharpe of 1 needs about four years; a Sharpe of 0.5 needs sixteen. Three good months prove nothing.</P>
         <Fig src="years.png" n={3} alt="Years of data needed falls steeply as the true Sharpe ratio rises.">How much history is needed before a Sharpe ratio stands out from luck.</Fig>
+
+        <H2>Why test at all: what the record shows</H2>
+        <P>The case for testing does not rest on simulations. It rests on what happened to strategies that were trusted without it. These are the largest studies we know of. They cover professional research, commercial products, crowd-sourced algorithms and ordinary traders, and they agree.</P>
+        <Table
+          head={["Who was studied", "Sample", "What happened after the backtest"]}
+          rows={[
+            [<>Published academic strategies <Ref n="8" /></>, "97 stock-return predictors", "Returns were 26% lower on data after the original sample, and 58% lower after publication."],
+            [<>Published anomalies, re-tested <Ref n="13" /></>, "452 anomalies", "65% failed an ordinary significance test (t < 1.96) on replication, and 82% failed a stricter one that allows for multiple tries."],
+            [<>Published factors <Ref n="3" /></>, "316 factors", "Given how many were tried, a new factor should need t > 3.0, not 2.0. Most claimed findings are likely false."],
+            [<>Bank-sold systematic strategies <Ref n="14" /></>, "215 strategies", <Strong key="a">The median Sharpe ratio fell by 73% between the backtest and live trading.</Strong>],
+            [<>Crowd-sourced algorithms <Ref n="15" /></>, "888 algorithms with six months or more of live results", "The backtest Sharpe ratio explained under 2.5% of live performance. More backtesting by the author went with a larger gap."],
+            [<>Households at a discount broker <Ref n="16" /></>, "66,465 households, 1991–96", "The most active traders earned 11.4% a year while the market returned 17.9%."],
+            [<>Day traders, Taiwan <Ref n="17" /></>, "every day trader, 1992–2006", "Fewer than 1% were reliably profitable after fees."],
+            [<>Day traders, Brazil <Ref n="18" /></>, "everyone who began day trading futures, 2013–15", <Strong key="b">Of those who persisted for more than 300 days, 97% lost money.</Strong>],
+          ]}
+        />
+        <P>Three things stand out. The damage is large: a typical shortfall is not a few per cent but half to three-quarters of the promised result. Professionals are not exempt: peer review, bank research desks and quantitative platforms all produced backtests that did not hold. And the backtest number itself carries almost no information: on the 888 live algorithms, knowing the backtest Sharpe ratio told an investor next to nothing about which ones would work.</P>
+        <P>So the question is not whether to test, but which tests would have caught these failures. Each cause leaves a fingerprint, and each test below looks for one.</P>
 
         <H2>The gauntlet</H2>
         <P>The gauntlet answers each failure with a test that tries to break the strategy. The person who built a strategy wants it to work, and that is exactly the person who should not be trusted to judge it. So the gauntlet plays the prosecutor: cheap, decisive checks first, and no averaging. One failure kills, a warning means unproven, and only a clean sheet survives. Survivors face one last check on a year of data that was sealed from the start and can be opened once.</P>
@@ -73,22 +91,65 @@ export default function Page() {
         />
         <P>The pass marks can be changed in the playground&apos;s settings, but any change is printed next to the verdict, because making a test easier does not make a strategy better.</P>
 
-        <H2>Why each test works</H2>
-        <Ul>
-          <Li><Strong>The audit.</Strong> A value computed at 10:00 cannot depend on what happened at 11:00. So the tool deletes the future and recomputes. If any past value moves, the strategy was reading ahead.</Li>
-          <Li><Strong>Tests 1 to 3</Strong> remove the easy failures. A few dozen trades cannot separate skill from luck, real costs are always a little worse than assumed, and a result that rests on one lucky period or three enormous trades is an anecdote.</Li>
-          <Li><Strong>Test 4</Strong> removes the market. If daily profit is explained by the asset&apos;s own move, the trader could have bought and held <Ref n="9" />.</Li>
-          <Li><Strong>Test 5</Strong> looks for a plateau. A real effect does not care whether an average uses 19, 20 or 21 bars. A tall, narrow peak surrounded by poor results is the signature of fitting to noise.</Li>
-          <Li><Strong>Test 6</Strong> asks for the same thing in another place. A rule that captures real behaviour usually shows up, at least faintly, in related markets.</Li>
-          <Li><Strong>Test 7</Strong> is the one most traders have never run. Many strategies make money because of how they exit. So we build twins that keep the exits, stop sizes, long/short mix and trade frequency, and enter at random. If the real entries do no better, the entry signal is decoration.</Li>
-          <Li><Strong>Test 8</Strong> shuffles the market&apos;s bar-to-bar moves, which keeps their sizes and drift but destroys their order. A strategy that reads real structure should do far better on the true market than on the shuffled ones. No bell curve is assumed <Ref n="10" /> <Ref n="11" />.</Li>
-          <Li><Strong>Test 9</Strong> charges for the search. The best of N tries with no skill shows a Sharpe of roughly σ·√(2 ln N), where σ is the ordinary uncertainty of a Sharpe ratio over that much data. The deflated Sharpe ratio subtracts that bar and reports the probability that what remains is above zero <Ref n="2" />. The playground counts tries automatically, in a ledger that cannot be edited.</Li>
-          <Li><Strong>The sealed year</Strong> is the same idea as registering a study before running it <Ref n="12" />: the most recent year is hidden from the first moment, for every market, and can be opened once per strategy.</Li>
-        </Ul>
+        <H2>Why each test works, with evidence</H2>
+        <P>For every test we give the reasoning and then a measurement. The measurements come from simulated markets, where the right answer is known. Unless stated otherwise, a market is 8,000 four-hour bars (about 3.7 years) of pure noise, and costs are the defaults.</P>
+
+        <P><Strong>The audit: does it see the future?</Strong> A value computed at 10:00 cannot depend on what happened at 11:00. So the tool deletes the future and recomputes. If any past value moves, the strategy was reading ahead.</P>
+        <P>We wrote the same simple rule eight ways: three honest, and five with a different kind of leak each, and ran every version on twenty noise markets. The audit flagged all 100 leaking runs and none of the 60 honest ones. Two of the leaks did not even help the result, and were caught all the same.</P>
+        <Table
+          head={["", "How the signal is built", "Median Sharpe", "Flagged"]}
+          rows={[
+            ["honest", "up bar, acted on at the next bar", "−0.9", "0 of 20"],
+            ["honest", "above its 20-bar average, one bar late", "−0.7", "0 of 20"],
+            ["honest", "new 10-bar high, one bar late", "−0.7", "0 of 20"],
+            ["leak", "reads the next bar's close", "2.2", "20 of 20"],
+            ["leak", "uses a bar's own close at its open", "5.2", "20 of 20"],
+            ["leak", "price below the high of the next ten bars", "2.5", "20 of 20"],
+            ["leak", "moving average centred on the bar", "0.2", "20 of 20"],
+            ["leak", "scaled by the mean of the whole sample", "−0.5", "20 of 20"],
+          ]}
+        />
+
+        <P><Strong>Test 1: are there enough trades?</Strong> A few dozen trades cannot separate skill from luck. Take a record with no edge at all: 40% winners of +1.5R and 60% losers of −1R, which averages exactly zero. With 30 trades, more than one in four such records shows a profit factor above 1.3, which many traders would call a working system. With 100 trades it is one in eleven. With 500 it is one in a thousand.</P>
+        <Table
+          head={["Trades in the record", "20", "30", "50", "100", "200", "500"]}
+          rows={[
+            ["Shows a profit factor above 1.3", "25%", "29%", "16%", "9%", "4%", "0.1%"],
+            ["Shows more than +0.2R a trade", "25%", "17%", "10%", "4%", "1%", "0.0%"],
+          ]}
+        />
+        <Fig src="smallsample.png" n={4} alt="A band showing the range of average profit per trade for a system with no edge, narrowing as trades increase.">The average profit per trade of a system whose true average is zero. Nine records in ten fall inside the band. The test fails a strategy under 30 trades and passes it at 100.</Fig>
+
+        <P><Strong>Test 2: does it survive costs?</Strong> Real costs are always somewhat worse than assumed, so a strategy that dies when costs double was never robust. We priced 1,200 random settings of a channel breakout on sixty noise markets three ways. With free trading, 37% showed a profit. At the default costs, 21% did. At double costs, 8% did. Put differently, 45% of the strategies that looked profitable before costs were losers after them, and the cost that did it was small: a median of 0.05R per trade, on about 59 trades a year.</P>
+
+        <P><Strong>Test 3: is the profit spread through time?</Strong> A result that depends on one lucky period, or on three enormous trades, is an anecdote. The tuned winner on noise made money in a median of 3 of 6 time blocks, which is a coin flip, and only 15% were still positive after removing their best 2% of trades. With a strong real edge the median was 6 of 6, and every one stayed positive without its best trades.</P>
+
+        <P><Strong>Test 4: is it more than the market?</Strong> If daily profit is explained by the asset&apos;s own move, the trader could have bought and held <Ref n="9" />. We built sixty markets that drift upward and have nothing to time; holding them has a median Sharpe ratio of 0.95. On each we ran a long-only breakout at its textbook setting. Its daily profit moved with the market (median correlation 0.55), and 35% of the runs still ended in profit. Test 4 failed all sixty. Tests 8 and 7, which ask a related question from another side, failed 92% and 67%.</P>
+
+        <P><Strong>Test 5: are the settings stable?</Strong> A real effect does not care whether an average uses 19, 20 or 21 bars. A tall, narrow peak surrounded by poor results is the signature of fitting to noise. For the median tuned winner on noise, none of the neighbouring settings was profitable. For the median winner with a strong real edge, all of them were.</P>
+
+        <P><Strong>Test 6: does it work elsewhere?</Strong> A rule that captures real behaviour usually shows up, at least faintly, in related markets. One that works on a single symbol and nowhere else deserves suspicion.</P>
+
+        <P><Strong>Test 7: does it beat random entries?</Strong> This is the one most traders have never run. Many strategies make money because of how they exit. So we build twins that keep the exits, stop sizes, long/short mix and trade frequency, and enter at random. On noise, the tuned winner beat its twins by a median of 0.02R a trade with a p-value of 0.33: an ordinary result among the twins. With a strong real edge it beat them by 0.52R a trade, with a p-value of 0.016, the smallest that sixty twins can give.</P>
+
+        <P><Strong>Test 8: does it beat shuffled markets?</Strong> The market&apos;s bar-to-bar moves are shuffled, which keeps their sizes and drift but destroys their order. No bell curve is assumed <Ref n="10" /> <Ref n="11" />. On noise the median p-value was 0.27, and 20% of tuned winners still came in under 0.05. That is four times the 5% a single untuned strategy would give, and it is the price of picking the best of twenty. With a strong real edge every winner came in under 0.05.</P>
+
+        <P><Strong>Test 9: does it survive the number of tries?</Strong> The best of N tries with no skill shows a Sharpe of roughly σ·√(2 ln N), where σ is the ordinary uncertainty of a Sharpe ratio over that much data. The deflated Sharpe ratio subtracts that bar and reports the probability that what remains is above zero <Ref n="2" />. The playground counts tries automatically, in a ledger that cannot be edited. The table counts how often the best of N settings looks good on a market with nothing in it (1.8 years, costs set to zero).</P>
+        <Table
+          head={["Settings tried", "1", "5", "20", "100"]}
+          rows={[
+            ["Best one shows a Sharpe ratio above 0.5", "18%", "33%", "40%", "53%"],
+            ["Best one shows a Sharpe ratio above 1.0", "7%", "18%", "26%", "30%"],
+            ["Median Sharpe ratio of the best one", "−0.40", "0.05", "0.29", "0.55"],
+          ]}
+        />
+        <P>After the charge for the search, the median probability that a tuned noise winner&apos;s Sharpe ratio is real was 1%, and none reached the 95% pass mark. With a strong real edge, every winner did.</P>
+
+        <P><Strong>The sealed year</Strong> is the same idea as registering a study before running it <Ref n="12" />: the most recent year is hidden from the first moment, for every market, and can be opened once per strategy.</P>
 
         <H2>Does the gauntlet itself work?</H2>
         <P>A test should be tested, and the only way to do that is on markets where the truth is known. We simulated 300 markets of 8,000 four-hour bars each (about 3.7 years). Sixty are pure random walks. The other 240 contain a planted trend at four strengths, from faint to strong. On every market a developer tries twenty random settings of a textbook channel breakout, keeps the one with the best Sharpe ratio, and submits it to the gauntlet with the default pass marks and default costs. The gauntlet is told about all the tries.</P>
-        <Fig src="verdicts.png" n={4} alt="Stacked bars: all noise strategies killed, 95% of strong-edge strategies survive.">Verdicts on 300 simulated markets, sixty per column, by the strength of the edge that was really there.</Fig>
+        <Fig src="verdicts.png" n={5} alt="Stacked bars: all noise strategies killed, 95% of strong-edge strategies survive.">Verdicts on 300 simulated markets, sixty per column, by the strength of the edge that was really there.</Fig>
         <Table
           head={["", "no edge", "faint", "weak", "clear", "strong"]}
           rows={[
@@ -105,7 +166,23 @@ export default function Page() {
           <Li><Strong>The middle is honest.</Strong> With a clear but smaller edge the verdicts split three ways. With a weak edge (Sharpe near 1) almost everything was killed, although the edge was real.</Li>
         </Ul>
         <P>That last point deserves a plain statement. A strategy with a true Sharpe ratio near 1, 3.7 years of data and more than forty configurations tried cannot be told apart from a lucky search. The gauntlet says so. That is not a flaw in the test; it is the amount of evidence that exists, and no method can create more. The remedy is more data, more markets, or fewer tries.</P>
-        <Fig src="gates.png" n={5} alt="Heat map of the share of strategies failing each test by edge strength." wide>Share of strategies failing each test, by true edge strength. The audit and the trade-count test never fire here because the simulated strategies are honest and trade often.</Fig>
+        <P><Strong>Why nine tests and not one?</Strong> Take each test on its own and ask how many noise strategies it would let through. A trader who looks only at whether the backtest made money lets through 37%. No single test is safe either: the random-entry test alone lets through 40%, the settings test 30%, the cost test 25%. Only the charge for the number of tries stops every one, and it can only do so because the tool counted the tries. Used together, the nine let through none of the sixty, while every strategy with a strong real edge got past each test.</P>
+        <Fig src="alone.png" n={6} alt="Bar chart: share of noise strategies each test lets through when used alone, against strong-edge strategies.">Each test used alone. Red: share of the sixty noise strategies it does not fail. Green: the same for sixty strategies with a strong real edge.</Fig>
+        <Table
+          head={["Test", "What was measured (median)", "No edge", "Strong edge"]}
+          rows={[
+            ["", "Backtest Sharpe ratio of the chosen setting", "−0.15", "3.30"],
+            ["2", "Profit per trade at 1×, 2×, 3× costs (R)", "−0.02, −0.07, −0.12", "0.77, 0.70, 0.64"],
+            ["3", "Time blocks that made money, of 6", "3", "6"],
+            ["3", "Still positive without the top 2% of trades", "15%", "100%"],
+            ["4", "t-statistic of the return left after the market", "−0.4", "5.2"],
+            ["5", "Neighbouring settings that are profitable", "0%", "100%"],
+            ["7", "p-value against random entries", "0.33", "0.016"],
+            ["8", "p-value against shuffled markets", "0.27", "0.005"],
+            ["9", "Probability the Sharpe ratio is real", "1%", "100%"],
+          ]}
+        />
+        <Fig src="gates.png" n={7} alt="Heat map of the share of strategies failing each test by edge strength." wide>Share of strategies failing each test, by true edge strength. The audit and the trade-count test never fire here because the simulated strategies are honest and trade often.</Fig>
         <P>No single test is enough and none is wasted. On noise, seven different tests each reject 60% to 100% of strategies. Without test 9, 8% of the noise strategies are no longer killed, and they are exactly the ones a lucky search produces. As the edge becomes real, the cheap tests fall silent one after another and only the question of evidence remains.</P>
 
         <H2>What the gauntlet cannot do</H2>
@@ -119,7 +196,7 @@ export default function Page() {
 
         <H2>The playground</H2>
         <P>The gauntlet is part of edgekit, an open-source Python library (Apache-2.0), and of the <A href="/playground">edgekit playground</A>, a free strategy lab that runs entirely in the browser.</P>
-        <Fig src="playground.png" n={6} alt="The edgekit playground: chart with trades, the gauntlet panel, and the assistant." wide>The playground. A strategy is traded on the chart, and the gauntlet reports each test in plain words. The strategy can be written by hand or described in ordinary language to an AI model of your choice.</Fig>
+        <Fig src="playground.png" n={8} alt="The edgekit playground: chart with trades, the gauntlet panel, and the assistant." wide>The playground. A strategy is traded on the chart, and the gauntlet reports each test in plain words. The strategy can be written by hand or described in ordinary language to an AI model of your choice.</Fig>
         <Ul>
           <Li><Strong>It runs on your own computer.</Strong> Python runs inside the browser tab. Backtests, the gauntlet and the charts are computed on your processor. No server does the work, there is no account, and strategies and data are not uploaded.</Li>
           <Li><Strong>Describe a strategy in words.</Strong> An optional AI assistant, using your own key, turns a sentence into exact rules, writes the code and tests it. It is held to the same discipline: a hypothesis and a kill criterion before any backtest, a small budget of tries, and every try counted.</Li>
@@ -130,7 +207,7 @@ export default function Page() {
         </Ul>
 
         <H2>Reproduce it</H2>
-        <P>The simulations and figures are in the <A href="https://github.com/Atul-Ranjan12/edgekit/tree/main/paper">paper folder of the repository</A>. Run <code className="rounded bg-surface px-1.5 py-0.5 font-mono text-[0.85em]">python paper/experiments.py</code> and then <code className="rounded bg-surface px-1.5 py-0.5 font-mono text-[0.85em]">python paper/figures.py</code>; it takes about seven minutes on a laptop.</P>
+        <P>The simulations and figures are in the <A href="https://github.com/Atul-Ranjan12/edgekit/tree/main/paper">paper folder of the repository</A>. Run <code className="rounded bg-surface px-1.5 py-0.5 font-mono text-[0.85em]">python paper/experiments.py</code> and <code className="rounded bg-surface px-1.5 py-0.5 font-mono text-[0.85em]">python paper/figures.py</code>, then <code className="rounded bg-surface px-1.5 py-0.5 font-mono text-[0.85em]">experiments2.py</code> and <code className="rounded bg-surface px-1.5 py-0.5 font-mono text-[0.85em]">figures2.py</code> for the per-test evidence; about ten minutes on a laptop.</P>
 
         <H2 id="references">References</H2>
         <ol className="mt-4 list-decimal space-y-2 pl-6 text-[14px] leading-6 text-fg-soft">
@@ -146,6 +223,12 @@ export default function Page() {
           <li>T. Masters. <em>Permutation and Randomization Tests for Trading System Development: Algorithms in C++</em>. 2020.</li>
           <li>D. R. Aronson. <em>Evidence-Based Technical Analysis</em>. Wiley, 2006.</li>
           <li>B. A. Nosek, C. R. Ebersole, A. C. DeHaven and D. T. Mellor. The preregistration revolution. <em>Proceedings of the National Academy of Sciences</em>, 115(11):2600–2606, 2018.</li>
+          <li>K. Hou, C. Xue and L. Zhang. Replicating anomalies. <em>Review of Financial Studies</em>, 33(5):2019–2133, 2020.</li>
+          <li>A. Suhonen, M. Lennkh and F. Perez. Quantifying backtest overfitting in alternative beta strategies. <em>Journal of Portfolio Management</em>, 43(2):90–104, 2017.</li>
+          <li>T. Wiecki, A. Campbell, J. Lent and J. Stauth. All that glitters is not gold: comparing backtest and out-of-sample performance on a large cohort of trading algorithms. <em>Journal of Investing</em>, 25(3):69–80, 2016.</li>
+          <li>B. M. Barber and T. Odean. Trading is hazardous to your wealth: the common stock investment performance of individual investors. <em>Journal of Finance</em>, 55(2):773–806, 2000.</li>
+          <li>B. M. Barber, Y.-T. Lee, Y.-J. Liu and T. Odean. The cross-section of speculator skill: evidence from day trading. <em>Journal of Financial Markets</em>, 18:1–24, 2014.</li>
+          <li>F. Chague, R. De-Losso and B. Giovannetti. Day trading for a living? Working paper, University of São Paulo, 2020.</li>
         </ol>
         <p className="eyebrow mt-12 normal-case tracking-normal">This paper is for education. It is not investment advice, and nothing in it is a recommendation to trade any instrument or strategy. Trading involves the risk of loss.</p>
       </article>
