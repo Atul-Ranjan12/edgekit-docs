@@ -1,0 +1,117 @@
+// Runs edgekit inside Pyodide. Strategy code is untrusted, so once the runtime is loaded this
+// worker gives up the network and storage APIs, and the response headers in next.config.ts put a
+// Content-Security-Policy on it that blocks any other host. It only ever holds prices and code.
+const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/";
+
+const BRIDGE = `
+import contextlib, io, json, traceback
+import numpy as np
+import edgekit.playground as pg
+from edgekit.costs import CostModel
+
+BARS = {}
+
+def set_bars(key, t, o, h, l, c, v):
+    BARS[key] = pg.make_bars(*(np.array(x.to_py()) for x in (t, o, h, l, c, v)))
+
+def _cost(a):
+    c = a.get("cost")
+    return CostModel(c["spread_rt"], c["swap_day"]) if c else CostModel()
+
+def _run(fn, key, a):
+    b, p, code = BARS.get(key), a.get("params") or {}, a.get("code")
+    if fn == "backtest":    return pg.backtest(code, b, p, _cost(a))
+    if fn == "audit":       return pg.audit(code, b, p, _cost(a))
+    if fn == "anatomy":     return pg.anatomy(b, _cost(a))
+    if fn == "check":
+        cls = pg.load_strategy(code)
+        return {"name": cls.__name__, "params": pg.strategy_params(cls)}
+    if fn == "sample":      return pg.gate_sample(a["stats"])
+    if fn == "costs":       return pg.gate_costs(code, b, p, _cost(a))
+    if fn == "consistency": return pg.gate_consistency(code, b, p, _cost(a))
+    if fn == "beta":        return pg.gate_beta(code, b, p, _cost(a))
+    if fn == "grid":        return pg.sweep_grid(code, p)
+    if fn == "sweep":       return pg.sweep_point(code, b, p, _cost(a))
+    if fn == "plateau":     return pg.gate_plateau(a["base"], a["points"])
+    if fn == "perm":        return pg.perm_batch(code, b, a["seeds"], p, _cost(a))
+    if fn == "permutation": return pg.gate_permutation(a["real"], a["null"])
+    if fn == "deflated":    return pg.gate_deflated(a["daily"], a["trials"], a.get("sharpes"))
+    if fn == "transfer":    return pg.gate_transfer(a["rows"])
+    if fn == "profile":     return pg.entry_profile(a["trades"], len(b), a["exposure"])
+    if fn == "rand":        return pg.random_batch(code, b, a["seeds"], a["profile"], p, _cost(a))
+    if fn == "random":      return pg.gate_random(a["real"], a["null"])
+    if fn == "verdict":     return pg.verdict(a["gates"])
+    if fn == "holdout":     return pg.holdout(code, b, a["split_ms"], p, _cost(a))
+    raise ValueError(fn)
+
+def _explain(e):
+    if isinstance(e, pg.StrategyError):
+        return {"message": str(e), "line": None}
+    if isinstance(e, SyntaxError):
+        return {"message": f"SyntaxError: {e.msg}", "line": e.lineno}
+    line = None
+    for f in traceback.extract_tb(e.__traceback__):
+        if f.filename == "strategy.py":
+            line = f.lineno
+    return {"message": f"{type(e).__name__}: {e}", "line": line}
+
+def dispatch(fn, key, args):
+    out = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(out):
+            r = _run(fn, key, json.loads(args))
+        return json.dumps({"ok": True, "result": r, "stdout": out.getvalue()[-4000:]}, allow_nan=False)
+    except BaseException as e:
+        return json.dumps({"ok": False, "error": _explain(e), "stdout": out.getvalue()[-4000:]})
+`;
+
+let dispatch, setBars;
+
+function lockDown() {
+  const names = ["fetch", "XMLHttpRequest", "WebSocket", "WebSocketStream", "EventSource", "WebTransport",
+    "indexedDB", "caches", "importScripts", "Worker", "SharedWorker", "BroadcastChannel", "cookieStore"];
+  for (const n of names) {
+    for (let o = self; o; o = Object.getPrototypeOf(o)) {
+      if (Object.prototype.hasOwnProperty.call(o, n)) {
+        try { Object.defineProperty(o, n, { value: undefined, writable: false, configurable: false }); } catch { /* already locked */ }
+      }
+    }
+  }
+}
+
+async function init(base) {
+  const step = (msg) => postMessage({ type: "status", msg });
+  step("Downloading Python");
+  const { loadPyodide } = await import(PYODIDE + "pyodide.mjs");
+  const zip = fetch(base + "/playground/edgekit.zip").then((r) => {
+    if (!r.ok) throw new Error("edgekit.zip is missing. Run: python scripts/sync_playground.py");
+    return r.arrayBuffer();
+  });
+  const py = await loadPyodide({ indexURL: PYODIDE });
+  step("Loading numpy and pandas");
+  await py.loadPackage(["numpy", "pandas"], { messageCallback: () => {} });
+  step("Loading edgekit");
+  py.unpackArchive(await zip, "zip", { extractDir: "/home/pyodide" });
+  py.runPython(BRIDGE);
+  dispatch = py.globals.get("dispatch");
+  setBars = py.globals.get("set_bars");
+  lockDown();
+}
+
+self.onmessage = async ({ data: m }) => {
+  try {
+    if (m.type === "init") {
+      await init(m.base);
+      postMessage({ type: "ready" });
+    } else if (m.type === "bars") {
+      setBars(m.key, m.t, m.o, m.h, m.l, m.c, m.v);
+    } else if (m.type === "call") {
+      postMessage({ type: "done", json: dispatch(m.fn, m.key ?? "", JSON.stringify(m.args ?? {})) });
+    }
+  } catch (e) {
+    const message = String(e?.message ?? e);
+    postMessage(m.type === "call"
+      ? { type: "done", json: JSON.stringify({ ok: false, error: { message, line: null } }) }
+      : { type: "fatal", message });
+  }
+};

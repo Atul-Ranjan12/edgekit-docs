@@ -1,0 +1,116 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
+// A scripted loop of what the playground does. The numbers are from a real run of this rule on BTC 4h, 2018 to 2025.
+const ASK = "Buy the 50-bar high, sell the 50-bar low. Stop 2 ATR. Exit at the opposite 20-bar extreme.";
+const CODE = [
+  "class Breakout(ek.strategy.BaseStrategy):",
+  "    def __init__(self, channel=50, exit_n=20, stop_mult=2.0):",
+  "    def prepare(self, bars):",
+  "        up, lo = donchian(h, l, self.channel)",
+  "        return dict(up=lag(up), lo=lag(lo), atr=lag(atr(h, l, c, 20)))",
+  "    def entry(self, bars, P, i):",
+  "        if P[\"h\"][i] >= P[\"up\"][i]:",
+  "            return EntryIntent(1, P[\"up\"][i], self.stop_mult * P[\"atr\"][i])",
+];
+const GATES: [string, "pass" | "warn" | "fail"][] = [
+  ["Causality", "pass"], ["Sample size", "pass"], ["Cost stress", "pass"], ["Walk-forward blocks", "warn"], ["Alpha, not beta", "warn"],
+  ["Parameter plateau", "pass"], ["Other coins", "pass"], ["Random-entry control", "pass"], ["Permutation test", "pass"], ["Deflated Sharpe", "fail"],
+];
+const N = 72;
+function candles() { // a fixed walk, the same on the server and in the browser
+  let a = 20260101, p = 100;
+  const r = () => { a = (a * 1664525 + 1013904223) >>> 0; return a / 4294967296; };
+  return Array.from({ length: N }, (_, i) => {
+    const drift = i > 14 && i < 34 ? 1.5 : i > 46 && i < 60 ? -1.3 : 0.05, o = p;
+    p = Math.max(60, p + drift + (r() - 0.5) * 3.4);
+    return { o, c: p, h: Math.max(o, p) + r() * 1.5, l: Math.min(o, p) - r() * 1.5 };
+  });
+}
+const BARS = candles();
+const TRADES = [{ e: 17, x: 36, d: 1 }, { e: 40, x: 44, d: 1 }, { e: 49, x: 62, d: -1 }];
+const T = { ask: 46, code: 86, chart: 166, gates: 226, end: 300 }; // ticks of 70 ms
+
+export function HeroDemo() {
+  const [t, setT] = useState(T.end - 1); // the finished frame is what a page without scripts or motion shows
+  useEffect(() => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let n = 0, id = 0;
+    const el = document.getElementById("hero-demo");
+    const run = () => { id = window.setInterval(() => setT((n = (n + 1) % T.end)), 70); };
+    const io = new IntersectionObserver(([e]) => { clearInterval(id); if (e.isIntersecting) run(); });
+    if (el) io.observe(el);
+    return () => { clearInterval(id); io.disconnect(); };
+  }, []);
+
+  const typed = ASK.slice(0, Math.round((Math.min(t, T.ask - 8) / (T.ask - 8)) * ASK.length));
+  const lines = t < T.ask ? 0 : Math.min(CODE.length, Math.floor((t - T.ask) / 4.5));
+  const shown = t < T.code ? 0 : Math.min(N, Math.floor(((t - T.code) / (T.chart - T.code - 6)) * N));
+  const gates = t < T.chart ? 0 : Math.min(GATES.length, Math.floor((t - T.chart) / 5.4));
+  const done = gates === GATES.length;
+
+  const W = 560, H = 300, lo = Math.min(...BARS.map((b) => b.l)) - 2, hi = Math.max(...BARS.map((b) => b.h)) + 2;
+  const x = (i: number) => 10 + (i + 0.5) * ((W - 20) / N), y = (v: number) => 14 + (1 - (v - lo) / (hi - lo)) * (H - 84);
+  const closed = TRADES.filter((q) => q.x < shown);
+  const r = closed.reduce((s, q) => s + (q.d * (BARS[q.x].c - BARS[q.e].c)) / 4, 0);
+  const curve = BARS.slice(0, shown).reduce<{ eq: number; pts: string[] }>((a, _, i) => {
+    const q = TRADES.find((k) => i > k.e && i <= k.x), eq = a.eq + (q ? (q.d * (BARS[i].c - BARS[i - 1].c)) / 4 : 0);
+    return { eq, pts: [...a.pts, `${x(i).toFixed(1)} ${(H - 14 - Math.max(-8, eq) * 2.6).toFixed(1)}`] };
+  }, { eq: 0, pts: [] }).pts;
+
+  return (
+    <div id="hero-demo" className="overflow-hidden rounded-[6px] border border-border bg-bg shadow-[var(--shadow)]" aria-label="A recording of the playground: a strategy is described, written, traded through history and tested" role="img">
+      <div className="flex items-center gap-3 border-b border-border px-3 py-2 font-mono text-[10.5px] uppercase tracking-[0.08em] text-muted">
+        <span className="text-fg">BTC / USDT</span><span>4h</span><span className="hidden sm:inline">2018 to 2025</span>
+        <span className="ml-auto flex items-center gap-1.5"><i className={`h-1.5 w-1.5 rounded-full ${done ? "bg-danger" : "bg-accent"}`} />{t < T.ask ? "listening" : t < T.code ? "writing" : t < T.chart ? "trading" : done ? "killed" : "testing"}</span>
+      </div>
+      <div className="grid md:grid-cols-[1.25fr_1fr]">
+        <div className="relative border-b border-border md:border-b-0 md:border-r">
+          <svg viewBox={`0 0 ${W} ${H}`} className="block w-full" aria-hidden>
+            {[0.25, 0.5, 0.75].map((g) => <line key={g} x1="0" x2={W} y1={14 + g * (H - 84)} y2={14 + g * (H - 84)} stroke="var(--border)" strokeWidth="1" />)}
+            {BARS.slice(0, shown).map((b, i) => {
+              const up = b.c >= b.o, col = up ? "var(--accent)" : "var(--danger)";
+              return <g key={i}><line x1={x(i)} x2={x(i)} y1={y(b.h)} y2={y(b.l)} stroke={col} strokeWidth="1" /><rect x={x(i) - 2.4} width="4.8" y={y(Math.max(b.o, b.c))} height={Math.max(1, Math.abs(y(b.o) - y(b.c)))} fill={col} /></g>;
+            })}
+            {TRADES.filter((q) => q.e < shown).map((q) => {
+              const end = Math.min(q.x, shown - 1), win = q.d * (BARS[q.x].c - BARS[q.e].c) > 0, col = q.x < shown ? (win ? "var(--accent)" : "var(--danger)") : "var(--muted)";
+              return (
+                <g key={q.e}>
+                  <line x1={x(q.e)} y1={y(BARS[q.e].c)} x2={x(end)} y2={y(BARS[end].c)} stroke={col} strokeWidth="2" />
+                  <line x1={x(q.e)} x2={x(end)} y1={y(BARS[q.e].c - q.d * 5)} y2={y(BARS[q.e].c - q.d * 5)} stroke="var(--danger)" strokeWidth="1" strokeDasharray="3 3" opacity=".7" />
+                  <path d={q.d > 0 ? `M${x(q.e) - 5} ${y(BARS[q.e].l) + 14}l5 -8l5 8z` : `M${x(q.e) - 5} ${y(BARS[q.e].h) - 14}l5 8l5 -8z`} fill={q.d > 0 ? "var(--accent)" : "var(--danger)"} />
+                  {q.x < shown && <circle cx={x(q.x)} cy={y(BARS[q.x].c)} r="3.5" fill={col} />}
+                </g>
+              );
+            })}
+            <line x1="0" x2={W} y1={H - 56} y2={H - 56} stroke="var(--border)" />
+            {curve.length > 1 && <path d={`M${curve.join("L")}`} fill="none" stroke="var(--accent)" strokeWidth="1.6" />}
+          </svg>
+          <div className="absolute left-3 top-2.5 font-mono text-[10.5px] text-muted">{shown > 0 ? `${closed.length} closed · ${r >= 0 ? "+" : "−"}${Math.abs(r).toFixed(1)}R` : "waiting for a strategy"}</div>
+        </div>
+        <div className="flex h-[300px] flex-col gap-2.5 overflow-hidden p-3.5 text-left md:h-auto">
+          <p className="ml-auto max-w-[92%] rounded-md bg-surface-2 px-2.5 py-1.5 text-[12px] leading-[1.5] text-fg">{typed}{t < T.ask - 8 && <span className="ml-px inline-block h-3 w-px translate-y-0.5 bg-fg" />}</p>
+          {lines > 0 && (
+            <div>
+              <p className="font-mono text-[11px] text-fg"><span className="mr-1.5 text-[8px] text-accent">●</span>Write strategy.py</p>
+              <pre className="mt-1 overflow-hidden rounded-[4px] bg-code-bg px-2 py-1.5 font-mono text-[9.5px] leading-[1.6] text-fg-soft">{CODE.slice(0, lines).join("\n")}</pre>
+            </div>
+          )}
+          {shown >= N && (
+            <p className="font-mono text-[11px] text-fg"><span className="mr-1.5 text-[8px] text-accent">●</span>Backtest <span className="text-muted">356 trades · </span><span className="text-accent">+0.264R</span><span className="text-muted"> each · Sharpe 0.75</span></p>
+          )}
+          {gates > 0 && (
+            <div>
+              <p className="font-mono text-[11px] text-fg"><span className={`mr-1.5 text-[8px] ${done ? "text-danger" : "text-warn"}`}>●</span>Gauntlet <span className="text-muted">{gates}/10</span></p>
+              <p className="mt-1 flex flex-wrap gap-x-1.5 gap-y-0.5 font-mono text-[11px]">
+                {GATES.slice(0, gates).map(([k, s]) => <span key={k} title={k} className={s === "pass" ? "text-accent" : s === "warn" ? "text-warn" : "text-danger"}>{s === "pass" ? "✓" : s === "warn" ? "!" : "✕"}</span>)}
+              </p>
+              {done && <p className="mt-1.5 text-[12.5px] font-semibold text-danger">Killed by Deflated Sharpe <span className="font-normal text-muted">after 19 configurations tried.</span></p>}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

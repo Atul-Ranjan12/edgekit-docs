@@ -37,6 +37,23 @@ components/             CodeBlock, ChartFigure, prose primitives, TopNav, Search
 lib/                    nav.ts (navigation tree), shiki.ts (highlighter)
 ```
 
+## Playground
+
+`/playground` runs the edgekit library in the browser through Pyodide, in a sandboxed worker. It has no backend.
+It is chat-first: an agent on the user's own API key writes, backtests, replays and stress-tests a strategy, and every
+step is a card in the conversation. The workspace is nine dockable panels (chat, code, chart, results, trades, gauntlet,
+Monte Carlo, parameters, notebook). The gauntlet has ten gates and the most recent year of data stays sealed.
+
+```
+app/playground/           route
+components/playground/    UI
+lib/playground/           data, storage, engine pool, gauntlet, LLM providers, agent
+public/playground/        Python worker + edgekit.zip (built from ../edgekit)
+```
+
+After changing edgekit, rebuild the bundle: `python3 scripts/sync_playground.py`.
+The worker's Content-Security-Policy is set in `next.config.ts`; a host that ignores Next headers must set it itself.
+
 ## Design
 
 - Theme-aware (light/dark) via a class toggled on `<html>`, no flash on load.

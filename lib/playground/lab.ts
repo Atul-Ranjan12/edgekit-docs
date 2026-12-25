@@ -1,0 +1,798 @@
+import { useSyncExternalStore } from "react";
+import { loadBinance, parseCsv, PEERS, sealIndex, slice, TIMEFRAMES } from "./data";
+import { db } from "./db";
+import { Engine, PyError, type Bars, type EngineStatus } from "./engine";
+import { runGauntlet } from "./gauntlet";
+import { chat, partialString, PROVIDERS, type Conn, type Model, type ProviderId } from "./llm";
+import { SYSTEM, TOOLS } from "./prompt";
+import { TEMPLATES } from "./templates";
+import { monteCarlo } from "./mc";
+import { excursion } from "./ta";
+import type { Backtest, Cost, Dataset, Gate, Holdout, Market, Params, Run, Strategy, ToolCall, Trade, Turn, Version } from "./types";
+import { errText, fmt, hash, isAbort, uid } from "./util";
+
+export const COSTS: Record<string, { label: string; cost: Cost; note: string }> = {
+  perp: { label: "Perp taker", cost: { spread_rt: 0.0012, swap_day: 0.0003 }, note: "5 bps a side, 2 bps slippage, funding of 1 bp every 8 hours" },
+  spot: { label: "Spot taker", cost: { spread_rt: 0.0022, swap_day: 0 }, note: "10 bps a side and 2 bps slippage, no funding" },
+  cfd: { label: "CFD", cost: { spread_rt: 0.0012, swap_day: 0.0002 }, note: "12 bps round trip and 2 bps a day" },
+};
+
+export type Settings = {
+  key: "settings"; sealDate: number; perms: number; budget: number; costName: string; customCost: Cost;
+  market: Market; strategyId?: string; chatId?: string;
+};
+type Chat = { id: string; at: number; title: string; turns: Turn[]; tokens: { input: number; output: number } };
+type Busy = { kind: "backtest" | "gauntlet" | "holdout" | "sweep"; label: string } | null;
+
+// ---- the workspace: nine panels in up to four groups, two per column ---------
+export type PanelId = "chart" | "chat" | "code" | "results" | "trades" | "gauntlet" | "montecarlo" | "params" | "notebook";
+export type Slot = "a" | "b" | "c" | "d"; // a over b on the left, c over d on the right
+export type Layout = { slots: Record<Slot, PanelId[]>; active: Record<Slot, PanelId | null>; max: Slot | null };
+export const PANELS: Record<PanelId, { title: string; home: Slot }> = {
+  chart: { title: "Chart", home: "a" }, chat: { title: "Chat", home: "c" }, code: { title: "Code", home: "c" },
+  results: { title: "Results", home: "b" }, trades: { title: "Trades", home: "b" }, gauntlet: { title: "Gauntlet", home: "b" },
+  montecarlo: { title: "Monte Carlo", home: "b" }, params: { title: "Parameters", home: "b" }, notebook: { title: "Notebook", home: "b" },
+};
+const LAYOUT = "playground-layout-v1";
+export const defaultLayout = (): Layout => ({
+  slots: { a: ["chart"], b: ["results", "trades", "gauntlet", "montecarlo", "params", "notebook"], c: ["chat", "code"], d: [] },
+  active: { a: "chart", b: "results", c: "chat", d: null }, max: null,
+});
+function readLayout(): Layout {
+  try {
+    const l = JSON.parse(localStorage.getItem(LAYOUT) ?? "") as Layout, seen = new Set<string>();
+    for (const s of ["a", "b", "c", "d"] as Slot[]) {
+      l.slots[s] = l.slots[s].filter((p) => PANELS[p] && !seen.has(p) && seen.add(p));
+      if (!l.slots[s].includes(l.active[s]!)) l.active[s] = l.slots[s][0] ?? null;
+    }
+    return { ...l, max: null };
+  } catch { return defaultLayout(); }
+}
+
+export type SweepRow = { value: number; sharpe: number; ev: number; total: number; n: number; error?: string };
+export type Sweep = { id: string; at: number; symbol: string; tf: string; strategyId: string; fingerprint: string; param: string; rows: SweepRow[] };
+export type Live = { text: string; status: string; tool: string; json?: string } | null;
+
+export type State = {
+  ready: boolean; engine: EngineStatus; settings: Settings;
+  strategies: Strategy[]; versions: Version[]; runs: Run[]; current: Strategy | null; code: string;
+  data: Dataset | null; dev: Bars | null; sealAt: number; loading: number | null; dataError: string;
+  run: Run | null; gates: Gate[] | null; busy: Busy; error: { message: string; line: number | null } | null;
+  chats: Chat[]; chat: Chat; live: Live; liveCode: string | null; agentBusy: boolean; agentError: string;
+  conn: Conn | null; models: Model[]; focus: { from: number; to: number; n: number } | null;
+  sel: number | null; replayAsk: number; reportFor: string | null; layout: Layout; sweeps: Sweep[];
+};
+
+const newChat = (): Chat => ({ id: uid(), at: Date.now(), title: "", turns: [], tokens: { input: 0, output: 0 } });
+const DAY = 86_400_000;
+const defaults = (): Settings => ({
+  key: "settings", sealDate: Math.floor(Date.now() / DAY) * DAY - 365 * DAY, perms: 200, budget: 8,
+  costName: "perp", customCost: { spread_rt: 0.0012, swap_day: 0.0003 },
+  market: { source: "binance", symbol: "BTCUSDT", tf: "4h", since: Date.UTC(2018, 0, 1) },
+});
+
+const KEYS = "edgekit-playground-llm"; // web storage only: Python workers cannot read it and exports never include it
+export type SavedKeys = { conn: Conn | null; keys: Partial<Record<ProviderId, string>>; bases: Partial<Record<ProviderId, string>> };
+export function readKeys(): SavedKeys & { remembered: boolean } {
+  const l = localStorage.getItem(KEYS), s = sessionStorage.getItem(KEYS);
+  const empty: SavedKeys = { conn: null, keys: {}, bases: {} };
+  try { return { ...empty, ...JSON.parse(l ?? s ?? "{}"), remembered: !!l }; } catch { return { ...empty, remembered: false }; }
+}
+
+export class Lab {
+  state: State = {
+    ready: false, engine: { state: "loading", msg: "Starting" }, settings: defaults(), strategies: [], versions: [], runs: [],
+    current: null, code: "", data: null, dev: null, sealAt: 0, loading: null, dataError: "", run: null, gates: null, busy: null,
+    error: null, chats: [], chat: newChat(), live: null, liveCode: null, agentBusy: false, agentError: "",
+    conn: null, models: [], focus: null, sel: null, replayAsk: 0, reportFor: null, layout: defaultLayout(), sweeps: [],
+  };
+  private subs = new Set<() => void>();
+  private engine!: Engine;
+  private loadCtl: AbortController | null = null;
+  private agentCtl: AbortController | null = null;
+  private saveTimer: ReturnType<typeof setTimeout> | undefined;
+  private agentSaw = "";
+  private started = false;
+
+  subscribe = (f: () => void) => { this.subs.add(f); return () => { this.subs.delete(f); }; };
+  get = () => this.state;
+  set(p: Partial<State>) { this.state = { ...this.state, ...p }; this.subs.forEach((f) => f()); }
+
+  // ---- lifecycle -----------------------------------------------------------
+  async start() {
+    if (this.started) return;
+    this.started = true;
+    this.engine = new Engine((engine) => this.set({ engine }));
+    this.engine.warm(1);
+    navigator.storage?.persist?.().catch(() => {}); // ask the browser not to evict the notebook
+    const [saved, strategies, versions, runs, chats] = await Promise.all([
+      db.get<Settings>("meta", "settings"), db.all<Strategy>("strategies"), db.all<Version>("versions"), db.all<Run>("runs"), db.all<Chat>("chats"),
+    ]);
+    const settings = { ...defaults(), ...saved };
+    if (!saved) await db.put("meta", settings);
+    strategies.sort((a, b) => b.updatedAt - a.updatedAt);
+    runs.sort((a, b) => b.at - a.at);
+    chats.sort((a, b) => b.at - a.at);
+    const { conn } = readKeys();
+    const sweeps = (await db.get<{ key: string; items: Sweep[] }>("meta", "sweeps"))?.items ?? [];
+    this.set({ settings, strategies, versions, runs, chats, chat: chats.find((c) => c.id === settings.chatId) ?? newChat(), conn, layout: readLayout(), sweeps, ready: true });
+    const shared = await this.fromLink();
+    const cur = strategies.find((s) => s.id === settings.strategyId) ?? strategies[0];
+    if (shared) { /* the linked strategy is already open */ } else if (cur) this.selectStrategy(cur.id); else await this.newStrategy("sma");
+    if (settings.market.source === "csv") {
+      const ds = (await db.all<Dataset>("datasets")).find((d) => d.source === "csv" && d.symbol === settings.market.symbol);
+      if (ds) { this.useData(ds); return; }
+      this.saveSettings({ market: defaults().market });
+    }
+    await this.loadMarket();
+  }
+
+  saveSettings(p: Partial<Settings>) {
+    const settings = { ...this.state.settings, ...p };
+    this.set({ settings });
+    void db.put("meta", settings);
+  }
+
+  get cost(): Cost { const s = this.state.settings; return COSTS[s.costName]?.cost ?? s.customCost; }
+  get costLabel() { return COSTS[this.state.settings.costName]?.label ?? "Custom"; }
+
+  // ---- data ----------------------------------------------------------------
+  async setMarket(p: Partial<Market>) {
+    const market: Market = { ...this.state.settings.market, source: "binance", ...p };
+    if (this.state.settings.market.source === "csv" && !p.symbol) market.symbol = "BTCUSDT";
+    if (!TIMEFRAMES[market.tf]) market.tf = "4h";
+    this.saveSettings({ market });
+    return this.loadMarket();
+  }
+
+  async loadMarket(): Promise<boolean> {
+    this.loadCtl?.abort();
+    const ctl = (this.loadCtl = new AbortController());
+    this.set({ loading: 0, dataError: "" });
+    try {
+      const ds = await loadBinance(this.state.settings.market, (p) => { if (!ctl.signal.aborted) this.set({ loading: p }); }, ctl.signal);
+      if (ctl.signal.aborted) return false;
+      if (ds.t.length < 400) throw new Error(`Only ${ds.t.length} bars. Pick an earlier start date or a shorter timeframe.`);
+      this.useData(ds);
+      return true;
+    } catch (e) {
+      if (!ctl.signal.aborted) this.set({ loading: null, dataError: errText(e) });
+      return false;
+    }
+  }
+
+  private useData(ds: Dataset) {
+    const i = sealIndex(ds, this.state.settings.sealDate);
+    const dev = slice(ds, 0, i);
+    this.set({ data: ds, dev: { key: `${ds.key}:${ds.hash}:${i}`, ds: dev }, sealAt: ds.t[i] ?? 0, loading: null, dataError: "", run: null, gates: null, focus: null, sel: null });
+  }
+
+  async loadCsv(file: File) {
+    this.loadCtl?.abort();
+    try {
+      const ds = parseCsv(await file.text(), file.name);
+      await db.put("datasets", ds);
+      this.saveSettings({ market: { source: "csv", symbol: ds.symbol, tf: ds.tf, since: ds.t[0] } });
+      this.useData(ds);
+    } catch (e) { this.set({ loading: null, dataError: errText(e) }); }
+  }
+
+  // ---- strategies ----------------------------------------------------------
+  private putStrategy(s: Strategy) {
+    const strategies = [s, ...this.state.strategies.filter((x) => x.id !== s.id)].sort((a, b) => b.updatedAt - a.updatedAt);
+    this.set({ strategies, current: this.state.current?.id === s.id ? s : this.state.current });
+    void db.put("strategies", s);
+  }
+
+  async newStrategy(template = "blank", name?: string, code?: string) {
+    this.flush();
+    const t = TEMPLATES.find((x) => x.id === template) ?? TEMPLATES[0];
+    const s: Strategy = { id: uid(), name: name ?? t.name, createdAt: Date.now(), updatedAt: Date.now(), draft: code ?? t.code };
+    this.putStrategy(s);
+    this.selectStrategy(s.id);
+    return s;
+  }
+
+  selectStrategy(id: string) {
+    this.flush();
+    const s = this.state.strategies.find((x) => x.id === id);
+    if (!s) return;
+    this.set({ current: s, code: s.draft, error: null, run: null, gates: null, focus: null, sel: null });
+    this.saveSettings({ strategyId: id });
+  }
+
+  rename(name: string) {
+    const s = this.state.current;
+    if (s && name.trim() && name.trim() !== s.name) this.putStrategy({ ...s, name: name.trim().slice(0, 80) });
+  }
+
+  setCode(code: string) {
+    if (code === this.state.code) return;
+    this.set({ code, error: null });
+    clearTimeout(this.saveTimer);
+    this.saveTimer = setTimeout(() => this.flush(), 500);
+  }
+
+  flush() {
+    clearTimeout(this.saveTimer);
+    const { current, code } = this.state;
+    if (current && current.draft !== code) this.putStrategy({ ...current, draft: code, updatedAt: Date.now() });
+  }
+
+  versionsOf(id: string) { return this.state.versions.filter((v) => v.strategyId === id).sort((a, b) => b.n - a.n); }
+
+  /** Every test pins an immutable copy of the code it ran. */
+  private pin(author: "you" | "agent", note?: string): Version {
+    this.flush();
+    const { current, code } = this.state;
+    const h = hash(code.trim());
+    const mine = this.versionsOf(current!.id);
+    const old = mine.find((v) => v.hash === h);
+    if (old) return old;
+    const v: Version = { id: uid(), strategyId: current!.id, n: (mine[0]?.n ?? 0) + 1, code, hash: h, at: Date.now(), author, note };
+    this.set({ versions: [...this.state.versions, v] });
+    void db.put("versions", v);
+    return v;
+  }
+
+  // ---- the ledger ----------------------------------------------------------
+  /** Every distinct configuration ever tried on this symbol, sweeps included. */
+  ledger(symbol = this.state.data?.symbol ?? "", exceptSweepOf = "") {
+    const seen = new Map<string, number>();
+    const swept = new Map<string, number[]>(); // by fingerprint, so repeating a gauntlet does not count its neighbours twice
+    let opened = 0;
+    for (const r of this.state.runs) {
+      if (r.market.symbol !== symbol) continue;
+      if (r.kind === "holdout") opened++;
+      seen.set(r.fingerprint, r.backtest.stats.sharpe);
+      if (r.sweepSharpes && r.fingerprint !== exceptSweepOf) swept.set(r.fingerprint, r.sweepSharpes);
+    }
+    const manual = new Map<string, number>(); // parameter sweeps from the Parameters panel, one entry per distinct value
+    for (const s of this.state.sweeps) if (s.symbol === symbol) for (const r of s.rows) manual.set(`${s.fingerprint}|${s.param}|${r.value}`, r.sharpe);
+    const sweeps = [...[...swept.values()].flat(), ...manual.values()];
+    return { fingerprints: seen, trials: seen.size + sweeps.length, sharpes: [...seen.values(), ...sweeps], opened };
+  }
+
+  private async record(r: Omit<Run, "id" | "at">, patch: Partial<State> = {}) {
+    const run: Run = { ...r, id: uid(), at: Date.now() };
+    this.set({ runs: [run, ...this.state.runs], run, focus: null, sel: null, ...patch });
+    await this.persist(run);
+    return run;
+  }
+  private persist(run: Run) { return db.put("runs", { ...run, backtest: { ...run.backtest, overlays: undefined } }); }
+
+  attachChart(id: string, chart: string) {
+    const r = this.state.runs.find((x) => x.id === id);
+    if (!r || r.chart) return;
+    const run = { ...r, chart };
+    this.set({ runs: this.state.runs.map((x) => (x.id === id ? run : x)), run: this.state.run?.id === id ? run : this.state.run });
+    void this.persist(run);
+  }
+
+  private frame(by: "you" | "agent", note?: string) {
+    const { dev, data, sealAt, current } = this.state;
+    if (!dev || !data || !current) throw new Error("Load a market first.");
+    const v = this.pin(by, note), cost = this.cost, d = dev.ds;
+    return {
+      strategyId: current.id, strategyName: current.name, versionId: v.id, versionN: v.n, by, note, cost, costName: this.costLabel,
+      market: { symbol: d.symbol, tf: d.tf, source: d.source, from: d.t[0], to: d.t[d.t.length - 1], sealedFrom: sealAt, bars: d.t.length, hash: d.hash },
+      fingerprint: hash([v.hash, d.symbol, d.tf].join("|")), params: {} as Params, code: v.code, dev,
+    };
+  }
+
+  private fail(e: unknown) {
+    this.set({ busy: null, gates: null, error: isAbort(e) ? null : { message: errText(e), line: e instanceof PyError ? e.line : null } });
+  }
+
+  async backtest(by: "you" | "agent" = "you", note?: string): Promise<Run | null> {
+    if (this.state.busy) return null;
+    this.set({ busy: { kind: "backtest", label: "Running backtest" }, error: null, gates: null });
+    if (!this.visible("trades") && !this.visible("montecarlo") && !this.visible("params")) this.reveal("results");
+    try {
+      const { code, dev, ...f } = this.frame(by, note);
+      const args = { code, cost: f.cost };
+      const bt = await this.engine.call<Backtest>("backtest", args, dev);
+      this.set({ busy: { kind: "backtest", label: "Checking for look-ahead" } });
+      const audit = await this.engine.call<Gate>("audit", args, dev);
+      const l = this.ledger(f.market.symbol);
+      return await this.record({
+        ...f, kind: "backtest", params: bt.params, backtest: bt, audit,
+        trials: l.trials + (l.fingerprints.has(f.fingerprint) ? 0 : 1),
+      }, { busy: null });
+    } catch (e) { this.fail(e); return null; }
+  }
+
+  async gauntlet(by: "you" | "agent" = "you"): Promise<Run | null> {
+    if (this.state.busy) return null;
+    this.set({ busy: { kind: "gauntlet", label: "Running the gauntlet" }, error: null });
+    this.reveal("gauntlet");
+    try {
+      const { code, dev, ...f } = this.frame(by);
+      const l = this.ledger(f.market.symbol, f.fingerprint);
+      const prior = l.trials + (l.fingerprints.has(f.fingerprint) ? 0 : 1);
+      const out = await runGauntlet(this.engine, {
+        code, params: {}, cost: f.cost, dev, perms: this.state.settings.perms, priorTrials: prior, priorSharpes: l.sharpes,
+        peers: () => this.peers(dev.ds),
+      }, (gates) => this.set({ gates }));
+      return await this.record({
+        ...f, kind: "gauntlet", params: out.backtest.params, backtest: out.backtest, audit: out.gates[0], gates: out.gates,
+        verdict: out.verdict, sweepSharpes: out.sweepSharpes, trials: prior + out.sweepSharpes.length,
+      }, { busy: null, gates: null });
+    } catch (e) { this.fail(e); return null; }
+  }
+
+  private async peers(d: Dataset): Promise<Bars[]> {
+    if (d.source !== "binance") return [];
+    const out = await Promise.all(PEERS.filter((s) => s !== d.symbol).slice(0, 4).map(async (symbol) => {
+      try {
+        const ds = await loadBinance({ source: "binance", symbol, tf: d.tf, since: this.state.settings.market.since });
+        const i = sealIndex(ds, this.state.settings.sealDate);
+        return i > 600 ? { key: `${ds.key}:${ds.hash}:${i}`, ds: slice(ds, 0, i) } : null;
+      } catch { return null; } // a missing peer is not a reason to stop the run
+    }));
+    return out.filter((x) => x !== null);
+  }
+
+  /** The gauntlet run that entitles the current code to a look at sealed data. */
+  eligible(): Run | null {
+    const { current, code, runs, dev } = this.state;
+    if (!current || !dev) return null;
+    const fp = hash([hash(code.trim()), dev.ds.symbol, dev.ds.tf].join("|"));
+    return runs.find((r) => r.kind === "gauntlet" && r.strategyId === current.id && r.fingerprint === fp) ?? null;
+  }
+
+  /** People only. There is deliberately no tool for this. */
+  async openSealed() {
+    const g = this.eligible(), { data, busy, sealAt } = this.state;
+    if (!g || !data || busy || g.verdict?.verdict === "killed") return;
+    this.set({ busy: { kind: "holdout", label: "Opening sealed data" }, error: null });
+    this.reveal("gauntlet");
+    try {
+      const { code, dev, ...f } = this.frame("you");
+      const h = await this.engine.call<Holdout>("holdout", { code, cost: f.cost, split_ms: sealAt }, { key: `${dev.key}:full`, ds: data });
+      await this.record({ ...f, kind: "holdout", params: g.params, backtest: g.backtest, audit: g.audit, gates: g.gates, verdict: g.verdict, holdout: h, trials: g.trials, chart: g.chart }, { busy: null });
+    } catch (e) { this.fail(e); }
+  }
+
+  stop() { this.engine.cancel(); }
+
+  showRun(id: string) {
+    const run = this.state.runs.find((r) => r.id === id);
+    if (!run) return;
+    this.set({ run, gates: null, focus: null, sel: null });
+    this.reveal(run.gates ? "gauntlet" : "results");
+  }
+
+  // ---- the workspace -------------------------------------------------------
+  private setLayout(layout: Layout) { this.set({ layout }); localStorage.setItem(LAYOUT, JSON.stringify(layout)); }
+  slotOf(id: PanelId): Slot | null { const l = this.state.layout; return (Object.keys(l.slots) as Slot[]).find((s) => l.slots[s].includes(id)) ?? null; }
+  visible(id: PanelId) { const s = this.slotOf(id), l = this.state.layout; return !!s && l.active[s] === id && (l.max === null || l.max === s); }
+
+  /** Bring a panel to the front, reopening it where it lives if it was closed. */
+  reveal(id: PanelId) {
+    const l = this.state.layout, s = this.slotOf(id) ?? PANELS[id].home;
+    if (this.visible(id)) return;
+    this.setLayout({
+      slots: { ...l.slots, [s]: l.slots[s].includes(id) ? l.slots[s] : [...l.slots[s], id] },
+      active: { ...l.active, [s]: id }, max: l.max && l.max !== s ? null : l.max,
+    });
+  }
+
+  /** Drop a panel into a group, in front of another panel or at the end. */
+  movePanel(id: PanelId, to: Slot, before?: PanelId) {
+    const l = this.state.layout, from = this.slotOf(id);
+    const slots = { ...l.slots }, active = { ...l.active };
+    if (from) { slots[from] = slots[from].filter((p) => p !== id); if (active[from] === id) active[from] = slots[from][0] ?? null; }
+    const at = before ? slots[to].indexOf(before) : -1;
+    slots[to] = at < 0 ? [...slots[to].filter((p) => p !== id), id] : [...slots[to].slice(0, at), id, ...slots[to].slice(at)];
+    active[to] = id;
+    this.setLayout({ slots, active, max: null });
+  }
+
+  closePanel(id: PanelId) {
+    const l = this.state.layout, s = this.slotOf(id);
+    if (!s) return;
+    const rest = l.slots[s].filter((p) => p !== id);
+    this.setLayout({ slots: { ...l.slots, [s]: rest }, active: { ...l.active, [s]: l.active[s] === id ? rest[0] ?? null : l.active[s] }, max: l.max === s && !rest.length ? null : l.max });
+  }
+
+  maximize(s: Slot | null) { this.setLayout({ ...this.state.layout, max: this.state.layout.max === s ? null : s }); }
+  resetLayout() { this.setLayout(defaultLayout()); }
+  setPane(id: "chat" | "code") { this.reveal(id); }
+
+  // ---- parameters ----------------------------------------------------------
+  /** Load the code without running it: the class name and its tunable defaults. */
+  checkCode(code: string) { return this.engine.call<{ name: string; params: Params }>("check", { code }); }
+
+  /** Rewrite one default in the strategy's __init__, so the code stays the single record of what was run. */
+  setParam(name: string, value: number): boolean {
+    const code = this.state.code, m = /def\s+__init__\s*\(([\s\S]*?)\)\s*:/.exec(code);
+    if (!m || !/^[A-Za-z_]\w*$/.test(name) || !Number.isFinite(value)) return false;
+    let hit = false;
+    const sig = m[1].replace(new RegExp(`(\\b${name}\\s*=\\s*)-?\\d[\\d_]*\\.?\\d*(?:e[+-]?\\d+)?`), (_, a: string) => { hit = true; return a + String(value); });
+    if (!hit) return false;
+    this.setCode(code.slice(0, m.index) + m[0].replace(m[1], () => sig) + code.slice(m.index + m[0].length));
+    return true;
+  }
+
+  /** Try one parameter at several values. Every value is a configuration, and is counted as one. */
+  async sweep(param: string, values: number[], by: "you" | "agent" = "you"): Promise<Sweep | null> {
+    if (this.state.busy) return null;
+    this.set({ busy: { kind: "sweep", label: `Sweeping ${param}` }, error: null });
+    try {
+      const { code, dev, ...f } = this.frame(by, `Sweep of ${param}`);
+      this.engine.warm(this.engine.size);
+      const rows = await Promise.all(values.map(async (value) => {
+        const r = await this.engine.call<Omit<SweepRow, "value">>("sweep", { code, params: { [param]: value }, cost: f.cost }, dev);
+        return { value, sharpe: r.sharpe, ev: r.ev, total: r.total, n: r.n, error: r.error };
+      }));
+      const sweep: Sweep = { id: uid(), at: Date.now(), symbol: f.market.symbol, tf: f.market.tf, strategyId: f.strategyId, fingerprint: f.fingerprint, param, rows };
+      const sweeps = [sweep, ...this.state.sweeps].slice(0, 200);
+      this.set({ sweeps, busy: null });
+      void db.put("meta", { key: "sweeps", items: sweeps });
+      return sweep;
+    } catch (e) { this.fail(e); return null; }
+  }
+
+  // ---- sharing -------------------------------------------------------------
+  /** A link that carries the code in its fragment. Fragments are never sent to a server. */
+  shareLink() {
+    const bytes = new TextEncoder().encode(JSON.stringify({ n: this.state.current?.name ?? "Shared strategy", c: this.state.code }));
+    let s = "";
+    bytes.forEach((b) => { s += String.fromCharCode(b); });
+    return `${location.origin}${location.pathname}#s=${btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")}`;
+  }
+
+  private async fromLink(): Promise<boolean> {
+    const m = /^#s=([\w-]+)$/.exec(location.hash);
+    if (!m) return false;
+    history.replaceState(null, "", location.pathname);
+    try {
+      const raw = atob(m[1].replace(/-/g, "+").replace(/_/g, "/"));
+      const j = JSON.parse(new TextDecoder().decode(Uint8Array.from(raw, (ch) => ch.charCodeAt(0)))) as { n?: unknown; c?: unknown };
+      if (typeof j.c !== "string" || j.c.length > 60_000) return false;
+      await this.newStrategy("blank", String(j.n ?? "Shared strategy").slice(0, 80), j.c);
+      this.reveal("code");
+      return true;
+    } catch { return false; }
+  }
+
+  // ---- what the chart and the chat share -----------------------------------
+  /** Select one trade of the open run: the chart zooms to it and shows its card. */
+  selectTrade(i: number | null) {
+    const t = i === null ? undefined : this.state.run?.backtest.trades[i];
+    this.set(t ? { sel: i, focus: { from: t.ei, to: t.xi, n: i! } } : { sel: null });
+  }
+
+  /** Replay a run bar by bar on the chart. */
+  watch(id?: string) {
+    if (id && this.state.run?.id !== id) this.showRun(id);
+    if (this.state.run) this.set({ replayAsk: this.state.replayAsk + 1, sel: null });
+  }
+
+  report(id: string | null) { this.set({ reportFor: id }); }
+
+  /** Put the code of an old run back in the editor. Nothing is lost: the draft it replaces is pinned first. */
+  restore(id: string) {
+    const run = this.state.runs.find((r) => r.id === id), v = this.state.versions.find((x) => x.id === run?.versionId);
+    if (!run || !v) return;
+    if (this.state.current?.id !== run.strategyId) this.selectStrategy(run.strategyId);
+    this.pin("you", "Saved before restoring");
+    this.setCode(v.code);
+    this.flush();
+    this.showRun(id);
+  }
+
+  // ---- notebook export -----------------------------------------------------
+  exportAll() {
+    this.flush();
+    const { strategies, versions, runs, chats, settings } = this.state;
+    return JSON.stringify({ format: "edgekit-playground", version: 1, exportedAt: new Date().toISOString(), settings, strategies, versions, chats,
+      runs: runs.map((r) => ({ ...r, backtest: { ...r.backtest, overlays: undefined } })) });
+  }
+
+  async importAll(text: string) {
+    const j = JSON.parse(text);
+    if (j?.format !== "edgekit-playground") throw new Error("That is not a playground export.");
+    const merge = async <T extends { id: string }>(store: "strategies" | "versions" | "runs" | "chats", mine: T[], theirs: unknown) => {
+      const have = new Set(mine.map((x) => x.id));
+      const add = (Array.isArray(theirs) ? theirs : []).filter((x): x is T => typeof x?.id === "string" && !have.has(x.id));
+      for (const x of add) await db.put(store, x);
+      return [...mine, ...add];
+    };
+    const s = this.state;
+    this.set({
+      strategies: await merge("strategies", s.strategies, j.strategies), versions: await merge("versions", s.versions, j.versions),
+      runs: (await merge("runs", s.runs, j.runs)).sort((a, b) => b.at - a.at), chats: await merge("chats", s.chats, j.chats),
+    });
+  }
+
+  // ---- the agent -----------------------------------------------------------
+  connect(conn: Conn | null, models: Model[]) { this.set({ conn, models, agentError: "" }); }
+
+  private saveChat(c: Chat) {
+    this.set({ chat: c, chats: [c, ...this.state.chats.filter((x) => x.id !== c.id)] });
+    void db.put("chats", c);
+  }
+  private push(...turns: Turn[]) { const c = this.state.chat; this.saveChat({ ...c, turns: [...c.turns, ...turns], at: Date.now() }); }
+
+  openChat(id: string | null) {
+    if (this.state.agentBusy) return;
+    const c = (id && this.state.chats.find((x) => x.id === id)) || newChat();
+    this.agentSaw = "";
+    this.set({ chat: c, agentError: "" });
+    this.saveSettings({ chatId: c.id });
+  }
+
+  private context(): string {
+    const { dev, current, code, settings, sealAt } = this.state;
+    if (!dev || !current) return "";
+    const d = dev.ds, l = this.ledger(d.symbol);
+    const seen = hash(code.trim()) === this.agentSaw;
+    this.agentSaw = hash(code.trim());
+    return [
+      "<lab_state>",
+      `Market: ${d.symbol} ${d.tf}, ${d.t.length} development bars from ${fmt.day(d.t[0])} to ${fmt.day(d.t[d.t.length - 1])}. Sealed from ${fmt.day(sealAt)}.`,
+      `Costs: ${this.costLabel}, ${(this.cost.spread_rt * 1e4).toFixed(1)} bps round trip plus ${(this.cost.swap_day * 1e4).toFixed(1)} bps a day.`,
+      `Configurations already counted on ${d.symbol}: ${l.trials}. Budget: ${settings.budget} backtests per hypothesis.`,
+      `Current strategy: "${current.name}". Hypothesis: ${current.hypothesis ? current.hypothesis.idea : "none registered"}.`,
+      seen ? "The editor code is unchanged since you last saw it." : `Editor code:\n${code}`,
+      "</lab_state>",
+    ].join("\n");
+  }
+
+  stopAgent() { this.agentCtl?.abort(); if (this.state.busy) this.stop(); }
+
+  async send(text: string) {
+    const { conn, agentBusy } = this.state;
+    if (!conn || agentBusy || !text.trim()) return;
+    const ctl = (this.agentCtl = new AbortController());
+    if (!this.state.chat.title) this.saveChat({ ...this.state.chat, title: text.trim().slice(0, 60) });
+    this.saveSettings({ chatId: this.state.chat.id });
+    this.push({ role: "user", text: text.trim(), context: this.context() });
+    this.set({ agentBusy: true, agentError: "" });
+    let said = "";
+    try {
+      for (let step = 0; step < 40; step++) {
+        said = "";
+        this.set({ live: { text: "", status: "Thinking", tool: "" } });
+        const model = this.state.models.find((m) => m.id === conn.model);
+        const reply = await chat(conn, model, SYSTEM, TOOLS, this.state.chat.turns, {
+          onText: (t) => { said += t; this.set({ live: { text: said, status: "", tool: "" } }); },
+          onStatus: (status) => this.set({ live: { ...this.state.live!, status } }),
+          onToolInput: (tool, json) => {
+            const code = tool === "write_strategy" ? partialString(json, "code") : null;            this.set({ live: { ...this.state.live!, status: "", tool, json }, ...(code ? { liveCode: code } : {}) });
+          },
+        }, ctl.signal);
+        said = "";
+        const c = this.state.chat;
+        this.set({ live: null, liveCode: null, chat: { ...c, tokens: { input: c.tokens.input + reply.usage.input, output: c.tokens.output + reply.usage.output } } });
+        if (reply.stop === "refused") throw new Error(`${PROVIDERS[conn.provider].label} declined to answer that. Try rephrasing, or switch model.`);
+        if (!reply.calls.length && !reply.text) throw new Error("The model returned an empty reply. Try again or switch model.");
+        this.push({ role: "assistant", text: reply.text, calls: reply.calls, raw: reply.raw });
+        if (!reply.calls.length) return;
+        const results: Extract<Turn, { role: "tool" }>["results"] = [];
+        for (const call of reply.calls) {
+          let content: string, isError = false, runId: string | undefined;
+          if (ctl.signal.aborted) { content = "Stopped by the person."; isError = true; }
+          else if (reply.stop === "length") { content = "The reply hit the output limit, so this call was not run. Send a shorter version."; isError = true; }
+          else {
+            this.set({ live: { text: "", status: "", tool: call.name } });
+            try {
+              const before = this.state.runs[0]?.id;
+              content = await this.tool(call);
+              const made = this.state.runs[0];
+              if (made && made.id !== before && (call.name === "run_backtest" || call.name === "run_gauntlet")) runId = made.id;
+            } catch (e) { content = `Error: ${errText(e)}`; isError = true; }
+          }
+          results.push({ id: call.id, name: call.name, content, isError, runId });
+        }
+        this.push({ role: "tool", results });
+        if (ctl.signal.aborted) return;
+      }
+      throw new Error("Paused after 40 steps. Send a message to continue.");
+    } catch (e) {
+      if (said) this.push({ role: "assistant", text: said, calls: [] });
+      if (!isAbort(e) && !ctl.signal.aborted) this.set({ agentError: errText(e) });
+    } finally {
+      this.set({ agentBusy: false, live: null, liveCode: null });
+    }
+  }
+
+  private async tool(call: ToolCall): Promise<string> {
+    const def = TOOLS.find((t) => t.name === call.name);
+    if (!def) throw new Error(`There is no tool called ${call.name}.`);
+    if ("INVALID_JSON" in call.input) throw new Error("The arguments were not valid JSON.");
+    for (const k of def.schema.required) if (typeof call.input[k] !== "string") throw new Error(`Missing text argument "${k}".`);
+    const a = call.input as Record<string, string>;
+    const cur = () => this.state.current!;
+    const needHypothesis = () => { if (!cur().hypothesis) throw new Error("Register a hypothesis with propose_hypothesis before testing."); };
+    const tried = () => new Set(this.state.runs.filter((r) => r.strategyId === cur().id && r.by === "agent").map((r) => r.fingerprint));
+    const withinBudget = () => { // repeating something already tested is free; anything new costs
+      const t = tried(), d = this.state.dev?.ds, max = this.state.settings.budget;
+      if (d && t.size >= max && !t.has(hash([hash(this.state.code.trim()), d.symbol, d.tf].join("|")))) {
+        throw new Error(`The budget of ${max} tested configurations for this hypothesis is spent. Go back to the best version you tested and run the gauntlet on it, or conclude.`);
+      }
+    };
+    const lastError = () => { const e = this.state.error; return new Error(e ? `${e.message}${e.line ? ` (line ${e.line})` : ""}` : "Stopped by the person."); };
+
+    switch (call.name) {
+      case "lab_notebook": return JSON.stringify(this.notebook());
+      case "market_anatomy":
+        if (!this.state.dev) throw new Error("No market is loaded.");
+        return JSON.stringify(await this.engine.call("anatomy", { cost: this.cost }, this.state.dev));
+      case "set_market": {
+        if (!/^[A-Z0-9]{5,20}$/.test(a.symbol) || !TIMEFRAMES[a.timeframe]) throw new Error("Unknown symbol or timeframe.");
+        if (!(await this.setMarket({ symbol: a.symbol, tf: a.timeframe }))) throw new Error(this.state.dataError || "The market did not load.");
+        const d = this.state.dev!.ds;
+        return `Loaded ${d.symbol} ${d.tf}: ${d.t.length} development bars from ${fmt.day(d.t[0])}. ${this.ledger().trials} configurations already counted on this symbol.`;
+      }
+      case "propose_hypothesis": {
+        const used = cur().hypothesis || this.versionsOf(cur().id).length;
+        if (used) await this.newStrategy("blank", a.name, this.state.code);
+        this.putStrategy({ ...cur(), name: a.name.slice(0, 80), updatedAt: Date.now(),
+          hypothesis: { idea: a.idea, mechanism: a.mechanism, prediction: a.prediction, kill: a.kill_criterion, parameters: a.parameters, at: Date.now() } });
+        return `Registered "${a.name}". You have ${this.state.settings.budget} backtests for it.`;
+      }
+      case "write_strategy":
+      case "edit_strategy": {
+        let code = a.code;
+        if (call.name === "edit_strategy") {
+          const n = this.state.code.split(a.old).length - 1;
+          if (!a.old || n !== 1) throw new Error(`The text to replace appears ${n} times. It must appear exactly once.`);
+          code = this.state.code.replace(a.old, () => a.new);
+        }
+        this.setCode(code);
+        this.flush();
+        this.agentSaw = hash(code.trim());
+        const r = await this.engine.call<{ name: string; params: Params }>("check", { code });
+        return `Loaded ${r.name}. Parameters: ${JSON.stringify(r.params)}.`;
+      }
+      case "run_backtest": {
+        needHypothesis();
+        withinBudget();
+        const r = await this.backtest("agent", a.note);
+        if (!r) throw lastError();
+        return JSON.stringify({ ...brief(r), backtests_left: Math.max(0, this.state.settings.budget - tried().size) });
+      }
+      case "run_gauntlet": {
+        needHypothesis();
+        withinBudget();
+        const r = await this.gauntlet("agent");
+        if (!r) throw lastError();
+        return JSON.stringify({ verdict: r.verdict!.verdict, headline: r.verdict!.headline, gates: r.gates!.map((g) => ({ gate: g.title, status: g.status, result: g.summary })), trials_counted: r.trials,
+          ...(r.verdict!.verdict === "killed" ? {} : { honest_forward: forward(r) }) });
+      }
+      case "inspect_trades": {
+        const run = this.state.run, d = this.state.dev?.ds;
+        if (!run || !run.backtest.trades.length) throw new Error("There is no run with trades open. Run a backtest first.");
+        this.reveal("trades");
+        return JSON.stringify(tradeDigest(run, d && run.market.hash === d.hash ? d : null, String(call.input.filter ?? "all"), String(call.input.sort ?? "time"), Number(call.input.limit) || 12));
+      }
+      case "show_on_chart": {
+        const run = this.state.run, d = this.state.dev?.ds;
+        if (!d) throw new Error("No market is loaded.");
+        if (call.input.trade != null && call.input.trade !== "") {
+          const n = Number(call.input.trade), t = run?.backtest.trades[n - 1];
+          if (!t) throw new Error(`There is no trade ${call.input.trade}. The open run has ${run?.backtest.trades.length ?? 0} trades, numbered from 1.`);
+          this.selectTrade(n - 1);
+          return `The chart is showing trade ${n}: ${t.dir > 0 ? "long" : "short"} from ${fmt.stamp(t.et)} to ${fmt.stamp(t.xt)}, ${fmt.r(t.r, 2)}.`;
+        }
+        const from = Date.parse(String(call.input.from ?? "")), to = Date.parse(String(call.input.to ?? call.input.from ?? ""));
+        if (!Number.isFinite(from)) throw new Error("Give a trade number, or a from date such as 2022-05-01.");
+        const at = (ms: number) => { let i = 0; while (i < d.t.length - 1 && d.t[i] < ms) i++; return i; };
+        const a = at(from), b = Math.max(at(Number.isFinite(to) ? to : from), a + 1);
+        this.set({ sel: null, focus: { from: a, to: b, n: -1 } });
+        return `The chart is showing ${fmt.day(d.t[a])} to ${fmt.day(d.t[b])}.`;
+      }
+      case "sweep_parameter": {
+        needHypothesis();
+        const values = [...new Set(String(call.input.values ?? "").split(/[,\s]+/).map(Number).filter((x) => Number.isFinite(x)))].slice(0, 8);
+        if (values.length < 3) throw new Error("Give 3 to 8 numeric values, separated by commas.");
+        this.reveal("params");
+        const s = await this.sweep(a.name, values, "agent");
+        if (!s) throw lastError();
+        return JSON.stringify({ parameter: s.param, rows: s.rows.map((r) => ({ value: r.value, trades: r.n, expectancy_r: Number(r.ev.toFixed(3)), sharpe: Number(r.sharpe.toFixed(2)), total_r: Number(r.total.toFixed(1)), error: r.error })),
+          configurations_counted_on_market: this.ledger().trials, reading: "A flat stretch of similar results is a plateau. A single tall value between poor neighbours is noise. Prefer the middle of a plateau to the best point." });
+      }
+      case "monte_carlo": {
+        const run = this.state.run;
+        if (!run || run.backtest.trades.length < 10) throw new Error("Monte Carlo needs a run with at least 10 trades.");
+        this.reveal("montecarlo");
+        const r = run.backtest.trades.map((t) => t.r), horizon = Math.max(20, Math.round(run.backtest.stats.per_year));
+        const sim = (haircut: number) => { const m = monteCarlo({ r, horizon, paths: 2000, block: 5, risk: 0.01, haircut, ddLimit: 0.1, target: 0.1 })!;
+          return { final_r_5th_to_95th: [m.final.p5, m.final.p50, m.final.p95].map((x) => Number(x.toFixed(1))), chance_of_a_losing_year: Number(m.lossProb.toFixed(2)),
+            drawdown_r_median_and_95th: [Number(m.ddR.p50.toFixed(1)), Number(m.ddR.p95.toFixed(1))], at_1pct_risk: { chance_of_10pct_drawdown_first: Number(m.breach.toFixed(2)), chance_of_plus_10pct_first: Number(m.pass.toFixed(2)) } }; };
+        return JSON.stringify({ horizon_trades: horizon, method: "2,000 paths, trades resampled in blocks of 5 so streaks survive", as_backtested: sim(1), with_honest_haircut: sim(0.64),
+          reading: "This reshuffles the trades the backtest produced. It cannot show a future the backtest never saw, so treat it as the optimistic case." });
+      }
+      case "replay": {
+        if (!this.state.run) throw new Error("Run a backtest first. There is nothing to replay.");
+        this.watch();
+        return "The chart is replaying the run bar by bar. The person can pause, scrub and change speed.";
+      }
+      case "open_report": {
+        if (!this.state.run) throw new Error("Run a backtest first.");
+        this.report(this.state.run.id);
+        return "The report is open in front of the person. They can download it as a single HTML file.";
+      }
+      case "conclude":
+        this.putStrategy({ ...cur(), updatedAt: Date.now(), conclusion: { verdict: a.verdict, lesson: a.lesson, at: Date.now() } });
+        return "Recorded in the notebook.";
+    }
+    throw new Error("Unhandled tool.");
+  }
+
+  private notebook() {
+    const { strategies, runs, data } = this.state;
+    return {
+      market: data ? `${data.symbol} ${data.tf}` : null, configurations_counted: this.ledger().trials,
+      strategies: strategies.slice(0, 40).map((s) => {
+        const mine = runs.filter((r) => r.strategyId === s.id && r.kind !== "holdout"); // sealed results stay with the person
+        const g = mine.find((r) => r.kind === "gauntlet");
+        return {
+          name: s.name, idea: s.hypothesis?.idea, mechanism: s.hypothesis?.mechanism, runs: mine.length,
+          best: mine.slice(0, 5).map((r) => `${r.market.symbol} ${r.market.tf} v${r.versionN}: ${r.backtest.stats.n} trades, EV ${r.backtest.stats.ev_r.toFixed(3)}R, Sharpe ${r.backtest.stats.sharpe.toFixed(2)}`),
+          gauntlet: g?.verdict?.headline, conclusion: s.conclusion ? `${s.conclusion.verdict}: ${s.conclusion.lesson}` : undefined,
+        };
+      }).filter((s) => s.runs || s.idea),
+    };
+  }
+}
+
+function brief(r: Run) {
+  const s = r.backtest.stats, n = (x: number | null, d = 3) => (x == null ? null : Number(x.toFixed(d)));
+  const side = (x: { n: number; ev: number; total: number }) => `${x.n} trades, EV ${n(x.ev)}R, total ${n(x.total, 1)}R`;
+  return {
+    causality: r.audit?.status === "fail" ? `FAILED: ${(r.audit.data.problems as string[]).join(" ")}` : "passed",
+    trades: s.n, trades_per_year: n(s.per_year, 0), expectancy_net_r: n(s.ev_r), expectancy_gross_r: n(s.gross_ev_r), profit_factor: n(s.pf, 2),
+    win_rate: n(s.win_rate, 2), avg_win_r: n(s.avg_win, 2), avg_loss_r: n(s.avg_loss, 2), sharpe: n(s.sharpe, 2),
+    total_r: n(s.total_r, 1), r_per_year: n(s.ann_r, 1), max_drawdown_r_marked_to_market: n(s.max_dd_r, 1), return_over_drawdown: n(s.mar, 2),
+    time_in_market: n(s.exposure, 2), avg_bars_held: n(s.avg_bars, 1), longs: side(s.long), shorts: side(s.short), unfilled_orders: s.unfilled,
+    by_year: r.backtest.years.map((y) => `${y.year}: ${n(y.total, 1)}R in ${y.n}`), buy_and_hold_sharpe: n(s.hold_sharpe, 2),
+    reading: r.backtest.notes, trials_counted_on_market: r.trials, printed: r.backtest.stdout?.slice(-1500),
+  };
+}
+
+/** Step 9 of the method: the backtest is the ceiling, so plan around a haircut number. */
+export function forward(r: Run) {
+  const ann = r.backtest.stats.ann_r, proven = r.gates?.find((g) => g.id === "permutation")?.status === "pass";
+  const decay = proven ? 0.85 : 0.6, plan = ann * decay * 0.75;
+  return {
+    backtest_r_per_year: Number(ann.toFixed(1)), plan_around_r_per_year: Number(plan.toFixed(1)),
+    why: `Edge decay x${decay} (${proven ? "permutation-validated" : "not permutation-validated"}), then x0.75 for sizing to a deeper drawdown than the backtest showed.`,
+  };
+}
+
+function tradeDigest(run: Run, d: Dataset | null, filter: string, sort: string, limit: number) {
+  const all = run.backtest.trades.map((t, i) => ({ t, n: i + 1 }));
+  const n3 = (x: number, k = 2) => Number(x.toFixed(k));
+  const group = (key: (t: Trade) => string) => {
+    const m = new Map<string, { n: number; total: number; wins: number }>();
+    for (const { t } of all) { const g = m.get(key(t)) ?? { n: 0, total: 0, wins: 0 }; g.n++; g.total += t.r; g.wins += t.r > 0 ? 1 : 0; m.set(key(t), g); }
+    return Object.fromEntries([...m].map(([k, g]) => [k, `${g.n} trades, ${n3(g.total, 1)}R total, ${Math.round((100 * g.wins) / g.n)}% wins`]));
+  };
+  let streak = 0, worst = 0;
+  for (const { t } of all) { streak = t.r > 0 ? 0 : streak + 1; worst = Math.max(worst, streak); }
+  const held = all.map((x) => x.t.xi - x.t.ei).sort((a, b) => a - b), rs = all.map((x) => x.t.r).sort((a, b) => b - a);
+  const top = rs.slice(0, Math.max(1, Math.round(rs.length * 0.1))).reduce((a, b) => a + b, 0), total = rs.reduce((a, b) => a + b, 0);
+  let rows = all.filter(({ t }) => filter === "wins" ? t.r > 0 : filter === "losses" ? t.r <= 0 : filter === "long" ? t.dir > 0 : filter === "short" ? t.dir < 0 : true);
+  if (sort === "best") rows.sort((a, b) => b.t.r - a.t.r);
+  else if (sort === "worst") rows.sort((a, b) => a.t.r - b.t.r);
+  else if (sort === "longest") rows.sort((a, b) => (b.t.xi - b.t.ei) - (a.t.xi - a.t.ei));
+  else rows = rows.slice(-Math.min(limit, 40));
+  return {
+    trades: all.length, shown: Math.min(rows.length, limit, 40), filter, sort,
+    by_exit_reason: group((t) => t.reason), by_side: group((t) => (t.dir > 0 ? "long" : "short")),
+    bars_held: { median: held[held.length >> 1], longest: held[held.length - 1] }, longest_losing_streak: worst,
+    best_tenth_of_trades_share_of_total: total > 0 ? n3(top / total) : null,
+    rows: rows.slice(0, Math.min(limit, 40)).map(({ t, n }) => {
+      const x = d ? excursion(d, t) : null;
+      return { trade: n, side: t.dir > 0 ? "long" : "short", entered: fmt.stamp(t.et), exited: fmt.stamp(t.xt), entry: n3(t.entry, 4), exit: n3(t.exit, 4),
+        r: n3(t.r), cost_r: n3(t.cost, 3), bars: t.xi - t.ei, reason: t.reason, ...(x ? { best_open_r: n3(x.mfe), worst_open_r: n3(x.mae) } : {}) };
+    }),
+  };
+}
+
+export const lab = new Lab();
+export const useLab = () => useSyncExternalStore(lab.subscribe, lab.get, lab.get);

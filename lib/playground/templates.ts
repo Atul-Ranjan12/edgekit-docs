@@ -1,0 +1,158 @@
+// Starting points. All are textbook ideas from the public edgekit templates: useful for learning the
+// interface and seeing how the gauntlet behaves, not as edges.
+const IMPORTS = `import numpy as np
+import pandas as pd
+import edgekit as ek
+from edgekit.core import lag
+from edgekit.engine import EntryIntent
+from edgekit.indicators import atr, donchian, ema, rsi, sma
+`;
+
+export const TEMPLATES: { id: string; name: string; blurb: string; code: string }[] = [
+  {
+    id: "sma", name: "Moving-average cross", blurb: "Trend following in its plainest form.",
+    code: `${IMPORTS}
+
+class SmaCross(ek.strategy.BaseStrategy):
+    """Go with the fast average when it crosses the slow one. Exit on the opposite cross."""
+
+    def __init__(self, fast=20, slow=100, atr_n=20, stop_mult=2.5):
+        self.fast, self.slow, self.atr_n, self.stop_mult = fast, slow, atr_n, stop_mult
+
+    def prepare(self, bars):
+        # Runs once. lag() shifts an indicator by one bar, so bar i only sees data up to i-1.
+        o, h, l, c = (bars[k].to_numpy(float) for k in ("open", "high", "low", "close"))
+        return dict(o=o, fast=lag(sma(c, self.fast)), slow=lag(sma(c, self.slow)),
+                    atr=lag(atr(h, l, c, self.atr_n)))
+
+    def entry(self, bars, P, i):
+        f, s, a = P["fast"], P["slow"], P["atr"][i]
+        if not a > 0:                       # also false while the indicators warm up
+            return None
+        if f[i] > s[i] and f[i - 1] <= s[i - 1]:
+            return EntryIntent(1, P["o"][i], self.stop_mult * a)
+        if f[i] < s[i] and f[i - 1] >= s[i - 1]:
+            return EntryIntent(-1, P["o"][i], self.stop_mult * a)
+        return None
+
+    def exit(self, bars, P, pos, i):
+        # The engine checks pos["stop"] first. Return a price to close, or None to hold.
+        if (P["fast"][i] - P["slow"][i]) * pos["d"] < 0:
+            return P["o"][i]
+        return None
+`,
+  },
+  {
+    id: "volbreak", name: "Volatility-gated breakout", blurb: "Channel breaks, taken only when volatility is clustering.",
+    code: `${IMPORTS}from edgekit.indicators import hawkes
+
+
+class GatedBreakout(ek.strategy.BaseStrategy):
+    """Buy or sell a channel break, but only while volatility is feeding on itself."""
+
+    def __init__(self, channel=20, kappa=0.1, gate_q=0.7, stop_mult=2.0):
+        self.channel, self.kappa, self.gate_q, self.stop_mult = channel, kappa, gate_q, stop_mult
+
+    def prepare(self, bars):
+        o, h, l, c = (bars[k].to_numpy(float) for k in ("open", "high", "low", "close"))
+        move = np.abs(np.diff(np.log(c), prepend=np.log(c[0])))
+        heat = hawkes(move, self.kappa)
+        gate = pd.Series(heat).rolling(100).quantile(self.gate_q).to_numpy()
+        up, lo = donchian(h, l, self.channel)
+        return dict(o=o, h=h, l=l, hot=lag(heat) > lag(gate), upper=lag(up), lower=lag(lo),
+                    middle=lag((up + lo) / 2), atr=lag(atr(h, l, c, 20)))
+
+    def entry(self, bars, P, i):
+        a = P["atr"][i]
+        if not P["hot"][i] or not a > 0:
+            return None
+        if P["h"][i] >= P["upper"][i]:      # a stop order at the band, filled where it trades
+            return EntryIntent(1, P["upper"][i], self.stop_mult * a)
+        if P["l"][i] <= P["lower"][i]:
+            return EntryIntent(-1, P["lower"][i], self.stop_mult * a)
+        return None
+
+    def exit(self, bars, P, pos, i):
+        m, o = P["middle"][i], P["o"][i]
+        if pos["d"] > 0 and P["l"][i] <= m:
+            return min(m, o)
+        if pos["d"] < 0 and P["h"][i] >= m:
+            return max(m, o)
+        return None
+`,
+  },
+  {
+    id: "revert", name: "Bollinger reversion", blurb: "Buy the stretched close and sell it back at the average.",
+    code: `${IMPORTS}
+
+class BollingerRevert(ek.strategy.BaseStrategy):
+    """Buy a close far below its average. Sell at the average, or at the stop."""
+
+    def __init__(self, n=20, k=2.0, stop_mult=2.5):
+        self.n, self.k, self.stop_mult = n, k, stop_mult
+
+    def prepare(self, bars):
+        o, h, l, c = (bars[k].to_numpy(float) for k in ("open", "high", "low", "close"))
+        mid, sd = sma(c, self.n), pd.Series(c).rolling(self.n).std().to_numpy()
+        return dict(o=o, h=h, prev=lag(c), middle=lag(mid), lower=lag(mid - self.k * sd),
+                    atr=lag(atr(h, l, c, 20)))
+
+    def entry(self, bars, P, i):
+        a = P["atr"][i]
+        if a > 0 and P["prev"][i] < P["lower"][i]:
+            return EntryIntent(1, P["o"][i], self.stop_mult * a)
+        return None
+
+    def exit(self, bars, P, pos, i):
+        if P["h"][i] >= P["middle"][i]:
+            return max(P["middle"][i], P["o"][i])
+        return None
+`,
+  },
+  {
+    id: "cheat", name: "A strategy that cheats", blurb: "One missing lag. See how good it looks, and what catches it.",
+    code: `${IMPORTS}
+
+class TooGoodToBeTrue(ek.strategy.BaseStrategy):
+    """Buys at the open of bars that go on to close up. Can you spot the leak?"""
+
+    def __init__(self, n=10, stop_mult=2.0):
+        self.n, self.stop_mult = n, stop_mult
+
+    def prepare(self, bars):
+        o, h, l, c = (bars[k].to_numpy(float) for k in ("open", "high", "low", "close"))
+        return dict(o=o, c=c, trend=ema(c, self.n), atr=lag(atr(h, l, c, 20)))   # trend is not lagged
+
+    def entry(self, bars, P, i):
+        a = P["atr"][i]
+        if a > 0 and P["c"][i] > P["trend"][i] and P["c"][i - 1] <= P["trend"][i - 1]:
+            return EntryIntent(1, P["o"][i], self.stop_mult * a)
+        return None
+
+    def exit(self, bars, P, pos, i):
+        return P["c"][i] if P["c"][i] < P["trend"][i] else None
+`,
+  },
+  {
+    id: "blank", name: "Blank strategy", blurb: "Just the interface.",
+    code: `${IMPORTS}
+
+class MyStrategy(ek.strategy.BaseStrategy):
+    """What do you expect to happen, and who is on the other side of the trade?"""
+
+    def __init__(self, n=20, stop_mult=2.0):
+        self.n, self.stop_mult = n, stop_mult
+
+    def prepare(self, bars):
+        o, h, l, c = (bars[k].to_numpy(float) for k in ("open", "high", "low", "close"))
+        return dict(o=o, h=h, l=l, c=c, atr=lag(atr(h, l, c, 20)))
+
+    def entry(self, bars, P, i):
+        # return EntryIntent(direction, price_level, stop_distance)
+        return None
+
+    def exit(self, bars, P, pos, i):
+        return None
+`,
+  },
+];

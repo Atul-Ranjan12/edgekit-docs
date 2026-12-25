@@ -5,34 +5,38 @@
 
 /* ---- semantic design tokens (flip with .dark) ------------------------------- */
 :root {
-  --bg: #ffffff;
-  --surface: #f8fafb;
-  --surface-2: #eef1f5;
-  --border: #e4e8ee;
-  --border-strong: #d3d9e2;
-  --fg: #0d1620;
-  --fg-soft: #33404d;
-  --muted: #5c6874;
-  --accent: #0a7c3e;
+  --bg: #f8f7f3;
+  --surface: #f1efe9;
+  --surface-2: #e8e5dc;
+  --border: #dedacf;
+  --border-strong: #cbc6b8;
+  --fg: #14130f;
+  --fg-soft: #37352d;
+  --muted: #65625a;
+  --accent: #0a7039;
   --accent-fg: #ffffff;
   --accent-soft: #e6f5ec;
   --accent-ring: #10a34a;
   --warn: #b7791f;
   --warn-soft: #fbf3e2;
   --danger: #c02b3a;
-  --code-bg: #f6f8fa;
+  --code-bg: #f1efe9;
+  --syn-key: #8a3ab9;
+  --syn-str: #0a6b56;
+  --syn-num: #b45309;
+  --syn-fn: #1d5fbf;
   --shadow: 0 1px 2px rgba(13, 22, 32, 0.04), 0 4px 16px rgba(13, 22, 32, 0.06);
 }
 
 .dark {
-  --bg: #0a0d12;
-  --surface: #10151c;
-  --surface-2: #161c24;
-  --border: #222b35;
-  --border-strong: #2d3742;
-  --fg: #e6edf3;
-  --fg-soft: #c2cdd8;
-  --muted: #8b98a5;
+  --bg: #0b0b0a;
+  --surface: #121211;
+  --surface-2: #1a1a17;
+  --border: #272622;
+  --border-strong: #37362f;
+  --fg: #e9e8e2;
+  --fg-soft: #c8c7bf;
+  --muted: #908e83;
   --accent: #3fdc7a;
   --accent-fg: #052a14;
   --accent-soft: #10241a;
@@ -40,7 +44,11 @@
   --warn: #e0a458;
   --warn-soft: #221d10;
   --danger: #f0616d;
-  --code-bg: #0d1117;
+  --code-bg: #121211;
+  --syn-key: #c792ea;
+  --syn-str: #7fd6b8;
+  --syn-num: #f0a868;
+  --syn-fn: #82aaff;
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.35);
 }
 
@@ -59,6 +67,7 @@
   --color-warn: var(--warn);
   --color-warn-soft: var(--warn-soft);
   --color-danger: var(--danger);
+  --color-code-bg: var(--code-bg);
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 }
@@ -119,6 +128,38 @@ body {
 }
 h2:hover .anchor-link,
 h3:hover .anchor-link { opacity: 1; }
+
+/* ---- home page: one ease, masked rises, a rolling label, grain ---------------- */
+:root { --ease-out: cubic-bezier(0.22, 1, 0.36, 1); --ease-hover: cubic-bezier(0.16, 1, 0.3, 1); }
+.font-serif-accent { font-family: var(--font-serif), ui-serif, Georgia, serif; font-style: italic; font-weight: 400; letter-spacing: -0.01em; }
+.eyebrow { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.display { letter-spacing: -0.045em; line-height: 0.96; text-wrap: balance; }
+
+@keyframes rise { from { transform: translateY(110%); } to { transform: translateY(0); } }
+@keyframes soft-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+.line-mask { display: block; overflow: hidden; padding-bottom: 0.12em; margin-bottom: -0.12em; }
+.line-mask > span { display: block; }
+@media (prefers-reduced-motion: no-preference) {
+  .line-mask > span { animation: rise 1s var(--ease-out) both; animation-delay: calc(var(--i, 0) * 90ms + 60ms); }
+  .soft-in { animation: soft-in 0.9s var(--ease-out) both; animation-delay: calc(var(--i, 0) * 90ms + 300ms); }
+  /* below the fold: hidden only once the observer is listening, so the page reads without scripts */
+  .reveal-on [data-reveal] { opacity: 0; transform: translateY(22px); transition: opacity 0.9s var(--ease-out), transform 0.9s var(--ease-out); transition-delay: calc(var(--i, 0) * 70ms); }
+  .reveal-on [data-reveal].is-in { opacity: 1; transform: none; }
+  .roll > span { display: inline-block; text-shadow: 0 1.7em 0 currentColor; transition: transform 0.5s var(--ease-hover); }
+  .roll:hover > span, a:focus-visible .roll > span { transform: translateY(-1.7em); }
+  @keyframes marquee { to { transform: translateX(-50%); } }
+  .marquee { animation: marquee 48s linear infinite; }
+  .marquee:hover { animation-play-state: paused; }
+}
+.roll { display: inline-flex; overflow: hidden; line-height: 1.7em; height: 1.7em; }
+.wipe { background: linear-gradient(currentColor, currentColor) no-repeat 100% 100% / 0 1px; transition: background-size 0.6s var(--ease-hover); }
+.wipe:hover { background-size: 100% 1px; background-position: 0 100%; }
+.grain::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0.09; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.ink { --bg: #0b0b0a; --surface: #121211; --surface-2: #1a1a17; --border: #272622; --border-strong: #37362f; --fg: #e9e8e2; --fg-soft: #c8c7bf; --muted: #908e83; --accent: #3fdc7a; --accent-fg: #052a14; --danger: #f0616d; --warn: #e0a458; background: var(--bg); color: var(--fg); }
+.ink * { border-color: var(--border); }
 
 @keyframes fade-up {
   from { opacity: 0; transform: translateY(8px); }

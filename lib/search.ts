@@ -44,6 +44,10 @@ const META: Record<string, { keywords: string; description: string }> = {
     keywords: "validation gauntlet permutation mcpt walk-forward regime cost stress is-it-beta parameter robustness pbo deflated sharpe overfit p-value",
     description: "The nine-step gauntlet that decides whether an edge is real.",
   },
+  "/docs/guides/playground": {
+    keywords: "playground browser pyodide api key claude gemini openai ollama agent crypto binance csv chart notebook sealed holdout chat replay monte carlo parameters sweep panels trades random entry",
+    description: "Write, test and try to kill a crypto strategy without leaving the browser.",
+  },
   "/docs/guides/first-backtest": {
     keywords: "first backtest trade frame trade_stats gap-aware fills cost run_bar_loop columns",
     description: "Load, backtest, and read the trade frame and its statistics.",

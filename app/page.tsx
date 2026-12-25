@@ -1,273 +1,226 @@
 import Link from "next/link";
 import { CodeBlock } from "@/components/CodeBlock";
-import { Logo } from "@/components/Logo";
+import { HeroDemo } from "@/components/home/HeroDemo";
+import { Reveal } from "@/components/home/Reveal";
 import { MODULES, PROBSTATS_PARTS, TUTORIAL_PARTS } from "@/lib/nav";
 
-const HERO_CODE = `import edgekit as ek
+const GITHUB = "https://github.com/Atul-Ranjan12/edgekit";
+const TESTS = 332;
 
-# load -> backtest -> PROVE -> (size -> ship, only if it survives)
+const CODE = `import edgekit as ek
+
 bars   = ek.data.load_bars("US100_M1.csv")
 rth    = bars[ek.data.rth_mask(bars.index)]            # Nasdaq cash session
 trades = ek.strategy.ORB(or_bars=30, target_r=2.0).backtest(rth)
-stats  = ek.trade_stats(trades.r, dates=trades.date)   # PF 0.71 · EV -0.21R
+stats  = ek.trade_stats(trades.r, dates=trades.date)   # PF 0.71, EV -0.21R
 
 p = ek.validation.mcpt(trades.r.sum(), null_stat, n=1000)
-print("REAL EDGE" if p < 0.01 else "rejected")         # -> rejected: dead after costs`;
+print("REAL EDGE" if p < 0.01 else "rejected")         # rejected: dead after costs`;
 
-const PIPELINE = [
-  { n: "01", t: "Load", d: "OHLC from CSV/parquet, resample, RTH sessions, integrity-checked." },
-  { n: "02", t: "Backtest", d: "Causal, gap-aware fills, cost in R. One position, one loop." },
-  { n: "03", t: "Prove", d: "The gauntlet: permutation, walk-forward, cost-stress, is-it-beta." },
-  { n: "04", t: "Size", d: "Risk-parity, CPPI, DD-throttle — sized to a drawdown budget." },
-  { n: "05", t: "Ship", d: "Prop-firm sim + cloud-safe tree export to a live cBot." },
+const STEPS = [
+  { t: "Describe", d: "Say the rule the way you would to a colleague. The agent pre-registers it, with what would prove it wrong, before a single number exists.", k: "Chat" },
+  { t: "Watch", d: "The code appears as it is written. Then the chart replays history bar by bar: every entry, stop and exit, with the running score.", k: "Replay" },
+  { t: "Break", d: "Ten tests, cheapest first. Look-ahead, costs, shuffled markets, random entries with the same exits. One failure kills it.", k: "Gauntlet" },
+  { t: "Seal", d: "The most recent year is hidden from you, the agent and every test. You may open it once, at the end.", k: "Sealed year" },
+  { t: "Record", d: "Every version, run, trade and verdict is kept in your browser. Dead ideas are filed as carefully as live ones.", k: "Notebook" },
 ];
-
-const FEATURES = [
-  { t: "Causality is tested, not hoped", d: "Indicators are returned unlagged; you lag explicitly. Property tests perturb future bars and assert the past never moves — the look-ahead class of bug fails CI.", i: "⏱" },
-  { t: "The permutation gauntlet", d: "Shuffle bar order to kill the trend, re-run, build a null. p < 0.01 = real edge. A no-edge strategy correctly scores non-significant — the test refuses to bless noise.", i: "🎲" },
-  { t: "R-multiple is the currency", d: "Strategies emit trades priced in units of their own risk. Dollars come once, later, from a single sizing scalar — never baked into the signal.", i: "R" },
-  { t: "Prop-firm ready", d: "Simulate FTMO / CryptoFundTrader / BrightFunded evaluations — pass-rate and days-to-pass by Monte-Carlo, sized to the exact drawdown rules.", i: "🎯" },
-  { t: "Cloud-safe ML export", d: "Triple-barrier labels, purged walk-forward, then serialize trees to pure-Python/C# inference that matches sklearn within 1e-6 — no sklearn at runtime.", i: "🧠" },
-  { t: "Self-contained reports", d: "One call renders a themed HTML report with equity curve, Monte-Carlo fan, and monthly heatmap — every image base64-inlined, zero external requests.", i: "📊" },
+const PANELS = [
+  ["Chat", "Talk to Claude, GPT, Gemini or a local model with your own key. It writes, edits and tests in front of you."],
+  ["Chart", "Candles, volume, indicators, trade lines with stops, and a card for any trade you click."],
+  ["Code", "One Python file, one class. Edit it yourself, or let the agent. Every tested version is pinned."],
+  ["Trades", "Each trade with entry, exit, reason, cost and how far it went for and against."],
+  ["Monte Carlo", "Two thousand futures from the same trades: range of outcomes, drawdowns, target before limit."],
+  ["Parameters", "Sliders that rewrite the code, and sweeps that show a plateau or a lucky spike. Every try is counted."],
 ];
+const FACTS = ["10 validation gates", "Sealed final year", "Every trial counted", "Look-ahead audit on every run", "Bar-by-bar replay", "Monte Carlo", "Parameter sweeps",
+  "9 model providers", `${TESTS} library tests`, "No account", "Open source"];
 
-const STATS = [
-  { k: "14", v: "modules" },
-  { k: "99", v: "tests passing" },
-  { k: "9-step", v: "validation gauntlet" },
-  { k: "numpy+pandas", v: "lean core" },
-];
-
-// A theme-aware chart "shot": the light PNG in light mode, dark PNG in dark mode,
-// framed like a little app window to match the code blocks.
-function Shot({ id, label, className = "" }: { id: string; label?: string; className?: string }) {
+function Shot({ id, label }: { id: string; label: string }) {
   return (
-    <div className={`overflow-hidden rounded-xl border border-border bg-surface shadow-sm ${className}`}>
-      {label && (
-        <div className="flex items-center gap-1.5 border-b border-border px-3 py-2">
-          <span className="h-2.5 w-2.5 rounded-full bg-danger/50" />
-          <span className="h-2.5 w-2.5 rounded-full bg-warn/50" />
-          <span className="h-2.5 w-2.5 rounded-full bg-accent/50" />
-          <span className="ml-2 font-mono text-[11px] text-muted">{label}</span>
-        </div>
-      )}
+    <figure className="overflow-hidden rounded-[6px] border border-border bg-surface">
       <div className="bg-white p-2 dark:bg-[#0d1117]">
-        <img src={`/charts/${id}.light.png`} alt={label ?? id} loading="lazy" className="block h-auto w-full dark:hidden" />
-        <img src={`/charts/${id}.dark.png`} alt={label ?? id} loading="lazy" className="hidden h-auto w-full dark:block" />
+        <img src={`/charts/${id}.light.png`} alt={label} loading="lazy" className="block h-auto w-full dark:hidden" />
+        <img src={`/charts/${id}.dark.png`} alt={label} loading="lazy" className="hidden h-auto w-full dark:block" />
       </div>
-    </div>
+      <figcaption className="eyebrow border-t border-border px-3 py-2">{label}</figcaption>
+    </figure>
   );
 }
+const Arrow = () => <span aria-hidden className="transition-transform duration-500 ease-[var(--ease-hover)] group-hover:translate-x-1">→</span>;
+const wrap = "mx-auto w-full max-w-[84rem] px-5 sm:px-8";
 
 export default function Home() {
   return (
-    <div>
-      {/* hero */}
-      <section className="relative overflow-hidden">
-        <div className="grid-bg pointer-events-none absolute inset-0 h-[520px]" />
-        <div className="relative mx-auto max-w-6xl px-6 pb-16 pt-16 sm:pt-24">
-          <div className="mx-auto max-w-3xl text-center">
-            <Link
-              href="/docs"
-              className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1 text-xs text-muted transition hover:border-accent/40"
-            >
-              <span className="h-1.5 w-1.5 rounded-full bg-accent" />
-              v0.1.0 · a systematic-trading research toolkit
+    <div className="overflow-x-clip">
+      <Reveal />
+
+      {/* hero: the product is the picture */}
+      <section className={`${wrap} pb-16 pt-14 sm:pt-20`}>
+        <p className="eyebrow soft-in">(Open source · runs in your browser)</p>
+        <h1 className="display mt-5 max-w-[15ch] text-[clamp(2.75rem,8.4vw,7.25rem)] font-semibold text-fg">
+          <span className="line-mask"><span style={{ "--i": 0 } as React.CSSProperties}>Describe a strategy.</span></span>
+          <span className="line-mask"><span style={{ "--i": 1 } as React.CSSProperties}>Watch it trade.</span></span>
+          <span className="line-mask"><span style={{ "--i": 2 } as React.CSSProperties} className="font-serif-accent text-accent">Then try to kill it.</span></span>
+        </h1>
+        <div className="mt-8 grid items-end gap-8 lg:grid-cols-[1fr_auto]">
+          <p className="soft-in max-w-[52ch] text-[17px] leading-7 text-fg-soft" style={{ "--i": 3 } as React.CSSProperties}>
+            edgekit is a research toolkit for systematic trading, and a playground that runs it in your browser. Tell it an idea in plain words. It writes the code,
+            trades it through years of real prices, and runs ten tests built to prove it wrong.
+          </p>
+          <div className="soft-in flex flex-wrap items-center gap-x-6 gap-y-3" style={{ "--i": 4 } as React.CSSProperties}>
+            <Link href="/playground" className="group inline-flex items-center gap-3 rounded-full bg-fg py-3 pl-6 pr-5 text-[15px] font-medium text-bg transition-transform duration-300 active:scale-[0.97]">
+              <span className="roll"><span>Open the playground</span></span><Arrow />
             </Link>
-            <h1 className="mt-6 text-4xl font-bold tracking-tight text-fg sm:text-6xl">Prove the edge.</h1>
-            <p className="mx-auto mt-5 max-w-2xl text-lg leading-8 text-muted">
-              edgekit takes a trading idea from raw bars to a validated, sized, deployable strategy — with a
-              prime directive baked in: <span className="text-fg-soft">assume every edge is fake until proven otherwise.</span>
-            </p>
-            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-              <Link href="/docs" className="rounded-lg bg-accent px-5 py-2.5 text-sm font-semibold text-accent-fg shadow-sm transition hover:opacity-90">
-                Get started →
-              </Link>
-              <Link href="/docs/concepts/gauntlet" className="rounded-lg border border-border bg-surface px-5 py-2.5 text-sm font-semibold text-fg transition hover:border-border-strong">
-                The gauntlet
-              </Link>
-            </div>
+            <Link href="/docs" className="wipe pb-0.5 text-[15px] text-fg">Read the docs</Link>
           </div>
+        </div>
+        <div className="soft-in mt-12" style={{ "--i": 5 } as React.CSSProperties}>
+          <HeroDemo />
+          <p className="eyebrow mt-3">(A simplified recording. The numbers are from a real run of this rule.)</p>
+        </div>
+      </section>
 
-          <div className="mx-auto mt-14 grid max-w-5xl items-start gap-4 lg:grid-cols-2">
-            <CodeBlock code={HERO_CODE} filename="orb_gauntlet.py" />
-            <Shot id="mc_fan" label="monte_carlo — forward paths" />
+      {/* facts, as a slow ticker */}
+      <div className="border-y border-border py-3.5" aria-label="At a glance">
+        <div className="flex overflow-hidden [mask-image:linear-gradient(90deg,transparent,#000_8%,#000_92%,transparent)]">
+          <ul className="marquee flex shrink-0 items-center font-mono text-[12px] uppercase tracking-[0.08em] text-fg-soft">
+            {[...FACTS, ...FACTS].map((f, i) => <li key={i} aria-hidden={i >= FACTS.length} className="flex items-center whitespace-nowrap"><span className="px-6">{f}</span><span className="text-accent">/</span></li>)}
+          </ul>
+        </div>
+      </div>
+
+      {/* the belief, on ink */}
+      <section className="ink grain relative">
+        <div className={`${wrap} relative z-10 py-24 sm:py-36`}>
+          <p className="eyebrow" data-reveal>(Why it exists)</p>
+          <p className="display mt-6 max-w-[22ch] text-[clamp(2rem,5vw,4.25rem)] font-medium" data-reveal>
+            A good backtest is where doubt <span className="font-serif-accent text-accent">starts.</span>
+          </p>
+          <div className="mt-12 grid gap-8 text-[17px] leading-7 text-fg-soft md:grid-cols-3">
+            <p data-reveal style={{ "--i": 0 } as React.CSSProperties}>Most edges are one of three things: the market drifting up, a peek at tomorrow&apos;s price, or noise that was tuned until it looked like skill.</p>
+            <p data-reveal style={{ "--i": 1 } as React.CSSProperties}>A language model makes this worse. It can try a hundred variations in an hour and will happily report the one that worked.</p>
+            <p data-reveal style={{ "--i": 2 } as React.CSSProperties}>So the playground counts every variation, hides the last year, and makes the idea beat a twin that enters at random. What survives is worth your time.</p>
           </div>
+        </div>
+      </section>
 
-          <div className="mx-auto mt-10 grid max-w-3xl grid-cols-2 gap-px overflow-hidden rounded-2xl border border-border bg-border sm:grid-cols-4">
-            {STATS.map((s) => (
-              <div key={s.v} className="bg-bg px-4 py-5 text-center">
-                <div className="font-mono text-2xl font-semibold text-accent">{s.k}</div>
-                <div className="mt-1 text-xs text-muted">{s.v}</div>
+      {/* how it goes */}
+      <section className={`${wrap} py-24 sm:py-32`}>
+        <div className="flex flex-wrap items-end justify-between gap-6">
+          <h2 className="display max-w-[14ch] text-[clamp(2rem,4.6vw,3.75rem)] font-semibold text-fg" data-reveal>From a sentence to a verdict.</h2>
+          <p className="eyebrow" data-reveal>(Five steps, in order)</p>
+        </div>
+        <ol className="mt-12 border-t border-border">
+          {STEPS.map((s, i) => (
+            <li key={s.t} data-reveal className="group grid grid-cols-[2.5rem_1fr] items-baseline gap-x-4 gap-y-2 border-b border-border py-6 transition-colors duration-500 hover:bg-surface sm:grid-cols-[4rem_14rem_1fr_auto] sm:px-3 sm:py-7">
+              <span className="font-mono text-[12px] text-muted">({String(i + 1).padStart(2, "0")})</span>
+              <h3 className="text-[clamp(1.5rem,2.6vw,2.25rem)] font-medium leading-none tracking-[-0.03em] text-fg transition-transform duration-500 ease-[var(--ease-hover)] group-hover:translate-x-1.5">{s.t}</h3>
+              <p className="col-start-2 max-w-[58ch] text-[15.5px] leading-6 text-fg-soft sm:col-start-3">{s.d}</p>
+              <span className="eyebrow col-start-2 sm:col-start-4">[ {s.k} ]</span>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      {/* the workspace */}
+      <section className="border-y border-border bg-surface">
+        <div className={`${wrap} grid gap-x-16 gap-y-10 py-24 lg:grid-cols-[1fr_1.4fr]`}>
+          <div>
+            <p className="eyebrow" data-reveal>(The workspace)</p>
+            <h2 className="display mt-5 max-w-[12ch] text-[clamp(2rem,4.2vw,3.25rem)] font-semibold text-fg" data-reveal>Nine panels. Arrange them your way.</h2>
+            <p className="mt-6 max-w-[44ch] text-[15.5px] leading-6 text-fg-soft" data-reveal>Drag a tab to another corner, resize any edge, fill the screen with one panel, close what you do not need. The layout is remembered.</p>
+            <Link href="/playground" data-reveal className="group mt-8 inline-flex items-center gap-3 rounded-full border border-fg py-2.5 pl-5 pr-4 text-[14px] font-medium text-fg transition-colors duration-300 hover:bg-fg hover:text-bg">
+              <span className="roll"><span>Try it now</span></span><Arrow />
+            </Link>
+          </div>
+          <dl className="grid gap-x-10 sm:grid-cols-2">
+            {PANELS.map(([k, d], i) => (
+              <div key={k} data-reveal style={{ "--i": i % 2 } as React.CSSProperties} className="border-t border-border py-5">
+                <dt className="flex items-baseline gap-3 text-[17px] font-medium tracking-[-0.01em] text-fg"><span className="font-mono text-[11px] text-muted">{String(i + 1).padStart(2, "0")}</span>{k}</dt>
+                <dd className="mt-2 pl-[1.9rem] text-[14.5px] leading-6 text-muted">{d}</dd>
               </div>
             ))}
-          </div>
+          </dl>
         </div>
       </section>
 
-      {/* pipeline */}
-      <section className="mx-auto max-w-6xl px-6 py-16">
-        <h2 className="text-center text-sm font-semibold uppercase tracking-wider text-muted">The pipeline</h2>
-        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-          {PIPELINE.map((p) => (
-            <div key={p.n} className="rounded-xl border border-border bg-surface p-5">
-              <div className="font-mono text-xs text-accent">{p.n}</div>
-              <div className="mt-2 text-base font-semibold text-fg">{p.t}</div>
-              <div className="mt-1.5 text-sm leading-6 text-muted">{p.d}</div>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* features */}
-      <section className="mx-auto max-w-6xl px-6 py-8">
-        <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-          {FEATURES.map((f) => (
-            <div key={f.t} className="rounded-2xl border border-border bg-surface p-6 transition hover:border-accent/40">
-              <div className="grid h-10 w-10 place-items-center rounded-xl border border-border bg-bg text-lg">{f.i}</div>
-              <h3 className="mt-4 text-base font-semibold text-fg">{f.t}</h3>
-              <p className="mt-2 text-sm leading-6 text-muted">{f.d}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* visualization showcase */}
-      <section className="mx-auto max-w-6xl px-6 py-16">
-        <div className="mx-auto max-w-2xl text-center">
-          <h2 className="text-2xl font-bold tracking-tight text-fg">Charts that go straight into a report</h2>
-          <p className="mt-3 text-muted">
-            The <code className="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-[0.85em] text-fg-soft">viz</code> module
-            renders publication-quality charts in light or dark, and{" "}
-            <code className="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-[0.85em] text-fg-soft">tear_sheet()</code>{" "}
-            assembles them into one self-contained HTML report. A few of them:
-          </p>
-        </div>
-        <div className="mt-10 columns-1 gap-4 md:columns-2 [&>*]:mb-4 [&>*]:break-inside-avoid">
-          <Shot id="equity_with_drawdown" label="equity_with_drawdown" />
-          <Shot id="monthly_heatmap" label="monthly_heatmap" />
-          <Shot id="permutation_hist" label="permutation_hist" />
-          <Shot id="cost_sensitivity" label="cost_sensitivity" />
-          <Shot id="mc_terminal_hist" label="mc_terminal_hist" />
-          <Shot id="rolling_metrics" label="rolling_metrics" />
-        </div>
-        <div className="mt-8 text-center">
-          <Link
-            href="/docs/gallery"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-5 py-2.5 text-sm font-semibold text-fg transition hover:border-accent/50"
-          >
-            Browse the full gallery →
-          </Link>
-        </div>
-      </section>
-
-      {/* tutorials */}
-      <section className="mx-auto max-w-6xl px-6 py-16">
-        <div className="overflow-hidden rounded-3xl border border-border bg-surface p-8 sm:p-10">
-          <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
-            <div className="max-w-xl">
-              <div className="inline-flex items-center gap-2 rounded-full border border-accent/30 bg-accent-soft px-3 py-1 text-xs font-medium text-accent">
-                New · Tutorial series
-              </div>
-              <h2 className="mt-4 text-2xl font-bold tracking-tight text-fg">Learn algorithmic trading, end to end</h2>
-              <p className="mt-3 text-muted">
-                A complete, math-grounded course — from what a market is, through the probability and statistics that
-                decide whether an edge is real, to building, testing, simulating, and shipping strategies. Every idea is
-                made concrete with edgekit.
-              </p>
-              <div className="mt-6 flex flex-wrap gap-3">
-                <Link href="/tutorials" className="rounded-lg bg-accent px-5 py-2.5 text-sm font-semibold text-accent-fg transition hover:opacity-90">
-                  Start the course →
-                </Link>
-                <Link href="/tutorials/monte-carlo" className="rounded-lg border border-border bg-bg px-5 py-2.5 text-sm font-semibold text-fg transition hover:border-border-strong">
-                  Jump to Monte Carlo
-                </Link>
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:w-[26rem]">
-              {TUTORIAL_PARTS.map((p) => (
-                <div key={p.part} className="rounded-xl border border-border bg-bg px-3 py-2.5">
-                  <div className="font-mono text-xs text-accent">Part {p.part}</div>
-                  <div className="mt-0.5 text-[13px] font-medium leading-5 text-fg-soft">{p.title}</div>
-                </div>
-              ))}
+      {/* the library underneath */}
+      <section className={`${wrap} py-24 sm:py-32`}>
+        <div className="grid gap-x-16 gap-y-10 lg:grid-cols-[1fr_1.15fr]">
+          <div>
+            <p className="eyebrow" data-reveal>(The library)</p>
+            <h2 className="display mt-5 max-w-[13ch] text-[clamp(2rem,4.2vw,3.25rem)] font-semibold text-fg" data-reveal>The same engine, in <span className="font-serif-accent">your</span> Python.</h2>
+            <p className="mt-6 max-w-[46ch] text-[15.5px] leading-6 text-fg-soft" data-reveal>
+              The playground is the edgekit library running in a sandbox. Install it and you get the rest: data loading, sizing, prop-firm simulation, reports and export to a live bot.
+              {" "}{MODULES.length} modules, {TESTS} tests, numpy and pandas at the core.
+            </p>
+            <div className="mt-8 flex flex-wrap gap-x-6 gap-y-3 text-[15px]" data-reveal>
+              <Link href="/docs/quickstart" className="wipe pb-0.5 text-fg">Quickstart</Link>
+              <Link href="/docs/concepts/gauntlet" className="wipe pb-0.5 text-fg">The gauntlet</Link>
+              <Link href="/docs/api" className="wipe pb-0.5 text-fg">API reference</Link>
+              <a href={GITHUB} target="_blank" rel="noreferrer" className="wipe pb-0.5 text-fg">GitHub ↗</a>
             </div>
           </div>
+          <div data-reveal><CodeBlock code={CODE} filename="orb_gauntlet.py" /></div>
         </div>
-      </section>
-
-      {/* prob & stats series */}
-      <section className="mx-auto max-w-6xl px-6 pb-16">
-        <div className="overflow-hidden rounded-3xl border border-border bg-surface p-8 sm:p-10">
-          <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
-            <div className="max-w-xl">
-              <div className="inline-flex items-center gap-2 rounded-full border border-accent/30 bg-accent-soft px-3 py-1 text-xs font-medium text-accent">
-                New · Prob &amp; Stats series
-              </div>
-              <h2 className="mt-4 text-2xl font-bold tracking-tight text-fg">Probability &amp; statistics for quants</h2>
-              <p className="mt-3 text-muted">
-                The intuition-first theory course — 33 chapters of definitions, theorems with proofs, worked examples,
-                simulations, and the classic problems on every topic: combinatorics to martingales, Markov
-                chains to the bootstrap.
-              </p>
-              <div className="mt-6 flex flex-wrap gap-3">
-                <Link href="/probstats" className="rounded-lg bg-accent px-5 py-2.5 text-sm font-semibold text-accent-fg transition hover:opacity-90">
-                  Start the theory course →
-                </Link>
-                <Link href="/probstats/probability-brainteasers" className="rounded-lg border border-border bg-bg px-5 py-2.5 text-sm font-semibold text-fg transition hover:border-border-strong">
-                  Jump to brainteasers
-                </Link>
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:w-[26rem]">
-              {PROBSTATS_PARTS.map((p) => (
-                <div key={p.part} className="rounded-xl border border-border bg-bg px-3 py-2.5">
-                  <div className="font-mono text-xs text-accent">Part {p.part}</div>
-                  <div className="mt-0.5 text-[13px] font-medium leading-5 text-fg-soft">{p.title}</div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* modules */}
-      <section className="mx-auto max-w-6xl px-6 py-16">
-        <div className="mx-auto max-w-2xl text-center">
-          <h2 className="text-2xl font-bold tracking-tight text-fg">Twenty-five composable modules</h2>
-          <p className="mt-3 text-muted">
-            One clean, tested package — replacing ~280 copy-pasted research scripts. Core is numpy + pandas;
-            matplotlib, scikit-learn and friends are lazy extras.
-          </p>
-        </div>
-        <div className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="mt-16 grid border-t border-border sm:grid-cols-2 lg:grid-cols-3" data-reveal>
           {MODULES.map((m) => (
-            <Link key={m.slug} href={`/docs/api/${m.slug}`} className="group flex items-start gap-3 rounded-xl border border-border bg-surface p-4 transition hover:border-accent/50">
-              <code className="rounded-md bg-accent-soft px-2 py-1 font-mono text-xs text-accent">{m.title}</code>
-              <span className="text-sm leading-6 text-muted group-hover:text-fg-soft">{m.blurb}</span>
-            </Link>
+            <li key={m.slug} className="border-b border-border">
+              <Link href={`/docs/api/${m.slug}`} className="group flex items-baseline gap-3 py-3 pr-4 transition-colors hover:text-accent">
+                <code className="w-28 shrink-0 font-mono text-[12.5px] text-fg group-hover:text-accent">{m.title}</code>
+                <span className="min-w-0 truncate text-[13.5px] text-muted">{m.blurb}</span>
+              </Link>
+            </li>
           ))}
-        </div>
+        </ul>
       </section>
 
-      {/* cta */}
-      <section className="mx-auto max-w-6xl px-6 pb-24">
-        <div className="overflow-hidden rounded-3xl border border-border bg-surface p-10 text-center">
-          <h2 className="text-2xl font-bold tracking-tight text-fg">Start with a backtest you can trust.</h2>
-          <p className="mx-auto mt-3 max-w-xl text-muted">Ten minutes to your first causally-validated result, permutation p-value and all.</p>
-          <div className="mt-6 flex justify-center gap-3">
-            <Link href="/docs/quickstart" className="rounded-lg bg-accent px-5 py-2.5 text-sm font-semibold text-accent-fg transition hover:opacity-90">Quickstart</Link>
-            <Link href="/docs/api" className="rounded-lg border border-border bg-bg px-5 py-2.5 text-sm font-semibold text-fg transition hover:border-border-strong">API reference</Link>
+      {/* learn */}
+      <section className="border-t border-border">
+        <div className={`${wrap} py-24`}>
+          <p className="eyebrow" data-reveal>(Learn)</p>
+          <div className="mt-6 border-t border-border">
+            {[
+              { href: "/tutorials", n: TUTORIAL_PARTS.reduce((a, p) => a + p.chapters.length, 0), t: "Algorithmic trading, end to end", d: "From what a market is to shipping a strategy, with the maths that decides whether an edge is real." },
+              { href: "/probstats", n: PROBSTATS_PARTS.reduce((a, p) => a + p.chapters.length, 0), t: "Probability and statistics for quants", d: "Definitions, proofs, worked examples and the classic problems, from combinatorics to martingales." },
+            ].map((c) => (
+              <Link key={c.href} href={c.href} data-reveal className="group grid items-baseline gap-x-8 gap-y-2 border-b border-border py-8 transition-colors duration-500 hover:bg-surface sm:grid-cols-[7rem_1fr_auto] sm:px-3">
+                <span className="display text-[clamp(2.5rem,5vw,4rem)] font-medium text-fg">{c.n}</span>
+                <span><span className="block text-[clamp(1.25rem,2.2vw,1.75rem)] font-medium tracking-[-0.02em] text-fg">{c.t}</span><span className="mt-1.5 block max-w-[60ch] text-[15px] leading-6 text-muted">{c.d}</span></span>
+                <span className="eyebrow flex items-center gap-2">chapters <Arrow /></span>
+              </Link>
+            ))}
           </div>
+          <div className="mt-16 grid items-start gap-4 md:grid-cols-3" data-reveal>
+            <Shot id="equity_with_drawdown" label="equity_with_drawdown" /><Shot id="permutation_hist" label="permutation_hist" /><Shot id="monthly_heatmap" label="monthly_heatmap" />
+          </div>
+          <p className="mt-4 text-[14px] text-muted" data-reveal>Charts from the library&apos;s report module. <Link href="/docs/gallery" className="wipe pb-0.5 text-fg">See the gallery</Link></p>
         </div>
       </section>
 
-      <footer className="border-t border-border">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-6 py-8 text-sm text-muted sm:flex-row">
-          <Logo />
-          <p>A systematic-trading research toolkit · numpy + pandas core</p>
+      {/* the ask, then the footer as a destination */}
+      <section className="ink grain relative">
+        <div className={`${wrap} relative z-10 pb-10 pt-28 sm:pt-40`}>
+          <Link href="/playground" className="group block" data-reveal>
+            <p className="eyebrow">(Start)</p>
+            <p className="display mt-6 text-[clamp(2.75rem,9vw,8.5rem)] font-semibold">
+              Bring an idea.<br />Leave knowing<br /><span className="font-serif-accent text-accent">if it is real</span> <span aria-hidden className="inline-block transition-transform duration-700 ease-[var(--ease-hover)] group-hover:translate-x-4">→</span>
+            </p>
+          </Link>
+          <footer className="mt-28 grid gap-10 border-t border-border pt-8 text-[14px] sm:grid-cols-[1.4fr_1fr_1fr_1fr]">
+            <div><p className="text-[22px] font-semibold tracking-[-0.03em]">edgekit</p><p className="eyebrow mt-3 max-w-[28ch] normal-case tracking-normal">『Assume every edge is fake until proven otherwise.』</p></div>
+            {[
+              ["Product", [["Playground", "/playground"], ["Playground guide", "/docs/guides/playground"], ["Quickstart", "/docs/quickstart"]]],
+              ["Reference", [["Docs", "/docs"], ["API", "/docs/api"], ["The gauntlet", "/docs/concepts/gauntlet"], ["Gallery", "/docs/gallery"]]],
+              ["Learn", [["Tutorials", "/tutorials"], ["Prob & Stats", "/probstats"], ["GitHub ↗", GITHUB]]],
+            ].map(([h, links]) => (
+              <div key={h as string}><p className="eyebrow">{h as string}</p>
+                <ul className="mt-3 space-y-2">{(links as string[][]).map(([l, href]) => <li key={l}><Link href={href} className="wipe pb-0.5 text-fg-soft hover:text-fg">{l}</Link></li>)}</ul></div>
+            ))}
+          </footer>
+          <p className="eyebrow mt-12">Research software. Not investment advice. Backtests are not promises.</p>
         </div>
-      </footer>
+      </section>
     </div>
   );
 }

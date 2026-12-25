@@ -1,0 +1,149 @@
+import { db } from "./db";
+import type { Dataset, Market } from "./types";
+import { hash } from "./util";
+
+const H = 3_600_000;
+export const TIMEFRAMES: Record<string, number> = {
+  "15m": H / 4, "30m": H / 2, "1h": H, "2h": 2 * H, "4h": 4 * H, "6h": 6 * H, "8h": 8 * H, "12h": 12 * H, "1d": 24 * H,
+};
+export const SYMBOLS = [
+  "BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT", "ADAUSDT", "DOGEUSDT", "LTCUSDT", "LINKUSDT", "AVAXUSDT",
+  "DOTUSDT", "TRXUSDT", "BCHUSDT", "ATOMUSDT", "UNIUSDT", "XLMUSDT", "ETCUSDT", "NEARUSDT", "FILUSDT", "AAVEUSDT",
+];
+export const PEERS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT"];
+const MAX_BARS = 150_000;
+const API = "https://data-api.binance.vision/api/v3/klines"; // public market data: no key, CORS open
+
+type Row = [number, string, string, string, string, string, ...unknown[]];
+
+async function page(symbol: string, tf: string, start: number, end: number, signal?: AbortSignal): Promise<Row[]> {
+  const url = `${API}?symbol=${encodeURIComponent(symbol)}&interval=${tf}&startTime=${start}&endTime=${end}&limit=1000`;
+  for (let attempt = 0; ; attempt++) {
+    let r: Response;
+    try {
+      r = await fetch(url, { signal });
+    } catch (e) {
+      if (signal?.aborted) throw e;
+      // Binance leaves the CORS header off its errors, so an unknown symbol looks like a network failure.
+      // Asking for one that certainly exists tells the two apart.
+      if (attempt === 0 && symbol !== "BTCUSDT" && (await fetch(`${API}?symbol=BTCUSDT&interval=1d&limit=1`, { signal }).then((x) => x.ok, () => false))) {
+        throw new Error(`Binance does not list ${symbol}, or not for these dates.`);
+      }
+      if (attempt >= 3) throw new Error("Could not reach Binance. Check your connection, or load a CSV instead.");
+      await new Promise((ok) => setTimeout(ok, 600 * 2 ** attempt));
+      continue;
+    }
+    if (r.ok) return r.json();
+    if (r.status === 400) throw new Error(`Binance does not list ${symbol}.`);
+    if (attempt >= 4 || (r.status !== 429 && r.status < 500)) throw new Error(`Binance returned ${r.status}. Try again shortly.`);
+    await new Promise((ok) => setTimeout(ok, 1500 * 2 ** attempt));
+  }
+}
+
+async function range(symbol: string, tf: string, from: number, to: number, onProgress?: (p: number) => void, signal?: AbortSignal) {
+  const span = TIMEFRAMES[tf] * 1000;
+  const starts: number[] = [];
+  for (let s = from; s < to; s += span) starts.push(s);
+  const out: Row[][] = new Array(starts.length);
+  let next = 0, done = 0;
+  await Promise.all(Array.from({ length: Math.min(6, starts.length) }, async () => {
+    while (next < starts.length) {
+      const i = next++;
+      out[i] = await page(symbol, tf, starts[i], Math.min(starts[i] + span, to) - 1, signal);
+      onProgress?.(++done / starts.length);
+    }
+  }));
+  return out.flat();
+}
+
+function finish(base: Pick<Dataset, "source" | "symbol" | "tf" | "stepMs" | "requestedFrom">, cols: number[][]): Dataset {
+  const order = cols[0].map((_, i) => i).sort((a, b) => cols[0][a] - cols[0][b]);
+  const keep = order.filter((i, k) =>
+    (k === 0 || cols[0][i] !== cols[0][order[k - 1]]) && [1, 2, 3, 4].every((j) => cols[j][i] > 0) && cols[2][i] >= cols[3][i]);
+  const pick = (j: number) => Float64Array.from(keep, (i) => cols[j][i]);
+  const [t, o, h, l, c, v] = [0, 1, 2, 3, 4, 5].map(pick);
+  let gaps = 0;
+  if (base.source === "binance") for (let i = 1; i < t.length; i++) gaps += Math.max(0, Math.round((t[i] - t[i - 1]) / base.stepMs) - 1);
+  return {
+    ...base, key: `${base.source}:${base.symbol}:${base.tf}`, t, o, h, l, c, v, gaps, fetchedAt: Date.now(),
+    hash: hash(`${t.length}|${t[0]}|${t[t.length - 1]}|${Array.from(c.filter((_, i) => i % 97 === 0)).join()}`),
+  };
+}
+
+/** Load a Binance market, reusing whatever this browser already has and fetching only what is missing. */
+export async function loadBinance(m: Market, onProgress?: (p: number) => void, signal?: AbortSignal): Promise<Dataset> {
+  const step = TIMEFRAMES[m.tf];
+  const now = Math.floor(Date.now() / step) * step; // the current bar is still forming, so it is excluded
+  const from = Math.max(Math.ceil(m.since / step) * step, now - MAX_BARS * step);
+  const old = await db.get<Dataset>("datasets", `binance:${m.symbol}:${m.tf}`);
+  const cols: number[][] = [[], [], [], [], [], []];
+  const add = (rows: Row[]) => rows.forEach((r) => { for (let j = 0; j < 6; j++) cols[j].push(Number(r[j])); });
+  if (old && old.t.length) {
+    if (from < old.requestedFrom) add(await range(m.symbol, m.tf, from, old.requestedFrom, onProgress, signal));
+    [old.t, old.o, old.h, old.l, old.c, old.v].forEach((a, j) => { for (const x of a) cols[j].push(x); });
+    const tail = old.t[old.t.length - 1] + step;
+    if (tail < now) add(await range(m.symbol, m.tf, tail, now, onProgress, signal));
+  } else {
+    add(await range(m.symbol, m.tf, from, now, onProgress, signal));
+  }
+  if (!cols[0].length) throw new Error(`No ${m.tf} bars for ${m.symbol} since that date.`);
+  const full = finish({ source: "binance", symbol: m.symbol, tf: m.tf, stepMs: step, requestedFrom: Math.min(from, old?.requestedFrom ?? from) }, cols);
+  await db.put("datasets", full);
+  return slice(full, full.t.findIndex((t) => t >= from), full.t.length);
+}
+
+export function slice(d: Dataset, a: number, b: number): Dataset {
+  if (a <= 0 && b >= d.t.length) return d;
+  const f = (x: Float64Array) => x.slice(Math.max(a, 0), b);
+  return { ...d, t: f(d.t), o: f(d.o), h: f(d.h), l: f(d.l), c: f(d.c), v: f(d.v) };
+}
+
+/** Parse an OHLC(V) CSV: header names or Binance's headerless export; epoch s/ms/us or dates (UTC). */
+export function parseCsv(text: string, name: string): Dataset {
+  const body = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+  const lines = body.split(/\r?\n/).filter((x) => x.trim());
+  if (lines.length < 3) throw new Error("That file has no rows.");
+  const sep = [",", ";", "\t"].reduce((a, b) => (lines[0].split(b).length > lines[0].split(a).length ? b : a));
+  const split = (x: string) => x.split(sep).map((y) => y.trim().replace(/^"|"$/g, ""));
+  const head = split(lines[0]).map((x) => x.toLowerCase());
+  const headerless = head.every((x) => x !== "" && Number.isFinite(Number(x)));
+  const find = (...names: string[]) => head.findIndex((x) => names.some((n) => x === n || x.replace(/[^a-z]/g, "") === n));
+  const ix = headerless ? [0, 1, 2, 3, 4, 5]
+    : [find("time", "timestamp", "date", "datetime", "opentime", "unix", "timeutc"), find("open", "o"), find("high", "h"),
+       find("low", "l"), find("close", "c"), find("volume", "vol", "v", "tickvolume")];
+  if (ix.slice(0, 5).some((i) => i < 0)) throw new Error("The CSV needs time, open, high, low and close columns.");
+  const clock = headerless ? -1 : head.indexOf("time");
+  const joined = clock >= 0 && head.includes("date") ? [head.indexOf("date"), clock] : null;
+  const when = (row: string[]) => {
+    const s = (joined ? `${row[joined[0]]} ${row[joined[1]]}` : row[ix[0]]) ?? "";
+    const n = Number(s);
+    if (s !== "" && Number.isFinite(n) && n > 1e8) return n > 1e14 ? n / 1000 : n > 1e11 ? n : n * 1000;
+    const iso = s.replace(/^(\d{4})[./](\d\d)[./](\d\d)/, "$1-$2-$3").replace(" ", "T");
+    return Date.parse(iso.length <= 10 || /[zZ]|[+-]\d\d:?\d\d$/.test(iso.slice(10)) ? iso : iso + "Z");
+  };
+  const cols: number[][] = [[], [], [], [], [], []];
+  for (const line of headerless ? lines : lines.slice(1)) {
+    const row = split(line);
+    const vals = [when(row), ...ix.slice(1).map((i) => (i < 0 ? 0 : Number(row[i])))];
+    if (vals.slice(0, 5).every(Number.isFinite)) vals.forEach((x, j) => cols[j].push(Number.isFinite(x) ? x : 0));
+  }
+  if (cols[0].length < 300) throw new Error(`Only ${cols[0].length} readable rows. At least 300 bars are needed.`);
+  const t = [...cols[0]].sort((a, b) => a - b);
+  const steps = t.slice(1).map((x, i) => x - t[i]).filter((x) => x > 0).sort((a, b) => a - b);
+  const step = steps[steps.length >> 1];
+  const tf = Object.entries(TIMEFRAMES).find(([, ms]) => ms === step)?.[0] ?? `${Math.round(step / 60_000)}m`;
+  const symbol = name.replace(/\.[^.]+$/, "").slice(0, 40);
+  return finish({ source: "csv", symbol, tf, stepMs: step, requestedFrom: t[0] }, cols);
+}
+
+/**
+ * Where the sealed period begins. One calendar date covers every market, so switching coins or
+ * timeframes cannot leak it. Short or old files that the date does not fit seal their last 20%.
+ */
+export function sealIndex(d: Dataset, sealDate: number): number {
+  const n = d.t.length;
+  let i = d.t.findIndex((t) => t >= sealDate);
+  if (i < 0) i = n;
+  const f = i / n;
+  return f >= 0.5 && f <= 0.95 ? i : Math.floor(n * 0.8);
+}
