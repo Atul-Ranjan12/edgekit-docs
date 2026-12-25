@@ -31,7 +31,7 @@ type Sparse = { s: ISeriesApi<SeriesType>; pts: Pt[]; k: number };
 type Label = { label: string; color: string };
 type Built = {
   d: PBars; key: string; price: Dense; fixed: Dense[]; fixedSeries: ISeriesApi<SeriesType>[]; own: { dense: Dense[]; sparse: Sparse[] };
-  marks: ISeriesMarkersPluginApi<Time>; markers: SeriesMarker<Time>[]; mk: number; quiet: boolean;
+  marks: ISeriesMarkersPluginApi<Time>; markers: SeriesMarker<Time>[]; mk: number; quiet: boolean; tiny: boolean; none: boolean;
   lo: number; hi: number; tcut: number; legend: Label[]; hue: number; pane: number;
 };
 type Replay = { i: number; playing: boolean; speed: number };
@@ -62,7 +62,8 @@ function show(b: Built) {
   const a = below(b.markers, b.d.t[b.lo] / 1000);
   b.mk = Math.max(a, upto(b.markers, b.tcut));
   const m = b.markers.slice(a, b.mk);
-  b.marks.setMarkers(b.quiet ? m.map((x) => ({ ...x, text: undefined })) : m);
+  // Zoomed far out, hundreds of full-size arrows smear into one band and hide the price: shrink them to dots.
+  b.marks.setMarkers(b.none ? [] : b.tiny ? m.map((x) => ({ ...x, text: undefined, shape: "circle" as const, size: 0.35 })) : b.quiet ? m.map((x) => ({ ...x, text: undefined })) : m);
 }
 /** Draw the loaded bars up to the cut, and whatever the strategy did up to the same moment. */
 function paint(b: Built, what: "all" | "own" = "all") {
@@ -178,8 +179,10 @@ export function Chart() {
       }
       // Labels on every marker are noise once many trades are in view, so they drop out as you zoom away.
       const d = b.d, at = (l: number) => d.t[Math.max(0, Math.min(d.t.length - 1, Math.round(l) + b.lo))] / 1000;
-      const quiet = upto(b.markers, at(r.to)) - upto(b.markers, at(r.from) - 1) > 28;
-      if (quiet !== b.quiet) { b.quiet = quiet; show(b); }
+      const seen = upto(b.markers, at(r.to)) - upto(b.markers, at(r.from) - 1);
+      // Past a few hundred there is no room for even a dot each; the equity line below tells that story better.
+      const quiet = seen > 28, tiny = seen > 160, none = seen > 500;
+      if (quiet !== b.quiet || tiny !== b.tiny || none !== b.none) { b.quiet = quiet; b.tiny = tiny; b.none = none; show(b); }
     };
     c.subscribeCrosshairMove(move);
     c.subscribeClick(click);
@@ -245,7 +248,7 @@ export function Chart() {
     const p = prRef.current, r = rpRef.current;
     const cur = p ? p.i : r && r.speed !== 0 ? r.i : null, hi = cur === null ? n : Math.min(n, cur + 1);
     const b: Built = {
-      d, key: srcKey, price, fixed, fixedSeries: [ps, ...fixed.map((x) => x.s)], own: { dense: [], sparse: [] }, marks: createSeriesMarkers(ps, []), markers: [], mk: 0, quiet: false,
+      d, key: srcKey, price, fixed, fixedSeries: [ps, ...fixed.map((x) => x.s)], own: { dense: [], sparse: [] }, marks: createSeriesMarkers(ps, []), markers: [], mk: 0, quiet: false, tiny: false, none: false,
       lo: n, hi, tcut: r ? T(r.i) : Infinity, legend: labels, hue, pane,
     };
     grow(b, Math.min(hi - WINDOW, keep ? keep.from - 300 : Infinity));
