@@ -88,4 +88,4 @@ Content is kept accurate against the edgekit source — signatures and examples 
 
 ## Licence
 
-[MIT](LICENSE). The playground and docs are free to use, change and self-host. Nothing here is investment advice.
+[Apache 2.0](LICENSE), copyright 2026 Atul Ranjan. The playground and docs are free to use, change and self-host; keep the licence and the [NOTICE](NOTICE) file with copies you pass on. Nothing here is investment advice.

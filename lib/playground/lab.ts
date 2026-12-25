@@ -3,6 +3,7 @@ import { loadBinance, loadTwelve, parseCsv, PEERS, sealIndex, slice, STOCK_TFS, 
 import { readUrl, research, type Brief, type Services } from "./research";
 import { cleanRules, simMany, simulate, simWords, sizing, type SimRules } from "./sim";
 import { calc } from "./calc";
+import { barFlow, bookSummary } from "./flow";
 import type { PracticeLog } from "./practice";
 import { db } from "./db";
 import { Engine, PyError, type Bars, type EngineStatus } from "./engine";
@@ -38,7 +39,7 @@ type Chat = { id: string; at: number; title: string; turns: Turn[]; tokens: { in
 type Busy = { kind: "backtest" | "gauntlet" | "holdout" | "sweep"; label: string } | null;
 
 // ---- the workspace: ten panels in up to four groups, two per column ---------
-export type PanelId = "chart" | "chat" | "code" | "results" | "trades" | "gauntlet" | "montecarlo" | "params" | "plan" | "compare" | "notebook" | "research" | "simulate" | "memory" | "log";
+export type PanelId = "chart" | "chat" | "code" | "results" | "trades" | "gauntlet" | "montecarlo" | "params" | "plan" | "compare" | "notebook" | "research" | "simulate" | "memory" | "log" | "flow";
 export type Slot = "a" | "b" | "c" | "d"; // a over b on the left, c over d on the right
 export type Layout = { slots: Record<Slot, PanelId[]>; active: Record<Slot, PanelId | null>; max: Slot | null };
 export const PANELS: Record<PanelId, { title: string; home: Slot }> = {
@@ -46,11 +47,12 @@ export const PANELS: Record<PanelId, { title: string; home: Slot }> = {
   results: { title: "Results", home: "b" }, trades: { title: "Trades", home: "b" }, gauntlet: { title: "Gauntlet", home: "b" },
   montecarlo: { title: "Monte Carlo", home: "b" }, params: { title: "Parameters", home: "b" }, plan: { title: "Trade plan", home: "b" }, compare: { title: "Compare", home: "b" }, notebook: { title: "Notebook", home: "b" },
   research: { title: "Research", home: "c" }, simulate: { title: "Account sim", home: "b" }, memory: { title: "Memory", home: "b" }, log: { title: "Activity log", home: "b" },
+  flow: { title: "Order flow", home: "b" },
 };
 const LAYOUT = "playground-layout-v3", KNOWN = "playground-panels-known";
 const FIRST: PanelId[] = ["chart", "chat", "code", "results", "trades", "gauntlet", "montecarlo", "params", "plan", "compare", "notebook"];
 export const defaultLayout = (): Layout => ({
-  slots: { a: ["chart"], b: ["results", "trades", "plan", "simulate", "compare", "gauntlet", "montecarlo", "params", "notebook", "memory", "log"], c: ["chat", "research", "code"], d: [] },
+  slots: { a: ["chart"], b: ["results", "trades", "flow", "plan", "simulate", "compare", "gauntlet", "montecarlo", "params", "notebook", "memory", "log"], c: ["chat", "research", "code"], d: [] },
   active: { a: "chart", b: "results", c: "chat", d: null }, max: null,
 });
 function readLayout(): Layout {
@@ -884,6 +886,18 @@ export class Lab {
 
     switch (call.name) {
       case "lab_notebook": return JSON.stringify(this.notebook());
+      case "order_flow": {
+        const d = this.state.dev?.ds;
+        if (!d) throw new Error("No market is loaded.");
+        const bars = barFlow(d);
+        this.reveal("flow");
+        const book = d.source === "binance" ? await bookSummary(d.symbol, this.agentCtl?.signal).catch((e) => ({ unavailable: errText(e) })) : { unavailable: "The live order book is available for crypto markets only." };
+        return JSON.stringify({
+          bar_flow: bars ?? { unavailable: "These bars carry no buy volume, so there is no delta or CVD for this market. Crypto markets have it; a CSV needs a buy_volume column." },
+          live_book_now: book,
+          note: "bar_flow is in every bar of the test data and can be backtested. live_book_now is a single moment and cannot.",
+        });
+      }
       case "market_anatomy":
         if (!this.state.dev) throw new Error("No market is loaded.");
         return JSON.stringify(await this.engine.call("anatomy", { cost: this.cost }, this.state.dev));

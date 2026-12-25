@@ -110,6 +110,45 @@ class BollingerRevert(ek.strategy.BaseStrategy):
 `,
   },
   {
+    id: "delta", name: "Breakout with order flow", blurb: "A channel break, taken only when aggressive buyers or sellers drove it. Needs a crypto market.",
+    code: `${IMPORTS}from edgekit.indicators import zscore
+
+
+class DeltaBreakout(ek.strategy.BaseStrategy):
+    """Trade a channel break only when order flow agrees: the breaking bar's delta was unusually one-sided."""
+
+    def __init__(self, channel=20, flow_n=50, flow_z=1.0, stop_mult=2.0):
+        self.channel, self.flow_n, self.flow_z, self.stop_mult = channel, flow_n, flow_z, stop_mult
+
+    def prepare(self, bars):
+        if "delta" not in bars.columns:
+            raise ValueError("This market has no order flow. Load a crypto market, or a CSV with a buy_volume column.")
+        o, h, l, c = (bars[k].to_numpy(float) for k in ("open", "high", "low", "close"))
+        delta = bars["delta"].to_numpy(float)        # bought at the ask minus sold at the bid, per bar
+        up, lo = donchian(h, l, self.channel)
+        xu, xl = donchian(h, l, max(2, self.channel // 2))
+        return dict(o=o, h=h, l=l, prev=lag(c), up=lag(up, 2), lo=lag(lo, 2),   # the channel as it stood before the last bar
+                    flow=lag(zscore(delta, self.flow_n)), xu=lag(xu), xl=lag(xl), atr=lag(atr(h, l, c, 20)))
+
+    def entry(self, bars, P, i):
+        a, z = P["atr"][i], P["flow"][i]
+        if not a > 0:
+            return None
+        if P["prev"][i] > P["up"][i] and z > self.flow_z:      # closed above the channel on heavy buying
+            return EntryIntent(1, P["o"][i], self.stop_mult * a)
+        if P["prev"][i] < P["lo"][i] and z < -self.flow_z:     # closed below it on heavy selling
+            return EntryIntent(-1, P["o"][i], self.stop_mult * a)
+        return None
+
+    def exit(self, bars, P, pos, i):
+        if pos["d"] > 0 and P["l"][i] <= P["xl"][i]:
+            return min(P["xl"][i], P["o"][i])
+        if pos["d"] < 0 and P["h"][i] >= P["xu"][i]:
+            return max(P["xu"][i], P["o"][i])
+        return None
+`,
+  },
+  {
     id: "cheat", name: "A strategy that cheats", blurb: "One missing lag. See how good it looks, and what catches it.",
     code: `${IMPORTS}
 

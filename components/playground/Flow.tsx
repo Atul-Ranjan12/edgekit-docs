@@ -1,0 +1,314 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { barFlow, feed, imbalance, microprice, nice, slippage, walls, type FlowState, type FpBar, type Level } from "@/lib/playground/flow";
+import { useLab } from "@/lib/playground/lab";
+import { download, fmt } from "@/lib/playground/util";
+
+const eyebrow = "font-mono text-[10.5px] uppercase tracking-[0.08em] text-muted";
+const btn = "rounded border border-border px-2 py-1 text-[11px] text-fg-soft transition hover:border-border-strong! hover:text-fg aria-pressed:bg-surface-2 aria-pressed:text-fg";
+const css = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const qty = (q: number) => (q >= 1000 ? fmt.int(q) : q >= 100 ? q.toFixed(1) : q >= 1 ? q.toFixed(2) : q >= 0.01 ? q.toFixed(3) : q > 0 ? q.toPrecision(2) : "0");
+const PX = [0, 2, 4, 6].map((d) => new Intl.NumberFormat("en-US", { minimumFractionDigits: d === 2 ? 2 : 0, maximumFractionDigits: d }));
+/** A price to the cent (or finer for small prices): book levels sit closer together than a chart label shows. */
+const px = (p: number) => PX[p >= 1000 ? 1 : p >= 1 ? 2 : 3].format(p);
+const bps = (x: number) => (Number.isFinite(x) ? (Math.abs(x) < 0.1 ? x.toFixed(3) : x.toFixed(2)) + " bps" : "–");
+const clock = (ms: number) => new Date(ms).toISOString().slice(11, 19);
+const signed = (x: number, d = 2) => (x >= 0 ? "+" : "−") + Math.abs(x).toFixed(d);
+
+/** Live order flow and order book for the loaded market. It runs only while this panel is open. */
+export function FlowView() {
+  const { dev, settings } = useLab();
+  const s = useSyncExternalStore(feed.subscribe, feed.get, feed.get);
+  const m = settings.market, live = m.source === "binance";
+  useEffect(() => {
+    if (!live) return;
+    feed.open(m.symbol);
+    return () => feed.close();
+  }, [live, m.symbol]);
+  const hist = useMemo(() => (dev ? barFlow(dev.ds) : null), [dev]);
+
+  if (!live) {
+    return (
+      <div className="mx-auto max-w-lg px-4 py-10 text-center">
+        <p className="text-sm font-medium text-fg">No live order book for this market</p>
+        <p className="mt-1.5 text-xs leading-5 text-muted">
+          The live book and tape come from Binance&rsquo;s free public feed, so they work for crypto markets. {hist ? "This file does carry buy volume, so Delta and CVD are on the chart and strategies can use them." : "For a CSV, add a buy_volume column (and optionally trades) and the chart, strategies and the agent get delta and CVD."}
+        </p>
+      </div>
+    );
+  }
+  const mid = s.bids.length && s.asks.length ? (s.bids[0][0] + s.asks[0][0]) / 2 : NaN;
+  const deepB = s.deep?.bids ?? s.bids, deepA = s.deep?.asks ?? s.asks;
+  const shown = s.bars.slice(-8), dl = s.bars.reduce((a, b) => a + b.buy - b.sell, 0), vol = s.bars.reduce((a, b) => a + b.buy + b.sell, 0), buyVol = s.bars.reduce((a, b) => a + b.buy, 0);
+  const cost = slippage(deepA, 100_000), mp = microprice(s.bids, s.asks);
+  const tile = (k: string, v: string, tone = "", title = "") => <div title={title} className="px-3 py-2 shadow-[0_0_0_0.5px_var(--border)]"><p className={`font-mono text-[13.5px] font-semibold ${tone || "text-fg"}`}>{v}</p><p className="mt-0.5 text-[10.5px] leading-4 text-muted">{k}</p></div>;
+  const tone = (x: number) => (x > 0.05 ? "text-accent" : x < -0.05 ? "text-danger" : "");
+  const base = Number.isFinite(mid) ? nice(mid * 0.0002) : s.tick;
+  return (
+    <div className="p-4">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <p className={eyebrow}>(Order flow) · {m.symbol} · live</p>
+        <span className="flex items-center gap-1.5 font-mono text-[11px] text-muted">
+          <i className={`h-1.5 w-1.5 rounded-full ${s.status === "live" ? "bg-accent" : s.status === "error" ? "bg-danger" : "bg-warn"}`} />
+          {s.status === "live" ? "Live" : s.status === "connecting" ? "Connecting" : s.status === "paused" ? "Paused" : s.status === "error" ? "Stopped" : "Off"}
+        </span>
+        <div className="ml-auto flex flex-wrap items-center gap-1.5">
+          {([["1m", 60_000], ["5m", 300_000], ["15m", 900_000]] as const).map(([l, ms]) => <button key={l} aria-pressed={s.barMs === ms} className={btn} onClick={() => feed.open(m.symbol, ms)}>{l}</button>)}
+          <select aria-label="Price step of the footprint" className={`${btn} bg-transparent`} value={String(s.tick)} onChange={(e) => feed.setTick(Number(e.target.value))}>
+            {[...new Set([base / 5, base / 2, base, base * 2, base * 5, s.tick])].sort((a, b) => a - b).map((t) => <option key={t} value={String(t)}>step {fmt.price(t)}</option>)}
+          </select>
+          {s.status === "paused" || s.status === "error" ? <button className={btn} onClick={() => feed.open(m.symbol)}>Resume</button> : <button className={btn} onClick={() => feed.pause()}>Pause</button>}
+        </div>
+      </div>
+      {s.error && <p role="alert" className="mt-2 rounded border border-danger/40! px-2.5 py-1.5 text-xs text-danger">{s.error}</p>}
+
+      <div className="mt-3 grid grid-cols-2 overflow-hidden rounded-md sm:grid-cols-3 xl:grid-cols-6">
+        {tile("Spread", Number.isFinite(mid) ? bps((s.asks[0][0] - s.bids[0][0]) / mid * 1e4) : "–", "", "Best ask minus best bid, in hundredths of a percent of the price.")}
+        {tile("Book imbalance, top 20", s.bids.length ? signed(imbalance(s.bids, s.asks, 20)) : "–", tone(imbalance(s.bids, s.asks, 20)), "(bids − asks) ÷ (bids + asks) over the 20 best prices a side. Above zero, more size is waiting to buy.")}
+        {tile(`Book imbalance, ${deepB.length + deepA.length} levels`, s.deep ? signed(imbalance(deepB, deepA)) : "–", tone(imbalance(deepB, deepA)), "The same measure over the whole snapshot.")}
+        {tile("Microprice vs mid", Number.isFinite(mp) ? signed((mp / mid - 1) * 1e4) + " bps" : "–", tone((mp / mid - 1) * 2e4), "The mid weighted by the size at the best bid and ask. It leans toward the thinner side.")}
+        {tile(`Delta, last ${s.bars.length} bars`, s.bars.length ? signed(dl) : "–", tone(vol > 0 ? dl / vol : 0), "Volume bought at the ask minus volume sold at the bid.")}
+        {tile("Market buy of $100k", Number.isFinite(cost.bps) ? bps(cost.bps) + (cost.filled < 0.999 ? " (book too thin)" : "") : "–", "", "How far above the best ask the average fill would be, from the resting orders right now.")}
+      </div>
+
+      <div className="mt-4 grid gap-4 xl:grid-cols-[13.5rem_minmax(0,1fr)_12.5rem]">
+        <Ladder s={s} mid={mid} />
+        <div className="min-w-0">
+          <p className={eyebrow}>(Resting orders through time)</p>
+          <Heat s={s} />
+          <p className={`${eyebrow} mt-3`}>(Depth: cumulative size on each side)</p>
+          <Depth bids={deepB} asks={deepA} />
+          <Walls bids={deepB} asks={deepA} />
+        </div>
+        <Tape s={s} />
+      </div>
+
+      <div className="mt-5">
+        <div className="flex flex-wrap items-baseline gap-x-3">
+          <p className={eyebrow}>(Footprint: sold at the bid × bought at the ask, at each price)</p>
+          {s.filled < 1 && <span className="font-mono text-[10.5px] text-muted">loading recent trades {Math.round(s.filled * 100)}%</span>}
+          {vol > 0 && <span className="font-mono text-[10.5px] text-muted">{(buyVol / vol * 100).toFixed(0)}% of volume was bought at the ask</span>}
+        </div>
+        <Footprint bars={shown} tick={s.tick} />
+      </div>
+
+      {hist && dev && (
+        <p className="mt-4 rounded-md border border-border bg-surface px-3 py-2 text-xs leading-5 text-fg-soft">
+          On the loaded {dev.ds.tf} bars (last {hist.bars}): {(hist.buy_share * 100).toFixed(1)}% of volume was bought at the ask, CVD moved {signed(hist.cvd, 0)} while price moved {signed(hist.price_change * 100, 1)}%.
+          {" "}Every bar back to the start of the data carries this, so strategies and the agent can use <code className="font-mono text-[11px]">bars[&quot;delta&quot;]</code>, <code className="font-mono text-[11px]">bars[&quot;buy_volume&quot;]</code> and <code className="font-mono text-[11px]">ek.orderflow.cvd(bars)</code>. Turn on Delta and CVD in the chart toolbar to see them.{" "}
+          <button className="text-accent underline-offset-2 hover:underline" onClick={() => exportFlow(dev.ds)}>Download these bars with order flow (CSV)</button>
+        </p>
+      )}
+      <p className="mt-3 text-[11px] leading-4 text-muted">
+        Straight from Binance&rsquo;s public feed to this browser. Nothing here passes through an edgekit server, and it stops when you leave this panel. The live book cannot be backtested: no free source keeps its full history. Bar-level delta can, for the whole history.
+      </p>
+    </div>
+  );
+}
+
+/** The loaded bars with their order flow, as a file that edgekit, pandas or a spreadsheet can read. */
+function exportFlow(d: { symbol: string; tf: string; t: Float64Array; o: Float64Array; h: Float64Array; l: Float64Array; c: Float64Array; v: Float64Array; bv?: Float64Array; n?: Float64Array }) {
+  if (!d.bv) return;
+  const rows = ["time_utc,open,high,low,close,volume,buy_volume,sell_volume,delta,cvd,trades"];
+  for (let i = 0, cvd = 0; i < d.t.length; i++) {
+    const dl = 2 * d.bv[i] - d.v[i];
+    cvd += dl;
+    rows.push([new Date(d.t[i]).toISOString().slice(0, 19).replace("T", " "), d.o[i], d.h[i], d.l[i], d.c[i], d.v[i], d.bv[i], +(d.v[i] - d.bv[i]).toFixed(8), +dl.toFixed(8), +cvd.toFixed(8), d.n ? d.n[i] : ""].join(","));
+  }
+  download(`${d.symbol}-${d.tf}-orderflow.csv`, rows.join("\n") + "\n", "text/csv");
+}
+
+function Ladder({ s, mid }: { s: FlowState; mid: number }) {
+  const rows = 14, asks = s.asks.slice(0, rows), bids = s.bids.slice(0, rows);
+  const top = Math.max(1e-12, ...asks.map((l) => l[1]), ...bids.map((l) => l[1]));
+  const row = (l: Level, side: "ask" | "bid") => (
+    <li key={side + l[0]} className="relative flex justify-between px-2 py-px font-mono text-[11px] tabular-nums">
+      <i className={`absolute inset-y-0 right-0 ${side === "ask" ? "bg-danger/15" : "bg-accent/15"}`} style={{ width: `${Math.min(100, l[1] / top * 100)}%` }} />
+      <span className={`relative ${side === "ask" ? "text-danger" : "text-accent"}`}>{px(l[0])}</span><span className="relative text-fg-soft">{qty(l[1])}</span>
+    </li>
+  );
+  return (
+    <div>
+      <p className={eyebrow}>(Order book)</p>
+      <ul aria-label="Order book" className="mt-1.5 rounded-md border border-border py-1">
+        {asks.length === 0 && <li className="px-2 py-6 text-center text-xs text-muted">Waiting for the book…</li>}
+        {[...asks].reverse().map((l) => row(l, "ask"))}
+        {Number.isFinite(mid) && <li className="my-0.5 border-y border-border bg-surface px-2 py-1 text-center font-mono text-[12px] font-semibold text-fg">{px(mid)}</li>}
+        {bids.map((l) => row(l, "bid"))}
+      </ul>
+    </div>
+  );
+}
+
+function Tape({ s }: { s: FlowState }) {
+  const big = useMemo(() => { const q = s.tape.map((t) => t.q).sort((a, b) => a - b); return q.length ? q[Math.floor(q.length * 0.9)] : Infinity; }, [s.tape]);
+  return (
+    <div>
+      <p className={eyebrow}>(Trades as they happen)</p>
+      <ul aria-label="Recent trades" className="mt-1.5 max-h-[27rem] overflow-hidden rounded-md border border-border py-1">
+        {s.tape.length === 0 && <li className="px-2 py-6 text-center text-xs text-muted">Waiting for trades…</li>}
+        {s.tape.slice(0, 30).map((t, i) => (
+          <li key={t.t + ":" + i} className={`flex justify-between gap-2 px-2 py-px font-mono text-[11px] tabular-nums ${t.q >= big ? (t.s > 0 ? "bg-accent/10" : "bg-danger/10") : ""}`}>
+            <span className="text-muted">{clock(t.t)}</span><span className={t.s > 0 ? "text-accent" : "text-danger"}>{px(t.p)}</span><span className={t.q >= big ? "font-semibold text-fg" : "text-fg-soft"}>{qty(t.q)}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-1 text-[10.5px] leading-4 text-muted">Green lifted the ask (a buyer in a hurry). Red hit the bid. Shaded rows are the largest tenth.</p>
+    </div>
+  );
+}
+
+function useCanvas(draw: (g: CanvasRenderingContext2D, w: number, h: number) => void, deps: unknown[]) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const paint = () => {
+      const r = el.getBoundingClientRect(), k = window.devicePixelRatio || 1;
+      if (r.width < 10) return;
+      if (el.width !== Math.round(r.width * k) || el.height !== Math.round(r.height * k)) { el.width = Math.round(r.width * k); el.height = Math.round(r.height * k); }
+      const g = el.getContext("2d")!;
+      g.setTransform(k, 0, 0, k, 0, 0);
+      g.clearRect(0, 0, r.width, r.height);
+      draw(g, r.width, r.height);
+    };
+    const id = requestAnimationFrame(paint), ro = new ResizeObserver(paint);
+    ro.observe(el);
+    return () => { cancelAnimationFrame(id); ro.disconnect(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the caller lists what the picture depends on
+  }, deps);
+  return ref;
+}
+
+/** Depth heatmap: each column is one snapshot of the book, brightness is resting size, the line is the mid. */
+function Heat({ s }: { s: FlowState }) {
+  const ref = useCanvas((g, w, h) => {
+    const snaps = s.heat;
+    g.font = "10px ui-monospace, monospace";
+    if (snaps.length < 2) { g.fillStyle = css("--muted"); g.fillText("Collecting snapshots of the book. A picture forms within a few seconds.", 8, 18); return; }
+    const last = snaps[snaps.length - 1];
+    let lo = Infinity, hi = -Infinity;
+    for (const x of snaps) { if (x.mid < lo) lo = x.mid; if (x.mid > hi) hi = x.mid; }
+    let reach = 0;
+    for (let i = 0; i < last.px.length; i++) reach = Math.max(reach, Math.abs(last.px[i] - last.mid));
+    lo -= reach * 0.9; hi += reach * 0.9;
+    const step = last.px.length > 1 ? Math.abs(last.px[1] - last.px[0]) || 1 : 1, axis = 54;
+    const slots = Math.max(snaps.length, 40), X = (i: number) => (i / slots) * (w - axis), Y = (p: number) => h - ((p - lo) / (hi - lo)) * h;
+    const cw = (w - axis) / slots + 0.6, ch = Math.max(1.5, (step / (hi - lo)) * h + 0.5);
+    const sizes = Array.from(last.sz).sort((a, b) => a - b), cap = sizes[Math.floor(sizes.length * 0.97)] || 1;
+    const bid = css("--accent"), ask = css("--danger");
+    snaps.forEach((x, i) => {
+      for (let k = 0; k < x.px.length; k++) {
+        const p = x.px[k];
+        if (p < lo || p > hi) continue;
+        g.globalAlpha = Math.min(1, Math.pow(x.sz[k] / cap, 0.6)) * 0.9;
+        g.fillStyle = p < x.mid ? bid : ask;
+        g.fillRect(X(i), Y(p) - ch, cw, ch);
+      }
+    });
+    g.globalAlpha = 1; g.strokeStyle = css("--fg"); g.lineWidth = 1.2; g.beginPath();
+    snaps.forEach((x, i) => (i ? g.lineTo(X(i) + cw / 2, Y(x.mid)) : g.moveTo(X(i) + cw / 2, Y(x.mid))));
+    g.stroke();
+    g.clearRect(w - axis, 0, axis, h);
+    g.fillStyle = css("--muted");
+    for (let k = 0; k <= 4; k++) { const p = lo + ((hi - lo) * k) / 4; g.fillText(fmt.price(p), w - axis + 4, Math.min(h - 3, Math.max(10, Y(p) + 3))); }
+    g.fillText(clock(snaps[0].t), 4, h - 4);
+  }, [s.heat]);
+  return <canvas ref={ref} role="img" aria-label="Heatmap of resting orders by price through time" className="mt-1.5 h-56 w-full rounded-md border border-border bg-bg" />;
+}
+
+function Depth({ bids, asks }: { bids: Level[]; asks: Level[] }) {
+  const ref = useCanvas((g, w, h) => {
+    if (!bids.length || !asks.length) return;
+    const lo = bids[bids.length - 1][0], hi = asks[asks.length - 1][0], axis = 14;
+    let cb = 0, ca = 0;
+    const B = bids.map(([p, q]) => [p, (cb += q)] as const), A = asks.map(([p, q]) => [p, (ca += q)] as const), top = Math.max(cb, ca) || 1;
+    const X = (p: number) => ((p - lo) / (hi - lo)) * w, Y = (v: number) => (h - axis) - (v / top) * (h - axis - 6);
+    const area = (pts: readonly (readonly [number, number])[], color: string) => {
+      g.beginPath(); g.moveTo(X(pts[0][0]), Y(0));
+      for (const [p, v] of pts) g.lineTo(X(p), Y(v));
+      g.lineTo(X(pts[pts.length - 1][0]), Y(0)); g.closePath();
+      g.globalAlpha = 0.2; g.fillStyle = color; g.fill();
+      g.globalAlpha = 1; g.strokeStyle = color; g.lineWidth = 1.2; g.beginPath();
+      pts.forEach(([p, v], i) => (i ? g.lineTo(X(p), Y(v)) : g.moveTo(X(p), Y(v)))); g.stroke();
+    };
+    area(B, css("--accent")); area(A, css("--danger"));
+    g.font = "10px ui-monospace, monospace"; g.fillStyle = css("--muted");
+    g.fillText(fmt.price(lo), 4, h - 3);
+    const t = fmt.price(hi); g.fillText(t, w - g.measureText(t).width - 4, h - 3);
+    g.fillText(qty(cb) + " bid", 4, 11);
+    const a = qty(ca) + " offered"; g.fillText(a, w - g.measureText(a).width - 4, 11);
+  }, [bids, asks]);
+  return <canvas ref={ref} role="img" aria-label="Cumulative depth of the order book" className="mt-1.5 h-28 w-full rounded-md border border-border bg-bg" />;
+}
+
+function Walls({ bids, asks }: { bids: Level[]; asks: Level[] }) {
+  const b = useMemo(() => walls(bids), [bids]), a = useMemo(() => walls(asks), [asks]);
+  if (!b.length && !a.length) return null;
+  return (
+    <p className="mt-2 font-mono text-[11px] leading-5 text-muted">
+      Largest resting orders:{" "}
+      {b.map(([p, q]) => <span key={"b" + p} className="mr-3 text-accent">buy {qty(q)} at {px(p)}</span>)}
+      {a.map(([p, q]) => <span key={"a" + p} className="mr-3 text-danger">sell {qty(q)} at {px(p)}</span>)}
+    </p>
+  );
+}
+
+function Footprint({ bars, tick }: { bars: FpBar[]; tick: number }) {
+  const { prices, top, profile, most } = useMemo(() => {
+    const total = new Map<number, number>();
+    let top = 1e-12;
+    for (const b of bars) for (const [p, [bid, ask]] of b.cells) { total.set(p, (total.get(p) ?? 0) + bid + ask); top = Math.max(top, bid, ask); }
+    const prices = [...total.keys()].sort((x, y) => y - x);
+    return { prices: prices.slice(0, 60), top, profile: total, most: Math.max(1e-12, ...total.values()) };
+  }, [bars]);
+  if (!bars.length) return <p className="mt-2 rounded-md border border-border px-3 py-6 text-center text-xs text-muted">Waiting for trades…</p>;
+  const key = (p: number) => Math.round(p / tick);
+  return (
+    <div className="mt-1.5 overflow-x-auto rounded-md border border-border">
+      <table className="w-full border-collapse font-mono text-[10.5px] tabular-nums">
+        <thead>
+          <tr className="border-b border-border text-muted">
+            <th className="sticky left-0 bg-bg px-2 py-1 text-left font-normal">Price</th>
+            {bars.map((b) => <th key={b.t} className="px-1 py-1 text-center font-normal">{clock(b.t).slice(0, 5)}</th>)}
+            <th className="px-2 py-1 text-left font-normal">Volume at price</th>
+          </tr>
+        </thead>
+        <tbody>
+          {prices.map((p) => (
+            <tr key={p}>
+              <td className="sticky left-0 bg-bg px-2 py-px text-fg-soft">{fmt.price(p)}</td>
+              {bars.map((b) => {
+                const c = b.cells.get(p);
+                if (!c) return <td key={b.t} className={`px-1 ${p <= b.h && p >= b.l - tick ? "bg-surface" : ""}`} />;
+                const [bid, ask] = c, d = ask - bid;
+                // diagonal comparison: bought here against sold one step lower, and the mirror
+                const below = [...b.cells].find(([q]) => key(q) === key(p) - 1)?.[1][0] ?? 0, above = [...b.cells].find(([q]) => key(q) === key(p) + 1)?.[1][1] ?? 0;
+                const buyImb = below > 0 && ask >= 3 * below, sellImb = above > 0 && bid >= 3 * above;
+                return (
+                  <td key={b.t} className="px-1 py-px text-center" style={{ background: `color-mix(in srgb, var(${d >= 0 ? "--accent" : "--danger"}) ${Math.round(Math.min(1, Math.abs(d) / top) * 42)}%, transparent)` }}>
+                    <span className={sellImb ? "font-bold text-danger" : "text-fg-soft"}>{qty(bid)}</span><span className="px-0.5 text-muted">×</span><span className={buyImb ? "font-bold text-accent" : "text-fg-soft"}>{qty(ask)}</span>
+                  </td>
+                );
+              })}
+              <td className="px-2"><i className="block h-2 rounded-sm bg-fg-soft/40" style={{ width: `${Math.max(2, (profile.get(p) ?? 0) / most * 100)}%` }} /></td>
+            </tr>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr className="border-t border-border">
+            <td className="sticky left-0 bg-bg px-2 py-1 text-muted">Delta</td>
+            {bars.map((b) => <td key={b.t} className={`px-1 py-1 text-center font-semibold ${b.buy - b.sell >= 0 ? "text-accent" : "text-danger"}`}>{signed(b.buy - b.sell)}</td>)}
+            <td />
+          </tr>
+          <tr>
+            <td className="sticky left-0 bg-bg px-2 pb-1 text-muted">Trades</td>
+            {bars.map((b) => <td key={b.t} className="px-1 pb-1 text-center text-muted">{fmt.int(b.n)}</td>)}
+            <td />
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  );
+}

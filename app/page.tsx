@@ -40,12 +40,14 @@ const FAQ = [
   ["Do I need to code?", "No. You describe the strategy and the AI writes the code. You can read and edit it if you want to."],
   ["What does it cost?", "edgekit is free and open source. The AI chat runs on your own API key, which you get from Anthropic, OpenAI or Google and pay them for by use. A ChatGPT or Claude chat subscription does not include a key. Google has a free tier."],
   ["Which markets?", "Twenty major crypto pairs with no key at all, from 15-minute to daily bars, back to 2018. Stocks, ETFs, forex and gold through a free Twelve Data key that stays in your browser. Anything else as a CSV file."],
+  ["Does it really run on my computer?", "Yes. The backtests, the ten checks, the simulations and the charts are all computed in your browser, on your processor. The site only hands over the page and the open-source library; there is no edgekit server doing the work, no account and no upload. Once the page and a market have loaded, you can switch the network off and keep testing."],
+  ["Is there order flow?", "Yes, free. Crypto bars carry buy and sell volume, so delta and CVD are on the chart and usable in strategies for the whole history. The Order flow panel shows the live order book, tape, footprint and depth heatmap, streamed from Binance's public feed straight to your browser. The library can download months of trade-by-trade history to your disk."],
   ["Where does my strategy go?", "Nowhere. It runs in your browser and is stored there. Your chat goes to the AI provider you chose, and research sends search terms to public indexes. The Privacy tab lists every service the page talks to, with a switch beside each."],
   ["Can I use more than one AI?", "Yes. Add a key for each provider you like, then pick a main model for the thinking and a fast, cheap one for reading sources and quick questions."],
   ["Will it tell me what to trade?", "No. It tests your rules and tells you what the history says. It is not investment advice, and a backtest is never a promise."],
 ];
 const FACTS = ["No coding", "Results in dollars", "Crypto, stocks and forex", "Research with sources", "Bar-by-bar replay", "10 honesty checks", "A year of prices held back", "$100k account simulator",
-  "Position sizing", "Reports you can keep", "Several AIs at once", "Memory you can edit", "No account", "Free and open source"];
+  "Position sizing", "Live order book and tape", "Delta and CVD", "Reports you can keep", "Several AIs at once", "Memory you can edit", "Runs 100% on your machine", "No account", "Free and open source"];
 
 function Shot({ id, label }: { id: string; label: string }) {
   return (
@@ -70,12 +72,12 @@ export default function Home() {
       <section className={`${wrap} pb-14 pt-8 sm:pt-12`}>
         <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-5">
           <div>
-            <p className="eyebrow soft-in">(For traders · free · runs in your browser)</p>
+            <p className="eyebrow soft-in">(For traders · free · runs on your own computer)</p>
             <h1 className="display mt-3 text-[clamp(1.75rem,3.6vw,3rem)] font-semibold text-fg">
               <span className="line-mask"><span style={{ "--i": 0 } as React.CSSProperties}>Describe your strategy. Watch it trade. <span className="text-accent">Then trade it.</span></span></span>
             </h1>
             <p className="soft-in mt-3 max-w-[68ch] text-[15.5px] leading-6 text-fg-soft" style={{ "--i": 1 } as React.CSSProperties}>
-              Type a trading idea in plain words. edgekit turns it into exact rules, replays it on years of real prices and tells you honestly whether it would have made money. Or practise it by hand, bar by bar.
+              Type a trading idea in plain words. edgekit turns it into exact rules, replays it on years of real prices and tells you honestly whether it would have made money. Or practise it by hand, bar by bar. All of it runs locally, in your browser: your strategies, data and results never touch our servers.
             </p>
           </div>
           <div className="soft-in flex flex-wrap items-center gap-x-6 gap-y-3" style={{ "--i": 2 } as React.CSSProperties}>

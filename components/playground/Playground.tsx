@@ -8,6 +8,7 @@ import { TEMPLATES } from "@/lib/playground/templates";
 import { fmt } from "@/lib/playground/util";
 import { Agent } from "./Agent";
 import { Chart } from "./Chart";
+import { FlowView } from "./Flow";
 import { CodeBlock, Prose } from "./Code";
 import { CompareView } from "./Compare";
 import { Dialog } from "./Dialog";
@@ -42,7 +43,7 @@ function Split({ id, dir, initial, children }: { id: string; dir: "row" | "col";
 const VIEWS: Record<PanelId, () => React.ReactNode> = {
   chart: () => <Chart />, chat: () => <Agent />, code: () => <CodePane />, results: () => <ResultsView />, trades: () => <TradesView />,
   gauntlet: () => <GauntletView />, montecarlo: () => <MonteCarloView />, params: () => <ParamsView />, plan: () => <PlanView />, compare: () => <CompareView />, notebook: () => <NotebookView />,
-  research: () => <ResearchView />, simulate: () => <SimulatorView />, memory: () => <MemoryView />, log: () => <LogView />,
+  research: () => <ResearchView />, simulate: () => <SimulatorView />, memory: () => <MemoryView />, log: () => <LogView />, flow: () => <FlowView />,
 };
 const FILL: PanelId[] = ["chart", "chat", "code", "research"]; // these manage their own scrolling
 const SLOT_NAME: Record<Slot, string> = { a: "top left", b: "bottom left", c: "top right", d: "bottom right" };
@@ -296,6 +297,7 @@ function Toolbar() {
         {dev && loading === null && <>{fmt.int(dev.ds.t.length)} bars, {fmt.day(dev.ds.t[0])} to {fmt.day(dev.ds.t[dev.ds.t.length - 1])}{data?.gaps ? `, ${fmt.int(data.gaps)} missing` : ""}</>}
       </span>
       <div className="ml-auto flex min-w-0 items-center gap-1 max-sm:order-2 sm:gap-2">
+        {engine.state === "ready" && <span title="Backtests, checks, simulations and charts are computed in this browser, on your processor. Your strategies, data and results are stored here and never sent to an edgekit server." className="flex items-center gap-1.5 whitespace-nowrap font-mono text-[10.5px] uppercase tracking-[0.08em] text-muted max-xl:hidden"><i className="h-1.5 w-1.5 rounded-full bg-accent" />Runs on this computer</span>}
         {engine.state !== "ready" && <span aria-live="polite" className={`min-w-0 max-w-72 truncate text-[11px] max-sm:hidden ${engine.state === "error" ? "text-danger" : "text-muted"}`} title={engine.msg}>{engine.msg}{engine.state === "loading" ? "…" : ""}</span>}
         <PanelsMenu />
         <button onClick={() => lab.set({ hub: "ai" })} className="h-8 rounded-md px-2 text-xs text-muted hover:text-fg">AI &amp; keys</button>
@@ -460,6 +462,7 @@ function SettingsDialog({ onClose }: { onClose: () => void }) {
           <label>Agent backtests per idea<select className={num} value={s.budget} onChange={(e) => lab.saveSettings({ budget: Number(e.target.value) })}>{[4, 8, 12, 20].map((n) => <option key={n}>{n}</option>)}</select></label>
         </div>
         <div><p className="font-medium text-fg">Sealed from {fmt.day(s.sealDate)}</p><p className="text-muted">Set the first time you opened the playground and the same for every market, so switching coin or timeframe cannot leak it. Datasets too short for that date seal their last fifth instead.</p></div>
+        <div><p className="font-medium text-fg">Where it runs</p><p className="text-muted">On this computer. Backtests, the gauntlet, simulations and charts are computed in this browser tab, on your processor. There is no edgekit server doing the work and nothing to upload. The only things that leave are the requests you can see in Privacy: prices from the market data source, and your chat to the AI provider you chose.</p></div>
         <div><p className="font-medium text-fg">Where things are kept</p><p className="text-muted">Prices, strategies, runs, conversations, memory and research are stored in this browser only. Clearing site data deletes them, so export now and then. <button className="text-accent hover:underline" onClick={() => { onClose(); lab.set({ hub: "privacy" }); }}>Privacy, export and delete</button></p></div>
       </div>
     </Dialog>

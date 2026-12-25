@@ -1,7 +1,7 @@
 // Trading by hand on a chart that only shows the past: the bookkeeping, and a simulated market to do it on.
 import type { Cost, Dataset } from "./types";
 
-export type PBars = Pick<Dataset, "t" | "o" | "h" | "l" | "c" | "v"> & { key: string; symbol: string; tf: string; stepMs: number };
+export type PBars = Pick<Dataset, "t" | "o" | "h" | "l" | "c" | "v" | "bv"> & { key: string; symbol: string; tf: string; stepMs: number };
 export type Position = { dir: 1 | -1; ei: number; entry: number; stop: number; stop0: number; dist: number; target: number | null };
 export type Fill = { ei: number; xi: number; et: number; xt: number; dir: number; entry: number; exit: number; stop0: number; stop_dist: number; gross: number; cost: number; r: number; reason: string };
 export type PracticeLog = {

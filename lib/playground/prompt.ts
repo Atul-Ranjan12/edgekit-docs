@@ -76,6 +76,8 @@ class Name(ek.strategy.BaseStrategy):
 
 Signatures: sma(x, n), ema(x, n), rsi(c, n), zscore(x, win), atr(h, l, c, n), adx(h, l, c, n), donchian(h, l, n) -> (upper, lower), hawkes(x, kappa). bars also has "volume" and a UTC DatetimeIndex (bar open time).
 
+Order flow. On crypto markets (and any CSV with a buy-volume column) every bar also has "buy_volume" (bought at the ask by an aggressor), "sell_volume" (sold at the bid), "delta" (buy minus sell) and "trades" (number of trades). Check with "delta" in bars.columns and say so plainly if the market has none. Importing it as "from edgekit import orderflow as of" gives of.cvd(bars) (running sum of delta; of.cvd(bars, 50) is a rolling sum), of.delta_divergence(close, cvd, lookback) (+1 where price makes a new low and CVD does not, -1 for the mirror), of.absorption(bars, window) (z-score of one-sided volume per unit of range) and of.volume_profile(price, volume) (point of control and value area). They are causal but include their own bar, so lag() them like any indicator. Use delta and rolling CVD, not the raw cumulative level, which depends on where the data starts. The live order book cannot be backtested (no free history exists); the order_flow tool shows it as it is now, as context only.
+
 Rules the engine enforces:
 - Indicators include their own bar. lag() everything you decide with, unless you fill at that bar's close.
 - level is a stop or market order. A long fills at max(level, open), and only if the high reached level. To enter at the open use level=P["o"][i]. To act on a confirmed close use level=P["c"][i]. Limit orders below the market are not supported.
@@ -118,10 +120,11 @@ const def = (name: string, description: string, properties: Record<string, objec
 
 export const TOOLS: ToolDef[] = [
   def("lab_notebook", "What has been tried so far in this lab: hypotheses, results, verdicts and lessons, and how many configurations have been counted against the current market."),
+  def("order_flow", "Order flow of the current market: over the recent bars, the share of volume bought at the ask, cumulative delta against price, and how often price made a high without buying; plus, for crypto, the live order book right now (spread, imbalance, largest resting orders, cost of a market order). Use it when the idea is about buyers and sellers, absorption, delta, CVD or liquidity."),
   def("market_anatomy", "Statistics of the current market over the development period: volatility, autocorrelation, variance ratios, yearly returns, and cost as a share of risk."),
   def("set_market", "Load a different market or timeframe: crypto from Binance, or a stock, ETF, forex pair or metal through the person's own data key. Use it when the idea calls for it, not to shop for a lucky one.", {
     symbol: str("Crypto: BTCUSDT, ETHUSDT, SOLUSDT. Stocks and ETFs: AAPL, SPY, QQQ. Forex and metals: EUR/USD, XAU/USD."),
-    timeframe: { type: "string", enum: ["15m", "30m", "1h", "2h", "4h", "6h", "8h", "12h", "1d"], description: "Bar size. Stocks and forex have no 6h or 12h bars." },
+    timeframe: { type: "string", enum: ["1m", "5m", "15m", "30m", "1h", "2h", "4h", "6h", "8h", "12h", "1d"], description: "Bar size. Stocks and forex have no 1m, 5m, 6h or 12h bars. 1m and 5m reach back only a few months." },
     kind: { type: "string", enum: ["crypto", "stocks"], description: "crypto (default) or stocks, which also covers ETFs, forex and metals." },
   }, ["symbol", "timeframe"]),
   def("set_costs", "Set the trading costs every test uses. Use a preset, or exact figures for the venue the idea is meant for. Costs must be realistic for a real account; they cannot be set to zero.", {

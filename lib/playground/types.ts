@@ -40,6 +40,8 @@ export type Cost = { spread_rt: number; swap_day: number };
 export type Dataset = {
   key: string; source: "binance" | "csv" | "twelvedata"; symbol: string; tf: string; stepMs: number;
   t: Float64Array; o: Float64Array; h: Float64Array; l: Float64Array; c: Float64Array; v: Float64Array;
+  /** Order flow, when the source has it: buy-aggressor volume and the number of trades in each bar. */
+  bv?: Float64Array; n?: Float64Array;
   requestedFrom: number; fetchedAt: number; gaps: number; hash: string;
 };
 

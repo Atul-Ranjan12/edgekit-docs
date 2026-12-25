@@ -15,8 +15,8 @@ const LINES = ["#5b8def", "#d08b2c", "#a86fd6", "#2aa7a1", "#c96a8a", "#8a9a3b"]
 const KINDS = { sma: "SMA", ema: "EMA", bb: "Bollinger", donchian: "Donchian", rsi: "RSI", atr: "ATR" } as const;
 type Kind = keyof typeof KINDS;
 type Ind = { kind: Kind; n: number };
-type Prefs = { type: "candles" | "bars" | "line"; log: boolean; volume: boolean; trades: boolean; stops: boolean; equity: boolean; dd: boolean; inds: Ind[] };
-const DEFAULTS: Prefs = { type: "candles", log: false, volume: true, trades: true, stops: true, equity: true, dd: false, inds: [] };
+type Prefs = { type: "candles" | "bars" | "line"; log: boolean; volume: boolean; trades: boolean; stops: boolean; equity: boolean; dd: boolean; delta: boolean; cvd: boolean; inds: Ind[] };
+const DEFAULTS: Prefs = { type: "candles", log: false, volume: true, trades: true, stops: true, equity: true, dd: false, delta: false, cvd: false, inds: [] };
 const SPEEDS = [0, 1, 4, 16, 64, 256]; // 0 is the quick sweep: the whole run in a few seconds, however long it is
 const QUICK_SECONDS = 4;
 const BARS_PER_SECOND = 6;
@@ -144,7 +144,7 @@ export function Chart() {
     const d = b.d, k = i === null || i < 0 || i >= b.hi ? b.hi - 1 : i;
     if (k < 0) return;
     const ch = k > 0 ? d.c[k] / d.c[k - 1] - 1 : 0, p = prRef.current;
-    el.textContent = `${blind.current && p ? "Bar " + (k - p.start) : fmt.stamp(d.t[k] / 1000)}   O ${fmt.price(d.o[k])}  H ${fmt.price(d.h[k])}  L ${fmt.price(d.l[k])}  C ${fmt.price(d.c[k])}  ${ch >= 0 ? "+" : "−"}${Math.abs(ch * 100).toFixed(2)}%${blind.current ? "" : "  V " + fmt.int(d.v[k])}`;
+    el.textContent = `${blind.current && p ? "Bar " + (k - p.start) : fmt.stamp(d.t[k] / 1000)}   O ${fmt.price(d.o[k])}  H ${fmt.price(d.h[k])}  L ${fmt.price(d.l[k])}  C ${fmt.price(d.c[k])}  ${ch >= 0 ? "+" : "−"}${Math.abs(ch * 100).toFixed(2)}%${blind.current ? "" : "  V " + fmt.int(d.v[k]) + (d.bv ? "  Δ " + (2 * d.bv[k] - d.v[k] >= 0 ? "+" : "−") + fmt.int(Math.abs(2 * d.bv[k] - d.v[k])) : "")}`;
     el.style.color = ch >= 0 ? "var(--accent)" : "var(--danger)";
   }, []);
 
@@ -217,6 +217,22 @@ export function Chart() {
       v.priceScale().applyOptions({ scaleMargins: { top: 0.84, bottom: 0 } });
       fixed.push({ s: v, arr: [], at: (i) => ({ time: T(i), value: d.v[i], color: (d.c[i] >= d.o[i] ? up : down) + "44" }) });
     }
+    // order flow, when the market has it: buy-aggressor minus sell-aggressor volume per bar, and its running sum
+    if (d.bv && (prefs.delta || prefs.cvd)) {
+      const bv = d.bv, dl = (i: number) => 2 * bv[i] - d.v[i];
+      if (prefs.delta) {
+        const s = c.addSeries(HistogramSeries, { priceFormat: { type: "volume" }, priceLineVisible: false, lastValueVisible: false }, pane++);
+        fixed.push({ s, arr: [], at: (i) => ({ time: T(i), value: dl(i), color: (dl(i) >= 0 ? up : down) + "aa" }) });
+        labels.push({ label: "Delta", color: up });
+      }
+      if (prefs.cvd) {
+        const cum = new Float64Array(n);
+        for (let i = 0, a = 0; i < n; i++) cum[i] = a += dl(i);
+        const col = LINES[hue++ % LINES.length];
+        fixed.push({ s: c.addSeries(LineSeries, { color: col, lineWidth: 1, priceLineVisible: false, lastValueVisible: true, crosshairMarkerVisible: false, priceFormat: { type: "volume" } }, pane++), arr: [], at: (i) => ({ time: T(i), value: cum[i] }) });
+        labels.push({ label: "CVD", color: col });
+      }
+    }
     for (const ind of prefs.inds) {
       const col = LINES[hue++ % LINES.length];
       if (ind.kind === "sma") line(sma(d.c, ind.n), col);
@@ -239,7 +255,7 @@ export function Chart() {
     writeLegend(null);
     setGen((g) => g + 1);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- srcKey names src
-  }, [src, prefs.type, prefs.volume, prefs.log, prefs.inds, theme, writeLegend]);
+  }, [src, prefs.type, prefs.volume, prefs.log, prefs.delta, prefs.cvd, prefs.inds, theme, writeLegend]);
 
   // ---- what the strategy drew and did: rebuilt when the run changes, without touching the price ----
   useEffect(() => {
@@ -561,7 +577,7 @@ export function Chart() {
         </select>
         <button aria-expanded={menu === "ind"} className={`${tb} ${on(menu === "ind" || prefs.inds.length > 0)}`} onClick={() => setMenu(menu === "ind" ? null : "ind")}>Indicators{prefs.inds.length ? ` ${prefs.inds.length}` : ""}</button>
         <span className="mx-1 h-3.5 w-px shrink-0 bg-border" />
-        {([["volume", "Vol"], ["trades", "Trades"], ["stops", "Stops"], ["equity", "Equity"], ["dd", "Drawdown"], ["log", "Log"]] as const).filter(([k]) => !pr || k === "volume" || k === "log").map(([k, label]) => (
+        {([["volume", "Vol"], ["trades", "Trades"], ["stops", "Stops"], ["equity", "Equity"], ["dd", "Drawdown"], ["delta", "Delta"], ["cvd", "CVD"], ["log", "Log"]] as const).filter(([k]) => (!pr || k === "volume" || k === "log") && ((k !== "delta" && k !== "cvd") || !!src?.bv)).map(([k, label]) => (
           <button key={k} aria-pressed={prefs[k]} className={`${tb} ${on(prefs[k])}`} onClick={() => save({ [k]: !prefs[k] })}>{label}</button>
         ))}
         <span className="mx-1 h-3.5 w-px shrink-0 bg-border" />

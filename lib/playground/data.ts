@@ -4,7 +4,7 @@ import { hash } from "./util";
 
 const H = 3_600_000;
 export const TIMEFRAMES: Record<string, number> = {
-  "15m": H / 4, "30m": H / 2, "1h": H, "2h": 2 * H, "4h": 4 * H, "6h": 6 * H, "8h": 8 * H, "12h": 12 * H, "1d": 24 * H,
+  "1m": H / 60, "5m": H / 12, "15m": H / 4, "30m": H / 2, "1h": H, "2h": 2 * H, "4h": 4 * H, "6h": 6 * H, "8h": 8 * H, "12h": 12 * H, "1d": 24 * H,
 };
 export const SYMBOLS = [
   "BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT", "ADAUSDT", "DOGEUSDT", "LTCUSDT", "LINKUSDT", "AVAXUSDT",
@@ -62,10 +62,11 @@ function finish(base: Pick<Dataset, "source" | "symbol" | "tf" | "stepMs" | "req
     (k === 0 || cols[0][i] !== cols[0][order[k - 1]]) && [1, 2, 3, 4].every((j) => cols[j][i] > 0) && cols[2][i] >= cols[3][i]);
   const pick = (j: number) => Float64Array.from(keep, (i) => cols[j][i]);
   const [t, o, h, l, c, v] = [0, 1, 2, 3, 4, 5].map(pick);
+  const flow = cols.length >= 8 && cols[6].length === cols[0].length ? { bv: pick(6), n: pick(7) } : {};
   let gaps = 0;
   if (base.source === "binance") for (let i = 1; i < t.length; i++) gaps += Math.max(0, Math.round((t[i] - t[i - 1]) / base.stepMs) - 1);
   return {
-    ...base, key: `${base.source}:${base.symbol}:${base.tf}`, t, o, h, l, c, v, gaps, fetchedAt: Date.now(),
+    ...base, key: `${base.source}:${base.symbol}:${base.tf}`, t, o, h, l, c, v, ...flow, gaps, fetchedAt: Date.now(),
     hash: hash(`${t.length}|${t[0]}|${t[t.length - 1]}|${Array.from(c.filter((_, i) => i % 97 === 0)).join()}`),
   };
 }
@@ -75,12 +76,14 @@ export async function loadBinance(m: Market, onProgress?: (p: number) => void, s
   const step = TIMEFRAMES[m.tf];
   const now = Math.floor(Date.now() / step) * step; // the current bar is still forming, so it is excluded
   const from = Math.max(Math.ceil(m.since / step) * step, now - MAX_BARS * step);
-  const old = await db.get<Dataset>("datasets", `binance:${m.symbol}:${m.tf}`);
-  const cols: number[][] = [[], [], [], [], [], []];
-  const add = (rows: Row[]) => rows.forEach((r) => { for (let j = 0; j < 6; j++) cols[j].push(Number(r[j])); });
+  const cached = await db.get<Dataset>("datasets", `binance:${m.symbol}:${m.tf}`);
+  const old = cached?.bv && cached.n ? cached : undefined; // a copy saved before order flow was kept is fetched again
+  // a kline row: 0 open time, 1-4 OHLC, 5 volume, 8 number of trades, 9 taker-buy volume
+  const cols: number[][] = [[], [], [], [], [], [], [], []], FROM = [0, 1, 2, 3, 4, 5, 9, 8];
+  const add = (rows: Row[]) => rows.forEach((r) => { for (let j = 0; j < 8; j++) cols[j].push(Number(r[FROM[j]]) || 0); });
   if (old && old.t.length) {
     if (from < old.requestedFrom) add(await range(m.symbol, m.tf, from, old.requestedFrom, onProgress, signal));
-    [old.t, old.o, old.h, old.l, old.c, old.v].forEach((a, j) => { for (const x of a) cols[j].push(x); });
+    [old.t, old.o, old.h, old.l, old.c, old.v, old.bv!, old.n!].forEach((a, j) => { for (const x of a) cols[j].push(x); });
     const tail = old.t[old.t.length - 1] + step;
     if (tail < now) add(await range(m.symbol, m.tf, tail, now, onProgress, signal));
   } else {
@@ -134,7 +137,7 @@ export async function loadTwelve(m: Market, key: string, onProgress?: (p: number
 export function slice(d: Dataset, a: number, b: number): Dataset {
   if (a <= 0 && b >= d.t.length) return d;
   const f = (x: Float64Array) => x.slice(Math.max(a, 0), b);
-  return { ...d, t: f(d.t), o: f(d.o), h: f(d.h), l: f(d.l), c: f(d.c), v: f(d.v) };
+  return { ...d, t: f(d.t), o: f(d.o), h: f(d.h), l: f(d.l), c: f(d.c), v: f(d.v), ...(d.bv && d.n ? { bv: f(d.bv), n: f(d.n) } : {}) };
 }
 
 /** Parse an OHLC(V) CSV: header names or Binance's headerless export; epoch s/ms/us or dates (UTC). */
@@ -160,10 +163,15 @@ export function parseCsv(text: string, name: string): Dataset {
     const iso = s.replace(/^(\d{4})[./](\d\d)[./](\d\d)/, "$1-$2-$3").replace(" ", "T");
     return Date.parse(iso.length <= 10 || /[zZ]|[+-]\d\d:?\d\d$/.test(iso.slice(10)) ? iso : iso + "Z");
   };
-  const cols: number[][] = [[], [], [], [], [], []];
+  // order flow, when the file has it: a buy-volume column, or Binance's own kline export (taker-buy volume is column 10)
+  const width = split(lines[0]).length;
+  const buyIx = headerless ? (width >= 10 ? 9 : -1) : find("buyvolume", "takerbuyvolume", "takerbuybasevolume", "takerbuybaseassetvolume", "bidvolume", "buyvol");
+  const cntIx = headerless ? (width >= 10 ? 8 : -1) : find("trades", "numberoftrades", "numtrades", "count", "tickcount");
+  const cols: number[][] = buyIx >= 0 && ix[5] >= 0 ? [[], [], [], [], [], [], [], []] : [[], [], [], [], [], []];
   for (const line of headerless ? lines : lines.slice(1)) {
     const row = split(line);
     const vals = [when(row), ...ix.slice(1).map((i) => (i < 0 ? 0 : Number(row[i])))];
+    if (cols.length === 8) vals.push(Number(row[buyIx]), cntIx >= 0 ? Number(row[cntIx]) : 0);
     if (vals.slice(0, 5).every(Number.isFinite)) vals.forEach((x, j) => cols[j].push(Number.isFinite(x) ? x : 0));
   }
   if (cols[0].length < 300) throw new Error(`Only ${cols[0].length} readable rows. At least 300 bars are needed.`);

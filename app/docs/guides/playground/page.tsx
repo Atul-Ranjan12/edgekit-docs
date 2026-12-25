@@ -231,6 +231,27 @@ export default function PlaygroundGuide() {
         <Li><Strong>Strategy code.</Strong> Runs in a separate worker with no access to your keys, your notebook or the open network.</Li>
       </Ul>
 
+      <H2>Order flow and the order book</H2>
+      <P>
+        Crypto bars carry more than price: each one also records how much volume was bought at the ask and how much
+        was sold at the bid. The difference is <Strong>delta</Strong>, and its running sum is <Strong>CVD</Strong>{" "}
+        (cumulative volume delta). Both are free, for the whole history.
+      </P>
+      <Ul>
+        <Li><Strong>On the chart.</Strong> Turn on <Code>Delta</Code> and <Code>CVD</Code> in the chart toolbar.</Li>
+        <Li><Strong>In a strategy.</Strong> <Code>bars[&quot;delta&quot;]</Code>, <Code>bars[&quot;buy_volume&quot;]</Code>, <Code>bars[&quot;sell_volume&quot;]</Code> and <Code>bars[&quot;trades&quot;]</Code>, plus the helpers in <A href="/docs/api/orderflow">edgekit.orderflow</A>. Start from the template <Code>Breakout with order flow</Code>, or just ask the agent for an order-flow idea.</Li>
+        <Li><Strong>The Order flow panel.</Strong> The live order book, the tape of trades, a footprint (sold at the bid × bought at the ask at each price), the depth curve and a heatmap of resting orders, streamed from Binance&rsquo;s public feed straight to your browser. It runs only while the panel is open.</Li>
+        <Li><Strong>1-minute and 5-minute bars</Strong> are available for crypto when you want to look closely. They reach back a few months.</Li>
+        <Li><Strong>Your own file.</Strong> A CSV with a <Code>buy_volume</Code> column (and optionally <Code>trades</Code>) gets the same treatment. The library&rsquo;s <Code>edgekit-orderflow</Code> command downloads months of it for free.</Li>
+      </Ul>
+      <Callout kind="warn" title="What can and cannot be tested">
+        <P>
+          Delta and CVD are in every historical bar, so strategies built on them go through the same ten checks as
+          anything else. The live order book is one moment in time: no free source keeps its full history, so it is
+          context for your judgement, not something a backtest can prove.
+        </P>
+      </Callout>
+
       <H2>How trades are simulated</H2>
       <Ul>
         <Li>One position at a time. If a bar touches both the stop and the exit, the stop is assumed to come first.</Li>

@@ -11,6 +11,7 @@ export const MODULES: { slug: string; title: string; blurb: string }[] = [
   { slug: "costs", title: "costs", blurb: "CostModel (fraction & pips), cost_stress" },
   { slug: "execution", title: "execution", blurb: "Almgren-Chriss, sqrt impact, TWAP/VWAP, shortfall" },
   { slug: "microstructure", title: "microstructure", blurb: "Roll & CS spreads, Amihud, Kyle lambda, VPIN" },
+  { slug: "orderflow", title: "orderflow", blurb: "free order-flow + order-book data, delta, CVD, footprint, depth" },
   { slug: "metrics", title: "metrics", blurb: "trade_stats, MAE/MFE, PSR, edge decay, capacity" },
   { slug: "risk", title: "risk", blurb: "VaR, CVaR, Cornish-Fisher, EVT (GPD, Hill), drawdown" },
   { slug: "dependence", title: "dependence", blurb: "rank corr, copulas, tail dependence, corr MST" },

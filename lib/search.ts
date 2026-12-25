@@ -256,6 +256,10 @@ const META: Record<string, { keywords: string; description: string }> = {
     keywords: "microstructure roll spread corwin schultz amihud kyle vpin tick rule api",
     description: "Liquidity and spread estimators from OHLCV.",
   },
+  "/docs/api/orderflow": {
+    keywords: "order flow orderflow order book orderbook depth delta cvd cumulative volume delta footprint volume profile tape heatmap aggTrades binance tardis free data download level 2 l2 dom imbalance microprice ofi api",
+    description: "Free order-flow and order-book data, downloaded to your own disk, with delta, CVD, footprints and depth.",
+  },
   "/docs/api/execution": {
     keywords: "execution almgren chriss impact twap vwap shortfall api",
     description: "Optimal execution schedules and cost decomposition.",

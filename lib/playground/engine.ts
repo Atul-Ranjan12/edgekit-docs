@@ -68,8 +68,8 @@ export class Engine {
       if (!j) return;
       s.job = j;
       if (j.data && !s.bars.has(j.data.key)) {
-        const { t, o, h, l, c, v } = j.data.ds;
-        s.w.postMessage({ type: "bars", key: j.data.key, t, o, h, l, c, v });
+        const { t, o, h, l, c, v, bv, n } = j.data.ds;
+        s.w.postMessage({ type: "bars", key: j.data.key, t, o, h, l, c, v, bv, n });
         s.bars.add(j.data.key);
       }
       s.timer = setTimeout(() => {
