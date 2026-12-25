@@ -14,6 +14,7 @@ const GITHUB = "https://github.com/Atul-Ranjan12/edgekit";
 
 const PRIMARY = [
   { label: "Playground", href: "/playground" },
+  { label: "White paper", href: "/whitepaper" },
   { label: "Docs", href: "/docs" },
   { label: "Tutorials", href: "/tutorials" },
   { label: "Prob & Stats", href: "/probstats" },
@@ -47,6 +48,7 @@ export function TopNav() {
 
         <nav className="ml-4 hidden items-center gap-1 text-sm lg:flex">
           <Link href="/playground" className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-medium hover:bg-surface ${pathname === "/playground" ? "text-accent" : "text-fg"}`}><span className="h-1.5 w-1.5 rounded-full bg-accent" />Playground</Link>
+          <Link href="/whitepaper" className={`rounded-lg px-3 py-1.5 hover:bg-surface ${pathname.startsWith("/whitepaper") ? "font-medium text-accent" : "text-fg-soft"}`}>White paper</Link>
           <Link href="/docs" className="rounded-lg px-3 py-1.5 text-fg-soft hover:bg-surface">Docs</Link>
           <Link href="/tutorials" className={`rounded-lg px-3 py-1.5 hover:bg-surface ${isTut ? "font-medium text-accent" : "text-fg-soft"}`}>Tutorials</Link>
           <Link href="/probstats" className={`rounded-lg px-3 py-1.5 hover:bg-surface ${isPs ? "font-medium text-accent" : "text-fg-soft"}`}>Prob &amp; Stats</Link>          <Link href="/docs/api" className="rounded-lg px-3 py-1.5 text-fg-soft hover:bg-surface">API</Link>

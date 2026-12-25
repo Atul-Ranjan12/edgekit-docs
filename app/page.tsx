@@ -85,6 +85,7 @@ export default function Home() {
               <span className="roll"><span>Test my strategy</span></span><Arrow />
             </Link>
             <a href="#how" className="wipe pb-0.5 text-[15px] text-fg">How it works</a>
+            <Link href="/whitepaper" className="wipe pb-0.5 text-[15px] text-fg">Read the white paper</Link>
           </div>
         </div>
         <div className="soft-in mt-8" style={{ "--i": 3 } as React.CSSProperties}>

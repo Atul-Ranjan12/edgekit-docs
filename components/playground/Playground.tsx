@@ -205,7 +205,7 @@ function SiteMenu() {
       {open && (
         <div role="menu" className="absolute left-0 top-9 z-50 w-52 rounded-md border border-border bg-bg p-1.5 text-xs shadow-[var(--shadow)]">
           <p className="px-2 pb-1 pt-0.5 text-[13px] font-semibold tracking-tight text-fg">edgekit <span className="font-mono text-[10.5px] font-normal text-muted">playground</span></p>
-          {([["Home", "/"], ["How the playground works", "/docs/guides/playground"], ["Docs", "/docs"], ["Tutorials", "/tutorials"], ["Prob & Stats", "/probstats"]] as const).map(([label, href]) => <Link key={href} role="menuitem" href={href} className={item}>{label}</Link>)}
+          {([["Home", "/"], ["How the playground works", "/docs/guides/playground"], ["White paper", "/whitepaper"], ["Docs", "/docs"], ["Tutorials", "/tutorials"], ["Prob & Stats", "/probstats"]] as const).map(([label, href]) => <Link key={href} role="menuitem" href={href} className={item}>{label}</Link>)}
           <a role="menuitem" href="https://github.com/Atul-Ranjan12/edgekit" target="_blank" rel="noreferrer" className={item}>GitHub<span className="text-muted">↗</span></a>
           <div className="mt-1 border-t border-border pt-1"><button role="menuitem" className={item} onClick={theme}>Light or dark</button></div>
         </div>
