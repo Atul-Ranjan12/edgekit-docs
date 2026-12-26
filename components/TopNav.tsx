@@ -44,7 +44,7 @@ export function TopNav() {
           </svg>
         </button>
         <Logo />
-        <span className="ml-1 hidden rounded-full border border-border px-2 py-0.5 font-mono text-[11px] text-muted sm:inline">v0.3.1</span>
+        <span className="ml-1 hidden rounded-full border border-border px-2 py-0.5 font-mono text-[11px] text-muted sm:inline">v0.3.2</span>
 
         <nav className="ml-4 hidden items-center gap-1 text-sm lg:flex">
           <Link href="/playground" className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-medium hover:bg-surface ${pathname === "/playground" ? "text-accent" : "text-fg"}`}><span className="h-1.5 w-1.5 rounded-full bg-accent" />Playground</Link>

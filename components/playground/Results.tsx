@@ -9,7 +9,7 @@ import { excursion } from "@/lib/playground/ta";
 import type { Gate, GateStatus, Run } from "@/lib/playground/types";
 import { download, errText, fmt } from "@/lib/playground/util";
 import { Scorecard } from "./Hub";
-import { ReportDialog } from "./ReportDialog";
+import { BookReportDialog, ReportDialog } from "./ReportDialog";
 
 // Plot strings are built from numbers and fixed labels only (see plots.ts), so this is safe to inline.
 const Plot = ({ svg, className = "" }: { svg: string; className?: string }) => <div className={className} dangerouslySetInnerHTML={{ __html: svg }} />;
@@ -48,9 +48,10 @@ export function TradesView() {
 }
 export function NotebookView() { return <Notebook onReport={(r) => lab.report(r.id)} />; }
 export function Reports() {
-  const { reportFor, runs } = useLab();
+  const { reportFor, runs, bookView } = useLab();
   const run = runs.find((r) => r.id === reportFor);
-  return run ? <ReportDialog run={run} onClose={() => lab.report(null)} /> : null;
+  if (run) return <ReportDialog run={run} onClose={() => lab.report(null)} />;
+  return bookView ? <BookReportDialog view={bookView} onClose={() => lab.showBook(null)} /> : null;
 }
 
 /** The result as a trader would say it: dollars on their account, and the two numbers that test their nerve. */
@@ -225,7 +226,7 @@ function Trades({ run }: { run: Run }) {
   const { sel, dev } = useLab();
   const [filter, setFilter] = useState<keyof typeof FILTERS>("all");
   const [sort, setSort] = useState<{ k: SortKey; up: boolean }>({ k: "n", up: false });
-  const all = run.backtest.trades, d = dev && dev.ds.hash === run.market.hash ? dev.ds : null;
+  const all = run.backtest.trades, d = dev && dev.ds.hash === run.market.hash && run.market.bars <= dev.ds.t.length ? dev.ds : null;
   const rows = useMemo(() => {
     const list = all.map((t, n) => ({ t, n, held: t.xi - t.ei, ...(d ? excursion(d, t) : { mfe: 0, mae: 0 }) }))
       .filter(({ t }) => filter === "wins" ? t.r > 0 : filter === "losses" ? t.r <= 0 : filter === "long" ? t.dir > 0 : filter === "short" ? t.dir < 0 : true);

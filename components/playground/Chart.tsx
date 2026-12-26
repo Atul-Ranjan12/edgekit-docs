@@ -90,7 +90,9 @@ export function Chart() {
   const growing = useRef(false);
   const blind = useRef(false);
   const drag = useRef<"stop" | "target" | null>(null);
-  const { dev, run, sealAt, data, loading, dataError, focus, sel, replayAsk, settings, conn, practice: past } = useLab();
+  const { dev, run, sealAt, data, loading, dataError, focus, sel, replayAsk, settings, conn, practice: past, indicators, indOut } = useLab();
+  // custom indicators are redrawn when one is added, edited, switched on or off, or worked out for a new market
+  const indKey = indicators.map((i) => i.id + i.at + (i.on ? 1 : 0) + (indOut[i.id]?.result ? indOut[i.id].key : "")).join("|");
   const [prefs, setPrefs] = useState<Prefs>(readPrefs);
   const [theme, setTheme] = useState(0);
   const [gen, setGen] = useState(0);   // the price series were rebuilt
@@ -245,6 +247,15 @@ export function Chart() {
       else line(ind.kind === "rsi" ? rsi(d.c, ind.n) : atr(d.h, d.l, d.c, ind.n), col, pane++);
       labels.push({ label: `${KINDS[ind.kind]} ${ind.n}`, color: col });
     }
+    // custom indicators: Python the person or the assistant wrote, worked out for exactly these bars
+    for (const ind of indicators) {
+      const out = indOut[ind.id];
+      if (!ind.on || !out?.result || out.key !== srcKey) continue;
+      const usable = out.result.lines.filter((l) => !l.empty && l.values.length === n), name = (l: { name: string; repaints: boolean }) => (out.result!.lines.length === 1 ? ind.name : `${ind.name}: ${l.name}`) + (l.repaints ? " (repaints)" : "");
+      for (const l of usable.filter((x) => x.pane === "price")) { const col = LINES[hue++ % LINES.length]; line(l.values, col); labels.push({ label: name(l), color: col }); }
+      const own = usable.filter((x) => x.pane === "own");
+      if (own.length) { const p = pane++; for (const l of own) { const col = LINES[hue++ % LINES.length]; line(l.values, col, p); labels.push({ label: name(l), color: col }); } }
+    }
     const p = prRef.current, r = rpRef.current;
     const cur = p ? p.i : r && r.speed !== 0 ? r.i : null, hi = cur === null ? n : Math.min(n, cur + 1);
     const b: Built = {
@@ -258,7 +269,7 @@ export function Chart() {
     writeLegend(null);
     setGen((g) => g + 1);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- srcKey names src
-  }, [src, prefs.type, prefs.volume, prefs.log, prefs.delta, prefs.cvd, prefs.inds, theme, writeLegend]);
+  }, [src, prefs.type, prefs.volume, prefs.log, prefs.delta, prefs.cvd, prefs.inds, indKey, theme, writeLegend]);
 
   // ---- what the strategy drew and did: rebuilt when the run changes, without touching the price ----
   useEffect(() => {
@@ -578,7 +589,7 @@ export function Chart() {
         <select aria-label="Chart type" value={prefs.type} onChange={(e) => save({ type: e.target.value as Prefs["type"] })} className={`${tb} bg-transparent outline-none`}>
           <option value="candles">Candles</option><option value="bars">Bars</option><option value="line">Line</option>
         </select>
-        <button aria-expanded={menu === "ind"} className={`${tb} ${on(menu === "ind" || prefs.inds.length > 0)}`} onClick={() => setMenu(menu === "ind" ? null : "ind")}>Indicators{prefs.inds.length ? ` ${prefs.inds.length}` : ""}</button>
+        <button aria-expanded={menu === "ind"} className={`${tb} ${on(menu === "ind" || prefs.inds.length > 0 || indicators.some((i) => i.on))}`} onClick={() => setMenu(menu === "ind" ? null : "ind")}>Indicators{prefs.inds.length + indicators.filter((i) => i.on).length ? ` ${prefs.inds.length + indicators.filter((i) => i.on).length}` : ""}</button>
         <span className="mx-1 h-3.5 w-px shrink-0 bg-border" />
         {([["volume", "Vol"], ["trades", "Trades"], ["stops", "Stops"], ["equity", "Equity"], ["dd", "Drawdown"], ["delta", "Delta"], ["cvd", "CVD"], ["log", "Log"]] as const).filter(([k]) => (!pr || k === "volume" || k === "log") && ((k !== "delta" && k !== "cvd") || !!src?.bv)).map(([k, label]) => (
           <button key={k} aria-pressed={prefs[k]} className={`${tb} ${on(prefs[k])}`} onClick={() => save({ [k]: !prefs[k] })}>{label}</button>
@@ -592,7 +603,7 @@ export function Chart() {
           <button className={tb} onClick={shot} title="Save the chart as an image">Image</button>
         </div>
       </div>
-      {menu === "ind" && <Indicators inds={prefs.inds} onChange={(inds) => save({ inds })} onClose={() => setMenu(null)} />}
+      {menu === "ind" && <Indicators inds={prefs.inds} custom={indicators} onChange={(inds) => save({ inds })} onClose={() => setMenu(null)} />}
       {menu === "practice" && dev && <PracticeStart bars={dev.ds.t.length} from={dev.ds.t[0]} to={dev.ds.t[dev.ds.t.length - 1]} past={past} onStart={startPractice} onClose={() => setMenu(null)} />}
       <div className="relative min-h-0 flex-1">
         <div ref={host} className={`absolute inset-x-0 top-0 ${pr && !pr.done ? "bottom-[76px]" : rp ? "bottom-[62px]" : "bottom-0"}`} onPointerDownCapture={dragDown} onPointerMoveCapture={dragMove} onPointerUpCapture={dragUp} onPointerCancelCapture={dragUp} />
@@ -786,7 +797,7 @@ function PracticeStart({ bars, from, to, past, onStart, onClose }: { bars: numbe
   );
 }
 
-function Indicators({ inds, onChange, onClose }: { inds: Ind[]; onChange: (i: Ind[]) => void; onClose: () => void }) {
+function Indicators({ inds, custom, onChange, onClose }: { inds: Ind[]; custom: { id: string; name: string; on: boolean }[]; onChange: (i: Ind[]) => void; onClose: () => void }) {
   const [kind, setKind] = useState<Kind>("sma");
   const [n, setN] = useState(50);
   const add = () => { const v = Math.max(2, Math.min(1000, Math.round(n) || 20)); if (!inds.some((i) => i.kind === kind && i.n === v) && inds.length < 8) onChange([...inds, { kind, n: v }]); };
@@ -806,6 +817,16 @@ function Indicators({ inds, onChange, onClose }: { inds: Ind[]; onChange: (i: In
           {inds.map((i) => (
             <li key={i.kind + i.n} className="flex items-center justify-between border-b border-border py-1.5 font-mono text-[11px] text-fg-soft">
               {KINDS[i.kind]} {i.n}<button className="text-muted hover:text-danger" aria-label={`Remove ${KINDS[i.kind]} ${i.n}`} onClick={() => onChange(inds.filter((x) => x !== i))}>Remove</button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="mt-3 flex items-center justify-between"><span className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-muted">Your own</span><button className="text-[11px] text-accent hover:underline" onClick={() => { lab.reveal("indicators"); onClose(); }}>Write one →</button></div>
+      {custom.length > 0 && (
+        <ul className="mt-1.5 border-t border-border">
+          {custom.map((i) => (
+            <li key={i.id} className="border-b border-border py-1.5 text-[11px] text-fg-soft">
+              <label className="flex items-center gap-2"><input type="checkbox" className="accent-[var(--accent)]" checked={i.on} onChange={() => lab.toggleIndicator(i.id)} /><span className="min-w-0 truncate">{i.name}</span></label>
             </li>
           ))}
         </ul>

@@ -68,8 +68,26 @@ export type Run = {
   trials: number; sweepSharpes?: number[]; chart?: string;
 };
 
+/** A custom indicator: a Python function of the bars, drawn on the chart. */
+export type Indicator = { id: string; name: string; code: string; at: number; on: boolean; by: "you" | "agent" };
+export type IndLine = {
+  name: string; pane: "price" | "own"; repaints: boolean; values: (number | null)[]; last?: number; min?: number; max?: number; empty?: boolean;
+  study?: { rank_correlation_with_next_bars: Record<string, { ic: number; t: number }>; next_5_bar_return_bps_by_fifth_low_to_high: number[] | null } | null;
+};
+export type IndResult = { name: string; params: Params; lines: IndLine[]; repaints: string[]; notes: string[]; bars: number };
+
+/** A research mission: a plan of experiments the assistant works through on its own until one holds up or the plan runs out. */
+export type Experiment = {
+  n: number; title: string; idea: string; why: string; kill: string;
+  status: "planned" | "dead" | "promising" | "survived" | "skipped"; result?: string; lesson?: string; strategyId?: string; at?: number;
+};
+export type Mission = {
+  id: string; at: number; goal: string; status: "running" | "paused" | "done"; chatId: string; max: number; stopOn: "survived" | "promising";
+  experiments: Experiment[]; rounds: number; summary?: string; outcome?: string; endedAt?: number; note?: string;
+};
+
 export type ToolCall = { id: string; name: string; input: Record<string, unknown> };
 export type Turn =
-  | { role: "user"; text: string; context?: string }
+  | { role: "user"; text: string; context?: string; auto?: boolean } // auto: written by the lab to keep a research mission going
   | { role: "assistant"; text: string; calls: ToolCall[]; raw?: { provider: string; model: string; content: unknown } }
   | { role: "tool"; results: { id: string; name: string; content: string; isError?: boolean; runId?: string }[] };

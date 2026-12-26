@@ -46,6 +46,7 @@ def _run(fn, key, a):
     if fn == "random":      return pg.gate_random(a["real"], a["null"], R)
     if fn == "verdict":     return pg.verdict(a["gates"], R)
     if fn == "holdout":     return pg.holdout(code, b, a["split_ms"], p, _cost(a))
+    if fn == "indicator":   return pg.indicator(code, b, p)
     raise ValueError(fn)
 
 def _explain(e):

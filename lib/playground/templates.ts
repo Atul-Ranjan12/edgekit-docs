@@ -195,3 +195,63 @@ class MyStrategy(ek.strategy.BaseStrategy):
 `,
   },
 ];
+
+/** Starting points for a custom indicator: a function of the bars that returns one line or several. */
+export const INDICATORS: { id: string; name: string; blurb: string; code: string }[] = [
+  {
+    id: "distance", name: "Distance from the average", blurb: "How stretched price is from its own average.",
+    code: `import numpy as np
+from edgekit.indicators import sma
+
+
+def indicator(bars, n=50):
+    """Distance from the average"""
+    c = bars["close"].to_numpy(float)
+    avg = sma(c, n)
+    # Lines near the price are drawn on the price. Anything else gets its own pane below.
+    return {"average": avg, "distance %": (c / avg - 1) * 100}
+`,
+  },
+  {
+    id: "efficiency", name: "Trend efficiency", blurb: "Net move divided by the path taken: 1 is a straight line, 0 is chop.",
+    code: `import numpy as np
+import pandas as pd
+
+
+def indicator(bars, n=30):
+    """Trend efficiency"""
+    c = bars["close"]
+    net = (c - c.shift(n)).abs()          # how far price got
+    path = c.diff().abs().rolling(n).sum()  # how far it travelled to get there
+    return {"efficiency": (net / path).to_numpy(float)}
+`,
+  },
+  {
+    id: "pressure", name: "Buy pressure", blurb: "Share of recent volume bought at the ask, minus the share sold at the bid. Needs order flow.",
+    code: `import numpy as np
+import pandas as pd
+
+
+def indicator(bars, n=50):
+    """Buy pressure"""
+    if "delta" not in bars.columns:
+        raise ValueError("This market has no order flow. Crypto markets do.")
+    share = bars["delta"].rolling(n).sum() / bars["volume"].rolling(n).sum()
+    return {"buy pressure": share.to_numpy(float)}
+`,
+  },
+  {
+    id: "blank", name: "Blank indicator", blurb: "Just the interface.",
+    code: `import numpy as np
+import pandas as pd
+from edgekit.indicators import atr, ema, rsi, sma
+
+
+def indicator(bars, n=20):
+    """My indicator"""
+    c = bars["close"].to_numpy(float)
+    # Return one array, or a dict of named arrays, with one value per bar.
+    return {"line": sma(c, n)}
+`,
+  },
+];

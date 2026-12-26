@@ -185,6 +185,15 @@ export default function PlaygroundGuide() {
         click an option or type your own answer.
       </P>
 
+      <H2>Research missions</H2>
+      <P>Open <Strong>Research plan</Strong>, give the assistant a goal and a maximum number of experiments, and it works on its own: it writes a plan of different ideas, tests them one at a time, tries to break the ones that look good, and records what each taught it. It stops when one survives the gauntlet, the plan is spent, it stops making progress, or you press Stop. Every configuration it tries is counted, so a long search needs a stronger result to pass. It uses your own AI key, with dozens of requests for each experiment.</P>
+
+      <H2>Your own indicators</H2>
+      <P>Ask for an indicator in the chat, or write one in the <Strong>Indicators</Strong> panel as a Python function of the bars. It is drawn on the chart straight away. The lab checks whether it repaints, and for lines that are not price levels it measures what the value says about the next 1, 5 and 20 bars. An indicator is not a strategy: build a rule on it and test that.</P>
+
+      <H2>The book and its report</H2>
+      <P>The <Strong>Book</Strong> panel combines several strategies and markets on one account. <Strong>Open full report</Strong> shows the whole book in a pop-up you can download as one file. <Strong>Save this book</Strong> keeps the report as it was, even if you later delete the tests behind it.</P>
+
       <H2>Files</H2>
       <P>
         The Code panel is a small project. Each strategy is a folder holding <Code>strategy.py</Code> (the working file),

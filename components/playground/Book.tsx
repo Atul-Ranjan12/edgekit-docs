@@ -15,7 +15,8 @@ const pc = (v: number, d = 1) => (v < 0 ? "−" : "+") + Math.abs(v).toFixed(d) 
 
 /** Several strategies and markets on one account: the report a trader with a book actually needs. */
 export function BookView() {
-  const { runs, settings, busy, current } = useLab();
+  const { runs, settings, busy, current, books } = useLab();
+  const [saveAs, setSaveAs] = useState<string | null>(null);
   const rules = useMemo(() => cleanBook(settings.book), [settings.book]);
   const legs = useMemo(() => bookLegs(runs), [runs]);
   const report = useMemo(() => bookReport(legs, rules), [legs, rules]);
@@ -133,9 +134,35 @@ export function BookView() {
                   </div>)}
               </div>
               <ul className="mt-4 space-y-1 text-[11px] leading-5 text-muted">{report.notes.map((n, i) => <li key={i}>· {n}</li>)}</ul>
-              <div className="mt-3 flex gap-1.5"><button className={btn} onClick={() => navigator.clipboard?.writeText(text())}>Copy report</button><button className={btn} onClick={() => download("book-report.txt", text(), "text/plain")}>Download report</button><button className={btn} onClick={csv}>Balance as CSV</button></div>
+              <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                <button className="rounded-md bg-accent px-3 py-1.5 text-xs font-semibold text-accent-fg" onClick={() => lab.showBook("live")}>Open full report</button>
+                {saveAs === null ? <button className={btn} onClick={() => setSaveAs("")}>Save this book</button> : (
+                  <form className="flex items-center gap-1.5" onSubmit={(e) => { e.preventDefault(); lab.saveBook(saveAs); setSaveAs(null); }}>
+                    <input autoFocus aria-label="Name for this book" className={`${field} w-48`} placeholder="Name (optional)" value={saveAs} onChange={(e) => setSaveAs(e.target.value)} />
+                    <button className={btn}>Save</button><button type="button" className={btn} onClick={() => setSaveAs(null)}>Cancel</button>
+                  </form>)}
+                <button className={btn} onClick={() => navigator.clipboard?.writeText(text())}>Copy as text</button><button className={btn} onClick={csv}>Balance as CSV</button>
+              </div>
             </>)}
         </>)}
+      {books.length > 0 && (
+        <div className="mt-6">
+          <p className={eyebrow}>(Saved books)</p>
+          <ul className="mt-1.5 border-t border-border">
+            {books.map((b) => (
+              <li key={b.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border py-2 text-xs">
+                <button className="min-w-0 max-w-full truncate text-left font-medium text-fg hover:underline" onClick={() => lab.showBook(b.id)}>{b.name}</button>
+                <span className="font-mono text-[11px] text-muted">{b.legs.length} {b.legs.length === 1 ? "leg" : "legs"} · <span className={b.cagrPct >= 0 ? "text-accent" : "text-danger"}>{pc(b.cagrPct)} a year</span> · drop {b.maxDdPct.toFixed(1)}% · {fmt.time(b.at)}</span>
+                <span className="ml-auto flex gap-1.5">
+                  <button className={btn} onClick={() => lab.showBook(b.id)}>Open report</button>
+                  <button className={btn} title="Put this book's legs, risk and balance back in the panel above" onClick={() => lab.useBook(b.id)}>Load</button>
+                  <button className={btn} aria-label={"Delete saved book " + b.name} onClick={() => lab.removeBook(b.id)}>Delete</button>
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-1.5 text-[11px] leading-4 text-muted">A saved book keeps its report as it was, even if you later re-run or delete the tests behind it. Saved in this browser; it travels with Export everything.</p>
+        </div>)}
     </div>
   );
 }

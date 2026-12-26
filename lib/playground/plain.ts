@@ -36,5 +36,7 @@ export function verdictLine(v: Verdict, gates: Gate[] | null | undefined): { tit
   const names = (titles: string[]) => titles.map((t) => { const g = gates?.find((x) => x.title === t); return g ? gateName(g).toLowerCase() : t; }).join(", ");
   if (v.verdict === "killed") return { title: "Do not trade this yet", body: `It failed a test: ${names(v.failed)}. Changing numbers until it passes would only fit the past. Change the idea, or move on.` };
   if (v.verdict === "unproven") return { title: "Promising, not proven", body: `Nothing broke it, but the evidence is thin on: ${names(v.warned)}. If you trade it, trade it small.` };
+  const skipped = (gates ?? []).filter((x) => x.status === "skip").map((x) => gateName(x).toLowerCase());
+  if (skipped.length) return { title: "It held up", body: `It passed every test that could be run. ${skipped.length === 1 ? "One was" : skipped.length + " were"} skipped: ${skipped.join(", ")}. The last check is the sealed year it has never seen. Even then, start small: a backtest is the best case.` };
   return { title: "It held up", body: "It passed all ten tests. The last check is the sealed year it has never seen. Even then, start small: a backtest is the best case." };
 }

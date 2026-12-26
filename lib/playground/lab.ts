@@ -3,7 +3,8 @@ import { loadBinance, loadTwelve, parseCsv, PEERS, sealIndex, slice, STOCK_TFS, 
 import { readUrl, research, type Brief, type Services } from "./research";
 import { cleanRules, simMany, simulate, simWords, sizing, type SimRules } from "./sim";
 import { calc } from "./calc";
-import { bookLegs, bookReport, bookWords, cleanBook, legKey, type BookRules } from "./book";
+import { bookLegs, bookReport, bookWords, cleanBook, legKey, type BookRules, type BookSnap } from "./book";
+import { buildBookReport } from "./report";
 import { barFlow, bookSummary } from "./flow";
 import type { PracticeLog } from "./practice";
 import { db } from "./db";
@@ -15,7 +16,7 @@ import { TEMPLATES } from "./templates";
 import { monteCarlo } from "./mc";
 import { account, gateName, moneyLine, usd, verdictLine } from "./plain";
 import { excursion } from "./ta";
-import type { Backtest, Cost, Dataset, Gate, Holdout, Market, Params, Run, Strategy, ToolCall, Trade, Turn, Version } from "./types";
+import type { Backtest, Cost, Dataset, Experiment, Gate, Holdout, Indicator, IndResult, Market, Mission, Params, Run, Strategy, ToolCall, Trade, Turn, Version } from "./types";
 import { errText, fmt, hash, isAbort, uid } from "./util";
 
 export const COSTS: Record<string, { label: string; cost: Cost; note: string }> = {
@@ -42,7 +43,7 @@ type Chat = { id: string; at: number; title: string; turns: Turn[]; tokens: { in
 type Busy = { kind: "backtest" | "gauntlet" | "holdout" | "sweep"; label: string } | null;
 
 // ---- the workspace: ten panels in up to four groups, two per column ---------
-export type PanelId = "chart" | "chat" | "code" | "results" | "trades" | "gauntlet" | "montecarlo" | "params" | "plan" | "compare" | "notebook" | "research" | "simulate" | "memory" | "log" | "flow" | "book";
+export type PanelId = "chart" | "chat" | "code" | "results" | "trades" | "gauntlet" | "montecarlo" | "params" | "plan" | "compare" | "notebook" | "research" | "simulate" | "memory" | "log" | "flow" | "book" | "indicators" | "mission";
 export type Slot = "a" | "b" | "c" | "d"; // a over b on the left, c over d on the right
 export type Layout = { slots: Record<Slot, PanelId[]>; active: Record<Slot, PanelId | null>; max: Slot | null };
 export const PANELS: Record<PanelId, { title: string; home: Slot }> = {
@@ -51,11 +52,12 @@ export const PANELS: Record<PanelId, { title: string; home: Slot }> = {
   montecarlo: { title: "Monte Carlo", home: "b" }, params: { title: "Parameters", home: "b" }, plan: { title: "Trade plan", home: "b" }, compare: { title: "Compare", home: "b" }, notebook: { title: "Notebook", home: "b" },
   research: { title: "Research", home: "c" }, simulate: { title: "Account sim", home: "b" }, memory: { title: "Memory", home: "b" }, log: { title: "Activity log", home: "b" },
   flow: { title: "Order flow", home: "b" }, book: { title: "Book", home: "b" },
+  indicators: { title: "Indicators", home: "c" }, mission: { title: "Research plan", home: "c" },
 };
 const LAYOUT = "playground-layout-v3", KNOWN = "playground-panels-known";
 const FIRST: PanelId[] = ["chart", "chat", "code", "results", "trades", "gauntlet", "montecarlo", "params", "plan", "compare", "notebook"];
 export const defaultLayout = (): Layout => ({
-  slots: { a: ["chart"], b: ["results", "trades", "flow", "plan", "simulate", "book", "compare", "gauntlet", "montecarlo", "params", "notebook", "memory", "log"], c: ["chat", "research", "code"], d: [] },
+  slots: { a: ["chart"], b: ["results", "trades", "flow", "plan", "simulate", "book", "compare", "gauntlet", "montecarlo", "params", "notebook", "memory", "log"], c: ["chat", "research", "code", "indicators", "mission"], d: [] },
   active: { a: "chart", b: "results", c: "chat", d: null }, max: null,
 });
 function readLayout(): Layout {
@@ -91,6 +93,10 @@ export type State = {
   researching: { question: string; step: string; found: number } | null; researchError: string; hub: null | "ai" | "data" | "privacy";
   usage: Record<string, { calls: number; input: number; output: number }>; shown: { id: PanelId; n: number };
   ask: { question: string; options: { label: string; detail: string }[] } | null;
+  indicators: Indicator[]; indOut: Record<string, { key: string; result?: IndResult; error?: string }>;
+  books: BookSnap[]; bookView: string | null; // "live" is the book as it stands now; anything else is a saved book's id
+  missions: Mission[];
+  buried: { symbol: string; key: string; sharpe: number }[]; // configurations tried by strategies since deleted
 };
 
 const newChat = (): Chat => ({ id: uid(), at: Date.now(), title: "", turns: [], tokens: { input: 0, output: 0 } });
@@ -128,6 +134,7 @@ export class Lab {
     error: null, chats: [], chat: newChat(), live: null, liveCode: null, agentBusy: false, agentError: "",
     conn: null, models: [], focus: null, sel: null, replayAsk: 0, reportFor: null, layout: defaultLayout(), sweeps: [],
     fast: null, fastModels: [], dataKeys: {}, memory: [], log: [], research: [], practice: [], ask: null, researching: null, researchError: "", hub: null, usage: {}, shown: { id: "chat", n: 0 },
+    indicators: [], indOut: {}, books: [], bookView: null, missions: [], buried: [],
   };
   private researchCtl: AbortController | null = null;
   private logTimer: ReturnType<typeof setTimeout> | undefined;
@@ -173,8 +180,11 @@ export class Lab {
     chats.sort((a, b) => b.at - a.at);
     const { conn } = readKeys();
     const list = async <T,>(key: string) => (await db.get<{ key: string; items: T[] }>("meta", key))?.items ?? [];
-    const [sweeps, memory, log, briefs, practice] = await Promise.all([list<Sweep>("sweeps"), list<Memo>("memory"), list<LogItem>("log"), list<Brief>("research"), list<PracticeLog>("practice")]);
-    this.set({ settings, strategies, versions, runs, chats, chat: chats.find((c) => c.id === settings.chatId) ?? newChat(), conn, layout: readLayout(), sweeps, memory, log, research: briefs, practice, ready: true });
+    const [sweeps, memory, log, briefs, practice, indicators, books, missions] = await Promise.all([list<Sweep>("sweeps"), list<Memo>("memory"), list<LogItem>("log"), list<Brief>("research"), list<PracticeLog>("practice"), list<Indicator>("indicators"), list<BookSnap>("books"), list<Mission>("missions")]);
+    const buried = await list<State["buried"][number]>("buried");
+    // a mission cannot be mid-flight after a reload: it waits to be resumed
+    const paused = missions.map((m) => (m.status === "running" ? { ...m, status: "paused" as const, note: "Paused when the page was closed. Resume to carry on." } : m));
+    this.set({ settings, strategies, versions, runs, chats, chat: chats.find((c) => c.id === settings.chatId) ?? newChat(), conn, layout: readLayout(), sweeps, memory, log, research: briefs, practice, indicators, books, missions: paused, buried, ready: true });
     this.syncKeys();
     const shared = await this.fromLink();
     const cur = strategies.find((s) => s.id === settings.strategyId) ?? strategies[0];
@@ -210,7 +220,10 @@ export class Lab {
     if (stocks && ["perp", "spot", "stock", "fx"].includes(costs)) patch.costName = market.symbol.includes("/") ? "fx" : "stock";
     if (!stocks && (costs === "stock" || costs === "fx")) patch.costName = "perp";
     this.saveSettings(patch);
-    return this.loadMarket();
+    const ok = await this.loadMarket();
+    // a market that did not load must not stay saved: tests would keep running on the old data under the new name
+    if (!ok && this.state.dataError && this.state.data && cur.source !== "csv") this.saveSettings({ market: cur, costName: costs });
+    return ok;
   }
 
   /** Change the dates being tested. A new start may need more history; a new end only re-cuts what is loaded. */
@@ -234,7 +247,7 @@ export class Lab {
       const m = this.state.settings.market, t0 = Date.now(), prog = (p: number) => { if (!ctl.signal.aborted) this.set({ loading: p }); };
       const ds = m.source === "twelvedata" ? await loadTwelve(m, this.state.dataKeys.twelvedata ?? "", prog, ctl.signal) : await loadBinance(m, prog, ctl.signal);
       if (ctl.signal.aborted) return false;
-      this.logIt({ kind: "data", title: `Loaded ${ds.symbol} ${ds.tf}`, detail: `${ds.t.length.toLocaleString("en-US")} bars from ${m.source === "twelvedata" ? "Twelve Data" : "Binance"}, ${fmt.day(ds.t[0])} to ${fmt.day(ds.t[ds.t.length - 1])}`, ok: true, ms: Date.now() - t0, by: "you" });
+      this.logIt({ kind: "data", title: `Loaded ${ds.symbol} ${ds.tf}`, detail: `${ds.t.length.toLocaleString("en-US")} bars from ${m.source === "twelvedata" ? "Twelve Data" : "Binance"}, ${fmt.day(ds.t[0])} to ${fmt.day(ds.t[ds.t.length - 1])}${m.source === "twelvedata" && ds.t[0] - m.since > 30 * DAY ? `. You asked for ${fmt.day(m.since)}: the provider's free limit or its own history starts later` : ""}`, ok: true, ms: Date.now() - t0, by: "you" });
       if (ds.t.length < 400) throw new Error(`Only ${ds.t.length} bars. Pick an earlier start date or a shorter timeframe.`);
       this.useData(ds);
       return true;
@@ -251,6 +264,7 @@ export class Lab {
     if (until && j < 400) throw new Error(`That range has only ${j} bars. Choose a later end date or an earlier start.`);
     const dev = slice(ds, 0, j);
     this.set({ data: ds, dev: { key: `${ds.key}:${ds.hash}:${j}`, ds: dev }, sealAt: ds.t[i] ?? 0, loading: null, dataError: "", run: null, gates: null, focus: null, sel: null });
+    void this.refreshIndicators();
   }
 
   async loadCsv(file: File) {
@@ -301,6 +315,11 @@ export class Lab {
       if (other) this.selectStrategy(other.id); else await this.newStrategy("sma");
     }
     const gone = (x: { strategyId: string }) => x.strategyId === id;
+    // what was tried stays tried: the deleted strategy's configurations keep counting toward the deflated Sharpe bar
+    const buried = [...this.state.runs.filter(gone).flatMap((r) => [{ symbol: r.market.symbol, key: r.fingerprint, sharpe: r.backtest.stats.sharpe }, ...(r.sweepSharpes ?? []).map((s, i) => ({ symbol: r.market.symbol, key: r.fingerprint + "#" + i, sharpe: s }))]),
+      ...this.state.buried].filter((x, i, all) => all.findIndex((y) => y.symbol === x.symbol && y.key === x.key) === i).slice(0, 2000);
+    this.set({ buried });
+    this.saveItems("buried", buried);
     for (const v of this.state.versions.filter(gone)) void db.del("versions", v.id);
     for (const r of this.state.runs.filter(gone)) void db.del("runs", r.id);
     void db.del("strategies", id);
@@ -356,6 +375,7 @@ export class Lab {
     const manual = new Map<string, number>(); // parameter sweeps from the Parameters panel, one entry per distinct value
     for (const s of this.state.sweeps) if (s.symbol === symbol) for (const r of s.rows) manual.set(`${s.fingerprint}|${s.param}|${r.value}`, r.sharpe);
     const sweeps = [...[...swept.values()].flat(), ...manual.values()];
+    for (const b of this.state.buried) if (b.symbol === symbol && !seen.has(b.key) && !swept.has(b.key.split("#")[0])) sweeps.push(b.sharpe); // from deleted strategies
     return { fingerprints: seen, trials: seen.size + sweeps.length, sharpes: [...seen.values(), ...sweeps], opened };
   }
 
@@ -529,7 +549,7 @@ export class Lab {
     const code = this.state.code, m = /def\s+__init__\s*\(([\s\S]*?)\)\s*:/.exec(code);
     if (!m || !/^[A-Za-z_]\w*$/.test(name) || !Number.isFinite(value)) return false;
     let hit = false;
-    const sig = m[1].replace(new RegExp(`(\\b${name}\\s*=\\s*)-?\\d[\\d_]*\\.?\\d*(?:e[+-]?\\d+)?`), (_, a: string) => { hit = true; return a + String(value); });
+    const sig = m[1].replace(new RegExp(`(\\b${name}\\s*(?::[^=,()]+)?=\\s*)-?\\d[\\d_]*\\.?\\d*(?:e[+-]?\\d+)?`), (_, a: string) => { hit = true; return a + String(value); });
     if (!hit) return false;
     this.setCode(code.slice(0, m.index) + m[0].replace(m[1], () => sig) + code.slice(m.index + m[0].length));
     return true;
@@ -606,8 +626,9 @@ export class Lab {
   // ---- notebook export -----------------------------------------------------
   exportAll() {
     this.flush();
-    const { strategies, versions, runs, chats, settings, memory, log, research: briefs } = this.state;
-    return JSON.stringify({ format: "edgekit-playground", version: 2, exportedAt: new Date().toISOString(), settings, strategies, versions, chats, memory, log, research: briefs,
+    const { strategies, versions, runs, chats, settings, memory, log, research: briefs, sweeps, indicators, books, missions, buried } = this.state;
+    // sweeps travel too: they are part of the count of configurations tried, which sets the bar of the deflated Sharpe gate
+    return JSON.stringify({ format: "edgekit-playground", version: 3, exportedAt: new Date().toISOString(), settings, strategies, versions, chats, memory, log, research: briefs, sweeps, indicators, books, missions, buried,
       runs: runs.map((r) => ({ ...r, backtest: { ...r.backtest, overlays: undefined } })) });
   }
 
@@ -631,6 +652,13 @@ export class Lab {
     };
     this.set({ memory: extra(this.state.memory, j.memory), log: extra(this.state.log, j.log), research: extra(this.state.research, j.research) });
     this.saveList("memory"); this.saveList("log"); this.saveList("research");
+    const sweeps = extra(this.state.sweeps, j.sweeps).slice(0, 200), indicators = extra(this.state.indicators, j.indicators), books = extra(this.state.books, j.books).slice(0, 40);
+    const missions = extra(this.state.missions, (Array.isArray(j.missions) ? j.missions : []).map((m: Mission) => (m.status === "running" ? { ...m, status: "paused" } : m))).slice(0, 30);
+    const buried = [...this.state.buried, ...(Array.isArray(j.buried) ? j.buried : [])].filter((x, i, all) => x && all.findIndex((y) => y.symbol === x.symbol && y.key === x.key) === i).slice(0, 2000);
+    this.set({ sweeps, indicators, books, missions, buried });
+    this.saveItems("buried", buried);
+    this.saveItems("sweeps", sweeps); this.saveItems("indicators", indicators); this.saveItems("books", books); this.saveItems("missions", missions);
+    void this.refreshIndicators();
   }
 
   // ---- the agent -----------------------------------------------------------
@@ -664,6 +692,100 @@ export class Lab {
 
   // ---- memory, the activity log and research: three lists kept in this browser ----
   private saveList(key: "memory" | "log" | "research") { void db.put("meta", { key, items: this.state[key] }); }
+  private saveItems(key: string, items: unknown[]) { void db.put("meta", { key, items }); }
+
+  // ---- custom indicators: Python functions of the bars, drawn on the chart ----
+  /** Run an indicator on the open market. Throws with a message for its author if the code does not load. */
+  async putIndicator(p: { id?: string; name?: string; code: string; by?: "you" | "agent" }): Promise<{ ind: Indicator; result: IndResult }> {
+    const dev = this.state.dev;
+    if (!dev) throw new Error("Load a market first.");
+    const result = await this.engine.call<IndResult>("indicator", { code: p.code }, dev);
+    const old = this.state.indicators.find((x) => x.id === p.id) ?? (p.name ? this.state.indicators.find((x) => x.name.toLowerCase() === p.name!.trim().toLowerCase()) : undefined);
+    const ind: Indicator = { id: old?.id ?? uid(), name: (p.name?.trim() || old?.name || result.name).slice(0, 60), code: p.code, at: Date.now(), on: true, by: p.by ?? "you" };
+    const indicators = [ind, ...this.state.indicators.filter((x) => x.id !== ind.id)].slice(0, 40);
+    this.set({ indicators, indOut: { ...this.state.indOut, [ind.id]: { key: dev.key, result } } });
+    this.saveItems("indicators", indicators);
+    return { ind, result };
+  }
+  /** Work out every switched-on indicator for the market that is open now. */
+  async refreshIndicators() {
+    const dev = this.state.dev;
+    if (!dev) return;
+    for (const ind of this.state.indicators.filter((i) => i.on && this.state.indOut[i.id]?.key !== dev.key)) {
+      let out: { key: string; result?: IndResult; error?: string };
+      try { out = { key: dev.key, result: await this.engine.call<IndResult>("indicator", { code: ind.code }, dev) }; } catch (e) { if (isAbort(e)) return; out = { key: dev.key, error: errText(e) }; }
+      if (this.state.dev?.key !== dev.key) return;
+      this.set({ indOut: { ...this.state.indOut, [ind.id]: out } });
+    }
+  }
+  toggleIndicator(id: string, on?: boolean) {
+    const indicators = this.state.indicators.map((x) => (x.id === id ? { ...x, on: on ?? !x.on } : x));
+    this.set({ indicators });
+    this.saveItems("indicators", indicators);
+    void this.refreshIndicators();
+  }
+  removeIndicator(id: string) {
+    const indicators = this.state.indicators.filter((x) => x.id !== id), indOut = { ...this.state.indOut };
+    delete indOut[id];
+    this.set({ indicators, indOut });
+    this.saveItems("indicators", indicators);
+  }
+
+  // ---- saved books -----------------------------------------------------------
+  showBook(v: string | null) { this.set({ bookView: v }); }
+  /** Keep the book as it stands: its rules, legs, numbers and the full report, so it can be reopened after the runs behind it have moved on. */
+  saveBook(name?: string): BookSnap | null {
+    const { rules, report, words } = this.bookFor();
+    if (!report) return null;
+    const markets = [...new Set(report.legs.map((x) => x.symbol.replace(/USDT$/, "")))], names = [...new Set(report.legs.map((x) => x.name))];
+    const nm = (name?.trim() || (names.length <= 2 ? names.join(" + ") : names.length + " strategies") + " on " + (markets.length <= 4 ? markets.join(", ") : markets.length + " markets")).slice(0, 80);
+    const snap: BookSnap = { id: uid(), at: Date.now(), name: nm, rules, legs: report.legs.map((x) => ({ name: x.name, symbol: x.symbol, tf: x.tf, risk: x.risk, runId: x.runId })),
+      cagrPct: report.cagrPct, maxDdPct: report.maxDdPct, sharpe: report.sharpe, n: report.n, from: report.from, to: report.to, html: buildBookReport(report, rules, words, this.state.runs, nm) };
+    const books = [snap, ...this.state.books].slice(0, 40);
+    this.set({ books });
+    this.saveItems("books", books);
+    this.logIt({ kind: "test", title: "Saved book: " + nm, detail: report.legs.length + " legs, " + report.cagrPct.toFixed(1) + "% a year, worst drop " + report.maxDdPct.toFixed(1) + "%", ok: true, by: "you" });
+    return snap;
+  }
+  removeBook(id: string) { const books = this.state.books.filter((b) => b.id !== id); this.set({ books, bookView: this.state.bookView === id ? null : this.state.bookView }); this.saveItems("books", books); }
+  /** Put a saved book's rules and leg choice back in the Book panel. Legs whose tests were deleted simply drop out. */
+  useBook(id: string) { const b = this.state.books.find((x) => x.id === id); if (b) { this.saveSettings({ book: cleanBook(b.rules) }); this.reveal("book"); } }
+
+  // ---- research missions: a plan of experiments worked through without waiting for the person ----
+  private missionPrefs: { max: number; stopOn: Mission["stopOn"] } = { max: 6, stopOn: "survived" };
+  /** The open mission of a conversation, if it has one. */
+  mission(chatId = this.state.chat.id): Mission | null { return this.state.missions.find((m) => m.chatId === chatId && m.status !== "done") ?? null; }
+  private putMission(m: Mission) {
+    const missions = [m, ...this.state.missions.filter((x) => x.id !== m.id)].slice(0, 30);
+    this.set({ missions });
+    this.saveItems("missions", missions);
+  }
+  async startMission(goal: string, max = 6, stopOn: Mission["stopOn"] = "survived") {
+    const g = goal.trim().slice(0, 600);
+    if (!g || !this.state.conn || this.state.agentBusy) return;
+    if (this.state.chat.turns.length) this.openChat(null); // a mission gets its own conversation
+    this.missionPrefs = { max: Math.min(12, Math.max(2, Math.round(max) || 6)), stopOn };
+    this.reveal("chat");
+    await this.send(`Research mission: ${g}\n\nRun this as a mission. Plan up to ${this.missionPrefs.max} different experiments with plan_experiments, then work through them one at a time without waiting for me: write each idea down, build it, backtest it, find out why it did what it did, and run the gauntlet when a backtest has earned it. Record every outcome. Stop when one ${stopOn === "survived" ? "survives the gauntlet" : "comes out of the gauntlet promising or better"}, or when the plan is spent, and then tell me plainly what you found.`);
+  }
+  stopMission() { const m = this.mission(); if (m) this.putMission({ ...m, status: "paused", note: "Stopped by you." }); this.stopAgent(); }
+  endMission() { const m = this.mission(); if (m && !this.state.agentBusy) this.putMission({ ...m, status: "done", outcome: "ended by you", endedAt: Date.now() }); }
+  async resumeMission() {
+    const m = this.mission();
+    if (!m || this.state.agentBusy || !this.state.conn) return;
+    this.putMission({ ...m, status: "running", note: undefined });
+    this.reveal("chat");
+    await this.send(this.nudge(m), { auto: true });
+  }
+  private missionSig(m: Mission) { return m.experiments.map((e) => e.status).join() + "|" + this.state.runs.length + "|" + this.state.versions.length + "|" + this.state.sweeps.length; }
+  private nudge(m: Mission) {
+    const left = m.experiments.filter((e) => e.status === "planned"), met = m.experiments.some((e) => e.status === "survived" || (m.stopOn === "promising" && e.status === "promising"));
+    const plan = m.experiments.map((e) => `${e.n}. ${e.title} [${e.status}]${e.lesson ? " — " + e.lesson : ""}`).join("\n");
+    const next = met ? "The stop condition is met. Call finish_mission with what you found, then write the plan for the survivor with write_plan."
+      : left.length ? `Carry on with experiment ${left[0].n}, "${left[0].title}". If it is already under way, pick up where you stopped. When it is settled, call record_experiment.`
+        : "Every experiment is settled. If what you learned points somewhere new and the plan has room, add to it with plan_experiments. Otherwise call finish_mission.";
+    return `(Automatic message from the lab, not typed by the person.) The research mission is still open: "${m.goal}"\n${plan}\n${next} Do not ask whether to continue.`;
+  }
 
   logIt(e: Omit<LogItem, "id" | "at">) {
     this.set({ log: [{ ...e, id: uid(), at: Date.now(), detail: e.detail?.slice(0, 400) }, ...this.state.log].slice(0, 600) });
@@ -746,7 +868,10 @@ export class Lab {
       const r = await this.backtest(by, "Leg of a book", true);
       if (r) done.push(r); else failed.push(symbol);
     }
-    if (home.source !== "csv" && this.state.settings.market.symbol !== home.symbol) await this.setMarket({ source: home.source, symbol: home.symbol, tf: home.tf });
+    if (home.source === "csv") { // a file cannot be downloaded again: reopen the copy kept in this browser
+      const ds = (await db.all<Dataset>("datasets")).find((d) => d.source === "csv" && d.symbol === home.symbol && d.tf === home.tf);
+      if (ds) { this.saveSettings({ market: home }); this.useData(ds); }
+    } else if (this.state.settings.market.symbol !== home.symbol) await this.setMarket({ source: home.source, symbol: home.symbol, tf: home.tf });
     return { done, failed };
   }
 
@@ -816,6 +941,8 @@ export class Lab {
       `Gauntlet pass marks: ${rulesLine(settings.rules)}. Only the person changes these, in Settings. If they are easier than the house rules, say so whenever you report a verdict.`,
       `Current strategy: "${current.name}". Hypothesis: ${current.hypothesis ? current.hypothesis.idea : "none registered"}.`,
       seen ? "The editor code is unchanged since you last saw it." : `Editor code:\n${code}`,
+      ...(this.state.indicators.length ? ["Custom indicators (" + this.state.indicators.filter((i) => i.on).length + " on the chart): " + this.state.indicators.slice(0, 12).map((i) => i.name + (i.on ? "" : " (hidden)")).join(", ") + "."] : []),
+      ...(this.mission() ? [`Research mission (${this.mission()!.status}): "${this.mission()!.goal}". ${this.mission()!.experiments.map((e) => `${e.n}. ${e.title} [${e.status}]`).join("; ")}.`] : []),
       ...this.memoryLines(),
       "</lab_state>",
     ].join("\n");
@@ -826,14 +953,36 @@ export class Lab {
   /** The person's answer to a question the agent asked with ask_user. */
   answer(text: string) { const t = text.trim().slice(0, 600); if (t) this.askRes?.(t); }
 
-  async send(text: string, o: { quick?: boolean } = {}) {
+  /** Send a message. While a research mission is open, the lab keeps the assistant going between its replies. */
+  async send(text: string, o: { quick?: boolean; auto?: boolean } = {}) {
+    let r = await this.turn(text, o), stale = 0;
+    while (r === "done") {
+      const m = this.mission();
+      if (!m || m.status !== "running") break;
+      if (m.rounds >= m.max * 4 + 6) { this.putMission({ ...m, status: "paused", note: "Paused: it used every round allowed for a plan of this size. Resume to carry on." }); break; }
+      const sig = this.missionSig(m);
+      this.putMission({ ...m, rounds: m.rounds + 1 });
+      r = await this.turn(this.nudge(m), { ...o, auto: true });
+      const now = this.mission();
+      if (now?.status === "running" && this.missionSig(now) === sig) {
+        if (++stale >= 2) { this.putMission({ ...now, status: "paused", note: "Paused: the assistant stopped making progress. Tell it what to do, or resume." }); break; }
+      } else stale = 0;
+    }
+    const m = this.mission();
+    if (m?.status === "running" && r !== "done") this.putMission({ ...m, status: "paused", note: r === "error" ? "Paused after an error. Resume to carry on." : "Stopped by you." });
+  }
+
+  private async turn(text: string, o: { quick?: boolean; auto?: boolean } = {}): Promise<"done" | "stopped" | "error" | "skipped"> {
     const { agentBusy } = this.state, quick = !!o.quick && !!this.state.fast;
     const conn = quick ? this.state.fast : this.state.conn;
-    if (!conn || agentBusy || !text.trim()) return;
+    if (!conn || agentBusy || !text.trim()) return "skipped";
     const ctl = (this.agentCtl = new AbortController());
     if (!this.state.chat.title) this.saveChat({ ...this.state.chat, title: text.trim().slice(0, 60) });
     this.saveSettings({ chatId: this.state.chat.id });
-    this.push({ role: "user", text: text.trim(), context: this.context() });
+    const last = this.state.chat.turns[this.state.chat.turns.length - 1];
+    // a reload in the middle of a tool call leaves calls without results, which every provider rejects: close them
+    if (last?.role === "assistant" && last.calls.length) this.push({ role: "tool", results: last.calls.map((c) => ({ id: c.id, name: c.name, content: "Interrupted: the page was closed before this finished. Run it again if it is still needed.", isError: true })) });
+    this.push({ role: "user", text: text.trim(), context: this.context(), ...(o.auto ? { auto: true } : {}) });
     this.set({ agentBusy: true, agentError: "" });
     let said = "";
     try {
@@ -855,7 +1004,7 @@ export class Lab {
         if (reply.stop === "refused") throw new Error(`${PROVIDERS[conn.provider].label} declined to answer that. Try rephrasing, or switch model.`);
         if (!reply.calls.length && !reply.text) throw new Error("The model returned an empty reply. Try again or switch model.");
         this.push({ role: "assistant", text: reply.text, calls: reply.calls, raw: reply.raw });
-        if (!reply.calls.length) return;
+        if (!reply.calls.length) return "done";
         const results: Extract<Turn, { role: "tool" }>["results"] = [];
         for (const call of reply.calls) {
           let content: string, isError = false, runId: string | undefined;
@@ -878,12 +1027,15 @@ export class Lab {
           }
         }
         this.push({ role: "tool", results });
-        if (ctl.signal.aborted) return;
+        if (ctl.signal.aborted) return "stopped";
       }
+      if (this.mission()?.status === "running") return "done"; // the mission loop sends the next message itself
       throw new Error("Paused after 40 steps. Send a message to continue.");
     } catch (e) {
       if (said) this.push({ role: "assistant", text: said, calls: [] });
-      if (!isAbort(e) && !ctl.signal.aborted) this.set({ agentError: errText(e) });
+      if (isAbort(e) || ctl.signal.aborted) return "stopped";
+      this.set({ agentError: errText(e) });
+      return "error";
     } finally {
       this.set({ agentBusy: false, live: null, liveCode: null });
     }
@@ -897,7 +1049,7 @@ export class Lab {
     const a = call.input as Record<string, string>;
     const cur = () => this.state.current!;
     const needHypothesis = () => { if (!cur().hypothesis) throw new Error("Register a hypothesis with propose_hypothesis before testing."); };
-    const tried = () => new Set(this.state.runs.filter((r) => r.strategyId === cur().id && r.by === "agent").map((r) => r.fingerprint));
+    const tried = () => new Set(this.state.runs.filter((r) => r.strategyId === cur().id && r.by === "agent" && r.note !== "Leg of a book").map((r) => r.fingerprint));
     const withinBudget = () => { // repeating something already tested is free; anything new costs
       const t = tried(), d = this.state.dev?.ds, max = this.state.settings.budget;
       if (d && t.size >= max && !t.has(hash([hash(this.state.code.trim()), d.symbol, d.tf].join("|")))) {
@@ -923,7 +1075,7 @@ export class Lab {
       case "portfolio_fit": {
         const run = this.state.run;
         if (!run || run.backtest.equity.r.length < 60) throw new Error("Open a run with at least 60 days of results first.");
-        const daily = (r: Run) => { const m = new Map<number, number>(); r.backtest.equity.t.forEach((t, i) => m.set(Math.floor(t / DAY), r.backtest.equity.r[i] - (i ? r.backtest.equity.r[i - 1] : 0))); return m; };
+        const daily = (r: Run) => { const m = new Map<number, number>(); r.backtest.equity.t.forEach((t, i) => m.set(Math.floor(t / 86_400), r.backtest.equity.r[i] - (i ? r.backtest.equity.r[i - 1] : 0))); return m; };
         const stat = (x: number[]) => { const mu = x.reduce((a, b) => a + b, 0) / x.length, sd = Math.sqrt(x.reduce((a, b) => a + (b - mu) ** 2, 0) / Math.max(x.length - 1, 1)); return { mu, sd, sharpe: sd > 0 ? (mu / sd) * Math.sqrt(365) : 0 }; };
         const dd = (x: number[]) => { let eq = 0, pk = 0, w = 0; for (const v of x) { eq += v; pk = Math.max(pk, eq); w = Math.max(w, pk - eq); } return w; };
         const mine = daily(run), seen = new Set<string>([run.strategyId + run.market.symbol]), rows: object[] = [];
@@ -956,6 +1108,7 @@ export class Lab {
       }
       case "test_change": {
         needHypothesis();
+        withinBudget();
         if (!this.state.dev) throw new Error("No market is loaded.");
         const changes: Record<string, number> = {};
         for (const part of String(call.input.change ?? "").split(/[,;\n]+/)) {
@@ -969,7 +1122,7 @@ export class Lab {
         const out = await this.engine.call<{ with_the_change: Brief; verdict: string }>("compare", { code, params: f.params, changes, cost: f.cost }, dev);
         // a tried configuration is a tried configuration: it goes on the ledger like a sweep point
         const v = out.with_the_change;
-        const sweep: Sweep = { id: uid(), at: Date.now(), symbol: f.market.symbol, tf: f.market.tf, strategyId: f.strategyId, fingerprint: f.fingerprint, param: names.join("+"),
+        const sweep: Sweep = { id: uid(), at: Date.now(), symbol: f.market.symbol, tf: f.market.tf, strategyId: f.strategyId, fingerprint: f.fingerprint, param: names.map((k) => `${k}=${changes[k]}`).join("+"),
           rows: [{ value: changes[names[0]], sharpe: v.sharpe, ev: v.expectancy_r, total: v.total_r, n: v.trades }] };
         const sweeps = [sweep, ...this.state.sweeps].slice(0, 200);
         this.set({ sweeps });
@@ -995,6 +1148,8 @@ export class Lab {
         const since = Date.parse(a.from + "T00:00:00Z"), until = a.to && !/latest/i.test(a.to) ? Date.parse(a.to + "T00:00:00Z") + 86_399_999 : undefined;
         if (!Number.isFinite(since) || (until !== undefined && (!Number.isFinite(until) || until <= since))) throw new Error("Dates must be YYYY-MM-DD, with 'to' after 'from'.");
         if (since >= this.state.sealAt || (until !== undefined && until >= this.state.sealAt)) throw new Error(`The sealed period starts on ${fmt.day(this.state.sealAt)} and cannot be tested on. Choose earlier dates.`);
+        const step = this.state.data?.stepMs ?? 0;
+        if (step && this.state.settings.sealDate - since < 450 * step) throw new Error(`That start leaves too few bars before the sealed period (${fmt.day(this.state.settings.sealDate)}). Choose an earlier start.`);
         if (!(await this.setRange({ since, until }))) throw new Error(this.state.dataError || "Those dates did not load.");
         const d = this.state.dev!.ds;
         return `Testing on ${fmt.day(d.t[0])} to ${fmt.day(d.t[d.t.length - 1])}: ${d.t.length} bars.`;
@@ -1038,7 +1193,8 @@ export class Lab {
         if (used) await this.newStrategy("blank", a.name, this.state.code);
         this.putStrategy({ ...cur(), name: a.name.slice(0, 80), updatedAt: Date.now(),
           hypothesis: { idea: a.idea, mechanism: a.mechanism, prediction: a.prediction, kill: a.kill_criterion, parameters: a.parameters, at: Date.now() } });
-        return `Registered "${a.name}". You have ${this.state.settings.budget} backtests for it.`;
+        const dead = this.state.strategies.filter((s) => s.id !== cur().id && s.conclusion && /dead|kill|fail/i.test(s.conclusion.verdict)).slice(0, 6).map((s) => `"${s.name}": ${s.conclusion!.lesson}`);
+        return `Registered "${a.name}". You have ${this.state.settings.budget} backtests for it.${dead.length ? " Already dead in this lab, so do not repeat them with new numbers: " + dead.join(" | ") : ""}`;
       }
       case "write_strategy":
       case "edit_strategy": {
@@ -1074,7 +1230,7 @@ export class Lab {
         const run = this.state.run, d = this.state.dev?.ds;
         if (!run || !run.backtest.trades.length) throw new Error("There is no run with trades open. Run a backtest first.");
         this.reveal("trades");
-        return JSON.stringify(tradeDigest(run, d && run.market.hash === d.hash ? d : null, String(call.input.filter ?? "all"), String(call.input.sort ?? "time"), Number(call.input.limit) || 12));
+        return JSON.stringify(tradeDigest(run, d && run.market.hash === d.hash && run.market.bars <= d.t.length ? d : null, String(call.input.filter ?? "all"), String(call.input.sort ?? "time"), Number(call.input.limit) || 12));
       }
       case "show_on_chart": {
         const run = this.state.run, d = this.state.dev?.ds;
@@ -1094,6 +1250,7 @@ export class Lab {
       }
       case "sweep_parameter": {
         needHypothesis();
+        withinBudget();
         const values = [...new Set(String(call.input.values ?? "").split(/[,\s]+/).map(Number).filter((x) => Number.isFinite(x)))].slice(0, 8);
         if (values.length < 3) throw new Error("Give 3 to 8 numeric values, separated by commas.");
         this.reveal("params");
@@ -1185,12 +1342,107 @@ export class Lab {
         this.reveal("book");
         const { report, words } = this.bookFor(rules);
         if (!report) throw new Error("No book could be built: the chosen legs must share at least a month of dates.");
-        return JSON.stringify({ in_plain_words: words, account: rules.balance, sizing: rules.sizing, from: fmt.day(report.from * 1000), to: fmt.day(report.to * 1000),
+        const saved = a.save_as?.trim() ? this.saveBook(a.save_as) : null;
+        if (/^(y|t|1|open)/i.test(a.open_report ?? "")) this.showBook(saved?.id ?? "live");
+        return JSON.stringify({ ...(saved ? { saved_as: saved.name } : {}), ...(this.state.bookView ? { full_report: "The full book report is open in front of the person. They can download it as one HTML file." } : {}), in_plain_words: words, account: rules.balance, sizing: rules.sizing, from: fmt.day(report.from * 1000), to: fmt.day(report.to * 1000),
           return_per_year_pct: +report.cagrPct.toFixed(1), total_return_pct: +report.retPct.toFixed(1), max_drawdown_pct: +report.maxDdPct.toFixed(1), max_drawdown_closed_trades_only_pct: +report.bookedDdPct.toFixed(1), worst_day_pct: +report.worstDayPct.toFixed(1), sharpe: +report.sharpe.toFixed(2),
           trades: report.n, win_rate: +report.winRate.toFixed(2), most_positions_open: report.maxOpen, most_at_risk_pct: +report.maxHeatPct.toFixed(1), average_weekly_correlation: report.avgCorr == null ? null : +report.avgCorr.toFixed(2),
           legs: report.legs.map((x) => ({ strategy: x.name, market: x.symbol + " " + x.tf, risk_pct: x.risk, trades: x.n, total_r: +x.totalR.toFixed(1), profit: Math.round(x.pnl) })),
           by_year: report.byYear.map((y) => ({ year: y.year, return_pct: +y.retPct.toFixed(1), drawdown_pct: +y.ddPct.toFixed(1), trades: y.trades })),
           legs_left_out: all.filter((r) => !use.includes(r)).map(name), legs_not_found: unknown, markets_that_did_not_load: failed, caveats: report.notes });
+      }
+      case "write_indicator": {
+        const { ind, result } = await this.putIndicator({ name: a.name, code: a.code, by: "agent" });
+        if (this.slotOf("chart") && !this.visible("chart")) this.reveal("chart");
+        return JSON.stringify({ saved_as: ind.name, drawn: "It is on the person's chart now, and listed in the Indicators panel where they can read and edit the code.", parameters: result.params,
+          lines: result.lines.map((l) => ({ name: l.name, drawn_on: l.pane === "price" ? "the price" : "its own pane below", latest: l.last, lowest: l.min, highest: l.max, repaints: l.repaints, study: l.study ?? (l.pane === "price" ? "Not studied: a level on the price scale is not a signal." : null) })),
+          warnings: result.notes, reading: "The study is the rank correlation between the value at a bar's close and the return over the next 1, 5 and 20 bars, on the same data it is drawn on and before costs. A t under about 2 is nothing. It is a reason to test a rule, never a result." });
+      }
+      case "walk_forward": {
+        needHypothesis();
+        const values = [...new Set(String(a.values ?? "").split(/[,\s]+/).map(Number).filter((x) => Number.isFinite(x)))].slice(0, 6);
+        if (values.length < 2) throw new Error("Give 2 to 6 numeric values, separated by commas.");
+        if (this.state.busy) throw new Error("Another test is running.");
+        const folds = Math.min(6, Math.max(3, Math.round(Number(a.folds)) || 4));
+        const { code, dev, ...f } = this.frame("agent", `Walk-forward of ${a.name}`);
+        const d = dev.ds, n = d.t.length, WARM = 210, first = Math.floor(n * 0.4), step = Math.floor((n - first) / folds);
+        if (step < 150) throw new Error("There is not enough history to walk forward. Use fewer folds or an earlier start date.");
+        type P = { sharpe: number; ev: number; total: number; n: number; error?: string };
+        const part = (x: number, y: number): Bars => ({ key: `${dev.key}:wf:${x}:${y}`, ds: slice(d, x, y) });
+        const go = (bars: Bars, value?: number) => this.engine.call<P>("sweep", { code, params: value === undefined ? {} : { [a.name]: value }, cost: f.cost }, bars);
+        this.set({ busy: { kind: "sweep", label: `Walking ${a.name} forward` }, error: null });
+        try {
+          this.engine.warm(this.engine.size);
+          const rows: Record<string, unknown>[] = [], n2 = (x: number, k = 2) => Number(x.toFixed(k));
+          let lastTrain: { v: number; r: P }[] = [], tuned = 0, tunedN = 0, fixed = 0, fixedN = 0, inEv = 0, k2 = 0;
+          for (let k = 0; k < folds; k++) {
+            const cut = first + k * step, end = k === folds - 1 ? n : cut + step;
+            const train = part(0, cut), test = part(cut - WARM, end);
+            const tr = (await Promise.all(values.map((v) => go(train, v)))).map((r, i) => ({ v: values[i], r }));
+            if (tr.every((x) => x.r.error)) throw new Error(tr[0].r.error!);
+            lastTrain = tr;
+            const ok = tr.filter((x) => !x.r.error && x.r.n >= 10);
+            if (!ok.length) { rows.push({ fold: k + 1, trained_until: fmt.day(d.t[cut]), note: "No value made 10 trades in training." }); continue; }
+            const best = ok.reduce((p, q) => (q.r.sharpe > p.r.sharpe ? q : p));
+            const [oos, base] = await Promise.all([go(test, best.v), go(test)]);
+            tuned += oos.total; tunedN += oos.n; fixed += base.total; fixedN += base.n; inEv += best.r.ev; k2++;
+            rows.push({ fold: k + 1, trained_until: fmt.day(d.t[cut]), tested_until: fmt.day(d.t[end - 1]), chosen_value: best.v, in_sample: { trades: best.r.n, expectancy_r: n2(best.r.ev, 3), sharpe: n2(best.r.sharpe) },
+              out_of_sample: { trades: oos.n, expectancy_r: n2(oos.ev, 3), total_r: n2(oos.total, 1) }, default_value_same_window: { trades: base.n, expectancy_r: n2(base.ev, 3), total_r: n2(base.total, 1) } });
+          }
+          // the values tried are configurations tried: they go on the ledger like any sweep
+          const sweep: Sweep = { id: uid(), at: Date.now(), symbol: f.market.symbol, tf: f.market.tf, strategyId: f.strategyId, fingerprint: f.fingerprint, param: a.name + " (walk-forward)", rows: lastTrain.map((x) => ({ value: x.v, sharpe: x.r.sharpe, ev: x.r.ev, total: x.r.total, n: x.r.n, error: x.r.error })) };
+          const sweeps = [sweep, ...this.state.sweeps].slice(0, 200);
+          this.set({ sweeps });
+          void db.put("meta", { key: "sweeps", items: sweeps });
+          const oosEv = tunedN ? tuned / tunedN : 0, isEv = k2 ? inEv / k2 : 0;
+          return JSON.stringify({ parameter: a.name, values, folds: rows,
+            out_of_sample_total: { retuned_each_fold: { trades: tunedN, total_r: n2(tuned, 1), expectancy_r: n2(oosEv, 3) }, default_value_never_retuned: { trades: fixedN, total_r: n2(fixed, 1), expectancy_r: n2(fixedN ? fixed / fixedN : 0, 3) } },
+            share_of_in_sample_expectancy_kept_out_of_sample: isEv > 0 ? n2(oosEv / isEv) : null, configurations_counted_on_market: this.ledger().trials,
+            reading: "Each fold picks the value with the best Sharpe on everything before it, then trades the next stretch it has never seen. If retuning does not beat the untouched default out of sample, the parameter does not need tuning: keep the default. If out-of-sample expectancy is a small share of in-sample, the tuning was fitting noise. A position open at a fold boundary is not carried over." });
+        } finally { this.set({ busy: null }); }
+      }
+      case "plan_experiments": {
+        const rows = String(a.experiments ?? "").split(/\n+/).map((x) => x.split("|").map((y) => y.trim())).filter((x) => x[0] && x[1]);
+        if (!rows.length) throw new Error("Give one experiment per line as: title | the rule | why it might work | what would kill it.");
+        const old = this.mission(), kept = (old?.experiments ?? []).filter((e) => e.status !== "planned"), max = old?.max ?? this.missionPrefs.max;
+        const add: Experiment[] = rows.slice(0, Math.max(0, max - kept.length)).map(([title, idea, why, kill], i) => ({ n: kept.length + i + 1, title: title.slice(0, 80), idea: idea.slice(0, 400), why: (why ?? "").slice(0, 300), kill: (kill ?? "").slice(0, 300), status: "planned" }));
+        if (!add.length) throw new Error(`The plan is full: the person allowed ${max} experiments and ${kept.length} are settled. Call finish_mission.`);
+        const firstAsk = this.state.chat.turns.find((t) => t.role === "user");
+        const m: Mission = old ? { ...old, experiments: [...kept, ...add], status: "running", note: undefined }
+          : { id: uid(), at: Date.now(), goal: (a.goal || (firstAsk?.role === "user" ? firstAsk.text : "") || "Find a strategy worth trading").replace(/^Research mission:\s*/i, "").split("\n")[0].slice(0, 300), status: "running", chatId: this.state.chat.id, max, stopOn: this.missionPrefs.stopOn, experiments: add, rounds: 0 };
+        this.putMission(m);
+        if (this.slotOf("mission") !== this.slotOf("chat")) this.reveal("mission"); // never cover the conversation
+        return JSON.stringify({ plan: m.experiments.map((e) => ({ experiment: e.n, title: e.title, status: e.status })), experiments_allowed: max, left_out_because_the_plan_was_full: rows.length - add.length,
+          stops_when: m.stopOn === "survived" ? "an experiment survives the gauntlet" : "an experiment comes out of the gauntlet promising or better",
+          note: `The plan is in the Research plan panel. Start experiment ${add[0].n} now with propose_hypothesis. The lab keeps you going between replies until the plan is settled, so never ask the person whether to continue. Every configuration you try raises the bar of the deflated Sharpe gate, so prefer few, different ideas to many variants of one.` });
+      }
+      case "record_experiment": {
+        const m = this.mission();
+        if (!m) throw new Error("There is no open mission. Call plan_experiments first.");
+        const e = m.experiments.find((x) => x.n === Number(a.experiment)), outcome = String(a.outcome).toLowerCase().trim() as Experiment["status"];
+        if (!e) throw new Error(`There is no experiment ${a.experiment}. The plan has: ${m.experiments.map((x) => x.n + ". " + x.title).join("; ")}.`);
+        if (!["dead", "promising", "survived", "skipped"].includes(outcome)) throw new Error("outcome must be dead, promising, survived or skipped.");
+        if (outcome === "promising" || outcome === "survived") { // the record follows the gauntlet, not the other way round
+          const g = this.state.runs.find((r) => r.kind === "gauntlet" && r.strategyId === cur().id), v = g?.verdict?.verdict;
+          if (!v) throw new Error(`No gauntlet has been run on the open strategy, so it cannot be recorded as ${outcome}. Run run_gauntlet first, or record it as dead or skipped.`);
+          if (v === "killed") throw new Error(`The gauntlet killed the open strategy (${g!.verdict!.headline}). Record it as dead.`);
+          if (outcome === "survived" && v !== "survived") throw new Error("The gauntlet's verdict is unproven, not survived. Record it as promising.");
+        }
+        const experiments = m.experiments.map((x) => (x === e ? { ...x, status: outcome, result: a.result.slice(0, 400), lesson: a.lesson.slice(0, 400), strategyId: cur().id, at: Date.now() } : x));
+        this.putMission({ ...m, experiments });
+        const met = outcome === "survived" || (m.stopOn === "promising" && outcome === "promising"), next = experiments.find((x) => x.status === "planned"), room = m.max - experiments.length;
+        return JSON.stringify({ recorded: `Experiment ${e.n} is ${outcome}.`, settled: experiments.filter((x) => x.status !== "planned").length + " of " + experiments.length, stop_condition_met: met,
+          next: met ? "The stop condition is met. Call finish_mission with outcome found, then write_plan for the survivor."
+            : next ? `Experiment ${next.n}: ${next.title}. Start with propose_hypothesis.`
+              : room > 0 ? `The plan is spent. If what you learned points somewhere new you may add up to ${room} more with plan_experiments. Otherwise call finish_mission.` : "The plan is spent. Call finish_mission." });
+      }
+      case "finish_mission": {
+        const m = this.mission();
+        if (!m) throw new Error("There is no open mission.");
+        const found = /found/i.test(a.outcome), held = m.experiments.filter((e) => e.status === "survived" || e.status === "promising");
+        if (found && !held.length) throw new Error("Nothing in the plan is recorded as promising or survived, so the outcome cannot be found. Use nothing survived.");
+        this.putMission({ ...m, status: "done", outcome: found ? "found" : /stop/i.test(a.outcome) ? "stopped" : "nothing survived", summary: a.summary.slice(0, 1500), endedAt: Date.now() });
+        return "The mission is closed and kept in the Research plan panel. Now tell the person in plain words what was tried, what died and why, what held up if anything, and what you would do next. Do not start new tests.";
       }
       case "simulate_account": {
         const run = this.state.run;
@@ -1272,6 +1524,12 @@ function tradeDigest(run: Run, d: Dataset | null, filter: string, sort: string, 
     by_exit_reason: group((t) => t.reason), by_side: group((t) => (t.dir > 0 ? "long" : "short")),
     bars_held: { median: held[held.length >> 1], longest: held[held.length - 1] }, longest_losing_streak: worst,
     best_tenth_of_trades_share_of_total: total > 0 ? n3(top / total) : null,
+    ...(d ? (() => {
+      const ex = all.map(({ t }) => ({ t, x: excursion(d, t) })), mid = (v: number[]) => (v.length ? n3([...v].sort((p, q) => p - q)[v.length >> 1]) : null);
+      const won = ex.filter((q) => q.t.r > 0), lost = ex.filter((q) => q.t.r <= 0), best = won.reduce((s, q) => s + q.x.mfe, 0);
+      return { while_open: { winners_median_worst_point_r: mid(won.map((q) => q.x.mae)), losers_median_best_point_r: mid(lost.map((q) => q.x.mfe)), winners_kept_share_of_their_best_point: best > 0 ? n3(won.reduce((s, q) => s + q.t.r, 0) / best) : null,
+        reading: "Losers that were well in profit first mean the exit gives too much back. Winners that went deep against you first mean the stop is doing real work and should not be tightened." } };
+    })() : {}),
     rows: rows.slice(0, Math.min(limit, 40)).map(({ t, n }) => {
       const x = d ? excursion(d, t) : null;
       return { trade: n, side: t.dir > 0 ? "long" : "short", entered: fmt.stamp(t.et), exited: fmt.stamp(t.xt), entry: n3(t.entry, 4), exit: n3(t.exit, 4),

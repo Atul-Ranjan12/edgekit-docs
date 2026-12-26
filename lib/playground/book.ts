@@ -33,6 +33,12 @@ export type BookReport = {
   maxOpen: number; maxHeatPct: number; corr: (number | null)[][]; avgCorr: number | null; notes: string[];
 };
 
+/** A book as it stood when it was saved: the rules, the legs, the headline numbers and the whole report. */
+export type BookSnap = {
+  id: string; at: number; name: string; rules: BookRules; legs: { name: string; symbol: string; tf: string; risk: number; runId: string }[];
+  cagrPct: number; maxDdPct: number; sharpe: number; n: number; from: number; to: number; html: string;
+};
+
 const DAY = 86_400;
 /** Every trade of every leg, in time order, on one account. Positions are sized when they open and booked when they close. */
 export function bookReport(runs: Run[], rules: BookRules): BookReport | null {

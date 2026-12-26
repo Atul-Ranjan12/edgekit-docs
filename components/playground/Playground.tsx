@@ -12,6 +12,8 @@ import { Chart } from "./Chart";
 import { FlowView } from "./Flow";
 import { CodeBlock, Prose } from "./Code";
 import { BookView } from "./Book";
+import { IndicatorsView } from "./Indicators";
+import { MissionView } from "./Mission";
 import { CompareView } from "./Compare";
 import { Dialog } from "./Dialog";
 import { Editor } from "./Editor";
@@ -46,8 +48,9 @@ const VIEWS: Record<PanelId, () => React.ReactNode> = {
   chart: () => <Chart />, chat: () => <Agent />, code: () => <CodePane />, results: () => <ResultsView />, trades: () => <TradesView />,
   gauntlet: () => <GauntletView />, montecarlo: () => <MonteCarloView />, params: () => <ParamsView />, plan: () => <PlanView />, compare: () => <CompareView />, notebook: () => <NotebookView />,
   research: () => <ResearchView />, simulate: () => <SimulatorView />, memory: () => <MemoryView />, log: () => <LogView />, flow: () => <FlowView />, book: () => <BookView />,
+  indicators: () => <IndicatorsView />, mission: () => <MissionView />,
 };
-const FILL: PanelId[] = ["chart", "chat", "code", "research"]; // these manage their own scrolling
+const FILL: PanelId[] = ["chart", "chat", "code", "research", "indicators"]; // these manage their own scrolling
 const SLOT_NAME: Record<Slot, string> = { a: "top left", b: "bottom left", c: "top right", d: "bottom right" };
 const DRAG = "application/x-edgekit-panel";
 

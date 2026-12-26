@@ -190,7 +190,7 @@ export default function Page() {
           <Li><Strong>It is strict, and strictness has a price.</Strong> It will reject some real but modest edges. We think that is the right trade for someone risking their own money: a missed opportunity costs nothing, a false one costs capital.</Li>
           <Li><Strong>It cannot see the future either.</Strong> Markets change. The gauntlet reduces the chance of trading noise; it does not promise profit.</Li>
           <Li><Strong>The evidence above is simulated.</Strong> Truth is only known in a simulation, but real markets have fat tails, gaps and regime changes that these simple markets lack.</Li>
-          <Li><Strong>It tests one strategy on one market at a time,</Strong> with a simple cost model and one position.</Li>
+          <Li><Strong>It tests one strategy on one market at a time,</Strong> with a simple cost model and one position. The book report adds strategies together on one account, but a book is not itself put through the gauntlet.</Li>
           <Li><Strong>The count of tries can be gamed</Strong> by testing ideas elsewhere and bringing only the winner.</Li>
         </Ul>
 
@@ -203,8 +203,41 @@ export default function Page() {
           <Li><Strong>Fills that cannot cheat.</Strong> The engine owns the stop, fills orders only at prices the bar really reached, and marks open positions to market every bar.</Li>
           <Li><Strong>Tools a research desk uses.</Strong> A regime report shows where a strategy earns and where it bleeds. A change test compares any filter with removing the same number of trades at random. A portfolio check shows whether two strategies lose at the same time.</Li>
           <Li><Strong>Free data.</Strong> Crypto prices, order flow and the live order book come from public exchange feeds; stocks and forex load with your own free data key; any CSV can be dropped in.</Li>
+          <Li><Strong>More than one strategy.</Strong> Custom indicators drawn on the chart, walk-forward tuning, research missions that work through a plan of experiments, and a report for a whole book of strategies. The next section describes them.</Li>
           <Li><Strong>Practice and planning.</Strong> Replay the market bar by bar, simulate a funded-account challenge, run Monte Carlo on the trade list, and export a written trade plan.</Li>
         </Ul>
+
+        <H2>From one test to a research process</H2>
+        <P>A verdict on one strategy is the end of a process, and most of the damage is done earlier: in what gets tried, how often, and what is kept. The playground applies the same rules to the steps around the gauntlet. Each of the four tools below is small. What they share is that none of them can make a result look better than it is.</P>
+
+        <P><Strong>Indicators that are checked before they are believed.</Strong> An indicator is a function of the price bars that returns one line or several. Written by hand or by the assistant, it is drawn on the chart at once: lines near the price on the price, others in their own pane. Two checks run before anyone reads it.</P>
+        <Ul>
+          <Li><Strong>Does it repaint?</Strong> The indicator is recomputed on history cut short at five points. If a past value differs from the value computed with the full history, the line changes after the fact, and what the chart shows could never have been traded.</Li>
+          <Li><Strong>Does it say anything about what comes next?</Strong> For lines that are not price levels, the playground reports the rank correlation between the value at a bar&apos;s close and the return over the next 1, 5 and 20 bars.</Li>
+        </Ul>
+        <P>As an example, an efficiency ratio (net move over 30 bars divided by the distance travelled) on eight years of four-hour Bitcoin bars does not repaint, and its rank correlations with the next 1, 5 and 20 bars are +0.008, +0.024 and +0.012, with t-values of 1.0, 1.4 and 0.4. That is the honest answer for most indicators: a useful description of the market, and no signal on its own. The measurement is made on the same data and before costs, so even a large value is only a reason to write a rule and test it.</P>
+
+        <P><Strong>Walk-forward tuning.</Strong> Tuning a setting on all the data and reporting the result on the same data is the commonest way to fit noise. Walk-forward asks the fair question. History is cut into folds. In each fold the value with the best Sharpe ratio on everything before it is traded on the next stretch, which the tuning never saw. The result is set beside the untouched default over the same stretches.</P>
+        <Table
+          head={["", "Retuned each fold", "Default, never retuned"]}
+          rows={[
+            ["Trades on unseen stretches", "127", "90"],
+            ["Total result", "+9.8R", "+16.7R"],
+            ["Average per trade", "+0.08R", "+0.19R"],
+          ]}
+        />
+        <P>The table is a walk-forward on the slow average of a 20/100 moving-average cross: Bitcoin four-hour bars, four folds, four candidate values. In the tuning windows the chosen values averaged +1.1R a trade. On the unseen stretches they kept 7% of that, and did worse than leaving the setting alone. Every value tried in a walk-forward is also added to the count of tries.</P>
+
+        <P><Strong>Research missions.</Strong> A person can ask the assistant to keep working until it finds something. This is the most dangerous request in strategy research, because a search that runs until it succeeds will always succeed. A mission is allowed under four rules.</P>
+        <Ul>
+          <Li><Strong>A written plan.</Strong> Before the first test the assistant lists its experiments: the rule, why it might work, and the result that would kill it. The plan is shown to you and its size is capped.</Li>
+          <Li><Strong>One hypothesis at a time.</Strong> Each experiment is registered before it is tested and has a small budget of backtests.</Li>
+          <Li><Strong>Every try is counted.</Strong> All configurations from all experiments go into the same ledger, so the deflated Sharpe test in a long mission asks for a stronger result than in a short one.</Li>
+          <Li><Strong>Outcomes are checked.</Strong> The assistant cannot record an experiment as survived or promising unless the gauntlet&apos;s own verdict on that strategy says so.</Li>
+        </Ul>
+        <P>The lab keeps the assistant going between its replies and stops the mission when an experiment survives, the plan is spent, you press stop, or two rounds pass without progress. In a three-experiment mission on Bitcoin four-hour bars with textbook ideas, a volatility-gated breakout and a Bollinger-band reversion were recorded dead. The third, a breakout with an order-flow filter, passed nine of the ten checks. In a short session it came out promising, not proven. In a longer session, with 56 configurations already counted on that market, the deflated Sharpe test killed it. The rules and the data were the same; what differed was how much had been searched. Nothing survived is a valid ending, and the most common one.</P>
+
+        <P><Strong>A report for the whole book.</Strong> Several strategies and markets can be combined on one account. The book report shows the combined balance, the worst drop with open positions included, each year and month, how the legs move together week by week, each leg on its own, and whether each leg has been through the gauntlet. It opens as one self-contained page that can be saved and downloaded. A book is a sum of backtests. It is not a tested object, and the report says so on its last line.</P>
 
         <H2>Reproduce it</H2>
         <P>The simulations and figures are in the <A href="https://github.com/Atul-Ranjan12/edgekit/tree/main/paper">paper folder of the repository</A>. Run <code className="rounded bg-surface px-1.5 py-0.5 font-mono text-[0.85em]">python paper/experiments.py</code> and <code className="rounded bg-surface px-1.5 py-0.5 font-mono text-[0.85em]">python paper/figures.py</code>, then <code className="rounded bg-surface px-1.5 py-0.5 font-mono text-[0.85em]">experiments2.py</code> and <code className="rounded bg-surface px-1.5 py-0.5 font-mono text-[0.85em]">figures2.py</code> for the per-test evidence; about ten minutes on a laptop.</P>

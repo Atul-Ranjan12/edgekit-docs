@@ -137,7 +137,10 @@ export async function loadTwelve(m: Market, key: string, onProgress?: (p: number
 export function slice(d: Dataset, a: number, b: number): Dataset {
   if (a <= 0 && b >= d.t.length) return d;
   const f = (x: Float64Array) => x.slice(Math.max(a, 0), b);
-  return { ...d, t: f(d.t), o: f(d.o), h: f(d.h), l: f(d.l), c: f(d.c), v: f(d.v), ...(d.bv && d.n ? { bv: f(d.bv), n: f(d.n) } : {}) };
+  // A later start is a different set of bars, so it needs its own fingerprint: the engine caches bars by it, and
+  // two windows of equal length would otherwise be served each other's results.
+  const id = a > 0 && a < d.t.length ? { hash: hash(d.hash + "|" + d.t[a]) } : {};
+  return { ...d, ...id, t: f(d.t), o: f(d.o), h: f(d.h), l: f(d.l), c: f(d.c), v: f(d.v), ...(d.bv && d.n ? { bv: f(d.bv), n: f(d.n) } : {}) };
 }
 
 /** Parse an OHLC(V) CSV: header names or Binance's headerless export; epoch s/ms/us or dates (UTC). */
@@ -192,5 +195,7 @@ export function sealIndex(d: Dataset, sealDate: number): number {
   let i = d.t.findIndex((t) => t >= sealDate);
   if (i < 0) i = n;
   const f = i / n;
-  return f >= 0.5 && f <= 0.95 ? i : Math.floor(n * 0.8);
+  // The fallback is only for files the date does not fit at all. A date that lands early in the loaded
+  // bars (a short timeframe, a late start) still seals from that date: moving it would open the sealed year.
+  return i >= 400 && f <= 0.95 ? i : Math.floor(n * 0.8);
 }

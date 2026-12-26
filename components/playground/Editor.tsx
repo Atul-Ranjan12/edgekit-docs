@@ -10,7 +10,7 @@ import { EditorView, keymap } from "@codemirror/view";
 import { tags as t } from "@lezer/highlight";
 import { lab, useLab } from "@/lib/playground/lab";
 
-const theme = EditorView.theme({
+export const cmTheme = EditorView.theme({
   "&": { height: "100%", fontSize: "12.5px", backgroundColor: "var(--bg)", color: "var(--fg)" },
   ".cm-scroller": { fontFamily: "var(--font-geist-mono), ui-monospace, monospace", lineHeight: "1.6" },
   ".cm-gutters": { backgroundColor: "var(--bg)", color: "var(--muted)", border: "none", opacity: 0.7 },
@@ -21,7 +21,7 @@ const theme = EditorView.theme({
   ".cm-tooltip, .cm-panels": { backgroundColor: "var(--surface)", color: "var(--fg)", border: "1px solid var(--border)" },
   ".cm-matchingBracket": { backgroundColor: "var(--accent-soft)", outline: "none" },
 });
-const colors = syntaxHighlighting(HighlightStyle.define([
+export const cmColors = syntaxHighlighting(HighlightStyle.define([
   { tag: [t.keyword, t.operatorKeyword, t.controlKeyword, t.definitionKeyword, t.moduleKeyword], color: "var(--syn-key)" },
   { tag: [t.string, t.special(t.string)], color: "var(--syn-str)" },
   { tag: [t.number, t.bool, t.null], color: "var(--syn-num)" },
@@ -43,7 +43,7 @@ export function Editor() {
         doc: lab.get().code,
         extensions: [
           Prec.highest(keymap.of([{ key: "Mod-Enter", run: () => { void lab.runAndShow(); return true; } }])),
-          basicSetup, keymap.of([indentWithTab]), python(), indentUnit.of("    "), theme, colors,
+          basicSetup, keymap.of([indentWithTab]), python(), indentUnit.of("    "), cmTheme, cmColors,
           lock.current.of(EditorState.readOnly.of(false)),
           EditorView.updateListener.of((u) => { if (u.docChanged && lab.get().liveCode === null) lab.setCode(u.state.doc.toString()); }),
           EditorView.contentAttributes.of({ "aria-label": "Strategy code" }),

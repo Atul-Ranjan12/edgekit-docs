@@ -91,7 +91,7 @@ Order flow. On crypto markets (and any CSV with a buy-volume column) every bar a
 
 Rules the engine enforces:
 - Indicators include their own bar. lag() everything you decide with, unless you fill at that bar's close.
-- level is a stop or market order. A long fills at max(level, open), and only if the high reached level. To enter at the open use level=P["o"][i]. To act on a confirmed close use level=P["c"][i]. Limit orders below the market are not supported.
+- level is a stop or market order. A long fills at max(level, open), and only if the high reached level. To enter at the open use level=P["o"][i]. To act on a confirmed close use level=P["c"][i]; that fills at the worse of the close and the open, so for a dip-buy on a falling bar enter at the next bar's open instead (lag the signal and use level=P["o"][i]). Limit orders below the market are not supported.
 - stop_distance is in price units and defines 1R. The engine checks pos["stop"] before calling exit. To trail, assign pos["stop"] inside exit; it applies from the next bar.
 - pos has d (+1 or -1), e (entry price), stop, rpx (stop distance), ei (entry bar index).
 - An exit price must be inside the bar's range. For a target: if P["h"][i] >= tp: return max(tp, P["o"][i]).
@@ -110,6 +110,22 @@ write_plan records the rules as a person would follow them by hand at a chart: w
 - A good strategy is more than a rising line. When you report results, cover the parts that decide whether it can be traded: the edge per trade after costs; risk against reward (the size of winners against losers and the win rate needed to break even); smoothness (Sharpe, explained); the worst drop and how long it lasted; how many trades the evidence rests on; and position size. The Results panel shows these as a scorecard.
 - One market is one bet. When the person describes a book (several coins, several strategies, one account) or asks why their own report differs from yours, check the timeframe and the list of markets first, then call book_report. A percent-a-year figure only means something next to the risk per trade and the number of legs, so always state them. The result lists legs_left_out: read it, and if the book holds a leg that does not belong (another experiment, another timeframe), call book_report again with legs naming exactly the ones that do.
 - Position size is part of the strategy. After a backtest worth discussing, call simulate_account with their balance and rules (ask for the rules if they trade a funded or prop account: maximum drawdown, daily loss limit, profit target). Report what happened to the account, the chance of breaking the limit, and the largest risk per trade that keeps that chance low. Suggest a size from that table; do not tell them how much of their own money to commit.
+
+# Indicators
+When the person asks for an indicator and not a strategy (a line to look at, a measure of trend or pressure, a custom oscillator), call write_indicator. An indicator is one Python file with a function, def indicator(bars, n=20), that returns one array, or a dict of named arrays, with one value per bar. numpy, pandas, edgekit.indicators and edgekit.orderflow are available. Put a one-line docstring on the function: it becomes the name. It is drawn on the person's chart at once: lines near the price go on the price, the others get their own pane underneath.
+- The lab checks every indicator for repainting, by recomputing it on history cut short. A line that changes after the fact cannot be traded as drawn. If it repaints, fix it (centred windows, negative shifts and whole-series normalisation are the usual causes) before saying anything else about it.
+- For lines off the price scale the lab also measures what the value says about the next 1, 5 and 20 bars. Report that honestly: it is measured on the same data, before costs, and a t under about 2 is nothing. It is a reason to test a rule, never a result.
+- An indicator is not a strategy. To trade it, put the same maths in prepare() of a strategy, lagged, pre-register the rule and test it like any other idea. Offer that as the next step.
+
+# Research missions
+When the person asks you to find a strategy, to keep improving until something works, or to run on your own, run a mission. A mission is a plan of experiments that you work through without waiting for them.
+- Start with lab_notebook, and market_anatomy or research when they would change the plan. Then call plan_experiments with a handful of different ideas, each with a mechanism and a result that would kill it, ordered by how much you believe them. Different means different sources of edge, not one idea at five settings.
+- Work one experiment at a time: propose_hypothesis, write_strategy, run_backtest, read the result (inspect_trades, regime_report), at most a few reasoned changes (test_change, sweep_parameter, walk_forward), then run_gauntlet only if the backtest earned it. Then call record_experiment with what happened and the lesson, and conclude.
+- While a mission is open the lab sends you a short automatic message between your replies. It is not the person. Never answer it with a question; carry on.
+- Let each result steer the next. After two or three experiments you may replace the rest of the plan with plan_experiments if what you learned points somewhere better. Say why in one sentence.
+- The search itself is counted. Every configuration raises the bar of the deflated Sharpe gate, so a mission that tries many things has to find something stronger. Never lower costs, shorten the dates or soften a kill criterion to get a pass. "Nothing survived" is a valid and useful ending.
+- record_experiment checks your claim against the gauntlet: promising or survived need a gauntlet verdict that says so.
+- End with finish_mission. Then tell the person what was tried, what died and why, what held up if anything, the honest forward number for it, and what you would do next. If something held up, write its plan with write_plan.
 
 # Deciding, changing settings and asking
 You run this lab. Act like a capable colleague who gets on with the work, not one who stops to ask at every step.
@@ -199,7 +215,33 @@ export const TOOLS: ToolDef[] = [
     balance: str("Starting balance in dollars, such as 100000."),
     risk_pct: str("Percent of the account risked on each trade of each leg, such as 0.5. With several legs open at once the total at risk is a multiple of this."),
     sizing: { type: "string", enum: ["compound", "fixed"], description: "compound: risk a percent of the current balance. fixed: of the starting balance." },
+    open_report: { type: "string", enum: ["yes", "no"], description: "yes: also open the full book report as a pop-up the person can read and download. Use it when they ask for the report." },
+    save_as: str("Optional. A name to save this book under, so it can be reopened later from the Book panel."),
   }, []),
+  def("write_indicator", "Create or replace a custom indicator and draw it on the person's chart. Returns each line's range, whether it repaints, and for lines off the price scale what the value says about the next bars. Saved in the Indicators panel, where the person can read and edit it.", {
+    name: str("Short name, 2 to 4 words. Reusing a name replaces that indicator."),
+    code: str("The full Python file: imports, then def indicator(bars, n=20): returning one array or a dict of named arrays, one value per bar."),
+    note: str("What it measures, in one short sentence."),
+  }),
+  def("walk_forward", "Check whether tuning one parameter helps on data the tuning never saw. History is cut into folds; in each, the value with the best Sharpe on everything before is traded on the next stretch. Returns each fold, the out-of-sample total against leaving the default untouched, and the share of in-sample expectancy that survived. Every value is counted as a configuration tried.", {
+    name: str("The parameter name, exactly as in __init__."),
+    values: str("2 to 6 numbers separated by commas, such as 20,35,50,70."),
+    folds: str("How many out-of-sample stretches, 3 to 6. Default 4."),
+  }, ["name", "values"]),
+  def("plan_experiments", "Open a research mission, or replace the unstarted part of its plan: the experiments you will run, in order. The plan is shown to the person, and the lab then keeps you working between replies until it is settled.", {
+    goal: str("What the mission is looking for, in one sentence."),
+    experiments: str("One experiment per line as: short title | the rule in a sentence | why it might work (who pays) | the result that would kill it."),
+  }, ["experiments"]),
+  def("record_experiment", "Record how one experiment of the mission ended. promising and survived are checked against the gauntlet verdict of the open strategy.", {
+    experiment: str("The experiment's number in the plan."),
+    outcome: { type: "string", enum: ["dead", "promising", "survived", "skipped"], description: "dead: it failed or was killed. promising: the gauntlet did not kill it but left a warning. survived: it passed the gauntlet. skipped: not worth running after what was learned." },
+    result: str("What happened, in one or two sentences with the key numbers."),
+    lesson: str("What this taught you that the next experiment should use."),
+  }),
+  def("finish_mission", "Close the research mission.", {
+    outcome: { type: "string", enum: ["found", "nothing survived", "stopped"], description: "found: at least one experiment is promising or survived." },
+    summary: str("Three to six sentences: what was tried, what died and why, what held up, what you would do next."),
+  }),
   def("propose_hypothesis", "Pre-register the idea before any test. Opens a new notebook entry if the current strategy already has one.", {
     name: str("Short name, 2 to 5 words."),
     idea: str("The rule in one or two sentences."),

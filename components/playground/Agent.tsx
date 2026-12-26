@@ -178,6 +178,7 @@ function Conversation() {
                 </li>
               ))}
             </ul>
+            <button onClick={() => lab.reveal("mission")} className="mt-4 text-left text-[13px] leading-5 text-muted transition hover:text-fg">No idea yet? <span className="text-accent">Start a research mission</span>: it plans experiments and works through them until one holds up, or none does.</button>
           </div>
         )}
         {chat.turns.map((t, i) => <TurnView key={i} turn={t} results={chat.turns[i + 1]} />)}
@@ -185,6 +186,7 @@ function Conversation() {
         {agentError && <p role="alert" className="rounded-md border border-danger/40! px-3 py-2 text-xs leading-5 text-danger">{agentError}</p>}
         <div ref={end} />
       </div>
+      <MissionBar />
       {ask && (
         <div role="group" aria-label="The agent is asking you" className="max-h-[50%] shrink-0 overflow-y-auto border-t border-accent/50! bg-accent-soft/50 p-3">
           <p className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-accent">(Your call)</p>
@@ -229,11 +231,32 @@ function Conversation() {
   );
 }
 
+/** The open research mission of this conversation: where it stands, and the way to stop or resume it. */
+function MissionBar() {
+  const { missions, chat, agentBusy } = useLab();
+  const m = missions.find((x) => x.chatId === chat.id && x.status !== "done");
+  if (!m) return null;
+  const done = m.experiments.filter((e) => e.status !== "planned").length, next = m.experiments.find((e) => e.status === "planned");
+  return (
+    <div className="flex shrink-0 items-center gap-2.5 border-t border-border px-3 py-1.5 text-xs">
+      <span aria-hidden className={`text-[9px] ${m.status === "running" ? "animate-pulse text-accent motion-reduce:animate-none" : "text-warn"}`}>●</span>
+      <button className="min-w-0 truncate text-left text-fg-soft hover:text-fg" onClick={() => lab.reveal("mission")} title="Open the research plan">
+        <span className="font-medium text-fg">Research mission</span> · {done} of {m.experiments.length} settled{m.status === "running" && next ? " · on: " + next.title : m.status === "paused" ? " · paused" : ""}
+      </button>
+      <span className="ml-auto flex shrink-0 gap-1.5">
+        {m.status === "running" && agentBusy ? <button className="rounded-md border border-border px-2 py-0.5 text-fg-soft hover:text-fg" onClick={() => lab.stopMission()}>Stop mission</button>
+          : !agentBusy && <button className="rounded-md border border-border px-2 py-0.5 text-fg-soft hover:text-fg" onClick={() => void lab.resumeMission()}>Resume</button>}
+      </span>
+    </div>
+  );
+}
+
 const DOING: Record<string, string> = {
   set_costs: "Setting costs", set_dates: "Setting the dates", set_account: "Setting the account", ask_user: "Waiting for your answer",
   research: "Researching", find_sources: "Searching for sources", read_page: "Reading the page", remember: "Saving to memory", simulate_account: "Simulating the account", book_report: "Building the book",
   lab_notebook: "Reading the notebook", order_flow: "Reading the order flow", regime_report: "Finding where it earns and loses", portfolio_fit: "Checking how it fits with your other strategies", test_change: "Testing the change against a control", market_anatomy: "Measuring the market", set_market: "Loading the market", propose_hypothesis: "Writing down the rules", write_plan: "Writing the trade plan",
   write_strategy: "Writing strategy.py", edit_strategy: "Editing strategy.py", run_backtest: "Running the backtest", run_gauntlet: "Running the gauntlet", conclude: "Writing the verdict",
+  write_indicator: "Writing the indicator", walk_forward: "Walking the parameter forward", plan_experiments: "Planning the experiments", record_experiment: "Recording the result", finish_mission: "Closing the mission", sweep_parameter: "Sweeping the parameter", monte_carlo: "Reshuffling the trades",
   inspect_trades: "Reading the trades", show_on_chart: "Moving the chart", replay: "Starting the replay", open_report: "Opening the report",
 };
 const DID: Record<string, string> = {
@@ -242,6 +265,7 @@ const DID: Record<string, string> = {
   write_strategy: "Write strategy.py", edit_strategy: "Edit strategy.py", run_backtest: "Backtest", run_gauntlet: "Gauntlet", conclude: "Verdict",
   inspect_trades: "Read trades", show_on_chart: "Chart", replay: "Replay", open_report: "Report", sweep_parameter: "Parameter sweep", monte_carlo: "Monte Carlo",
   research: "Research", find_sources: "Find sources", read_page: "Read page", remember: "Remembered", forget_memory: "Forgot", simulate_account: "Account simulation", book_report: "Book report",
+  write_indicator: "Indicator", walk_forward: "Walk-forward", plan_experiments: "Research plan", record_experiment: "Experiment", finish_mission: "Mission closed",
 };
 
 /** One tool call, the way a terminal agent prints it: a status dot, a verb, a short argument, then the body. */
@@ -281,6 +305,7 @@ function LiveView() {
 
 function TurnView({ turn, results }: { turn: Turn; results?: Turn }) {
   if (turn.role === "tool") return null;
+  if (turn.role === "user" && turn.auto) return <p className="flex items-center gap-2 font-mono text-[10.5px] uppercase tracking-[0.06em] text-muted"><span className="h-px flex-1 bg-border" />The lab kept it going<span className="h-px flex-1 bg-border" /></p>;
   if (turn.role === "user") return <p className="ml-auto w-fit max-w-[85%] whitespace-pre-wrap rounded-lg bg-surface-2 px-3.5 py-2.5 text-[13px] leading-6 text-fg">{turn.text}</p>;
   return (
     <div className="space-y-3">
@@ -340,6 +365,42 @@ function Call({ name, input, result, failed, runId }: { name: string; input: Rec
         </Step>
       );
     }
+    case "write_indicator": {
+      const j = parse(result) as { saved_as?: string; lines?: { name: string; drawn_on: string; repaints: boolean }[]; warnings?: string[] } | null;
+      return (
+        <Step name={title} arg={j?.saved_as ?? s("name")} tone={failed ? "fail" : "done"} action={<><button className={link} onClick={() => lab.reveal("chart")}>See it on the chart</button><button className={link} onClick={() => lab.reveal("indicators")}>Open code</button></>}>
+          {failed ? <p className="whitespace-pre-wrap font-mono text-[11.5px] leading-5 text-danger">{result}</p> : (
+            <>
+              {s("note") && <p className="text-[12.5px] leading-5 text-fg-soft">{s("note")}</p>}
+              {j?.lines && <p className="mt-1 font-mono text-[11px] leading-5 text-muted">{j.lines.map((l) => l.name + " · " + l.drawn_on + (l.repaints ? " · REPAINTS" : "")).join("   ")}</p>}
+              {j?.warnings?.map((w) => <p key={w} className="mt-1 text-[12px] leading-5 text-danger">{w}</p>)}
+            </>)}
+        </Step>);
+    }
+    case "walk_forward": {
+      const j = parse(result) as { folds?: { fold: number; chosen_value?: number; out_of_sample?: { total_r: number; trades: number }; default_value_same_window?: { total_r: number } }[]; out_of_sample_total?: { retuned_each_fold: { total_r: number }; default_value_never_retuned: { total_r: number } } } | null;
+      if (failed || !j?.folds) return <Step name={title} arg={brief(result)} tone={failed ? "fail" : "done"} />;
+      const r1 = (x?: number) => (x == null ? "–" : (x >= 0 ? "+" : "−") + Math.abs(x).toFixed(1) + "R");
+      return (
+        <Step name={title} arg={s("name") + " · " + s("values")}>
+          <table className="w-full max-w-md text-[11.5px] tabular-nums">
+            <thead className="text-left text-muted"><tr><th className="font-normal">Fold</th><th className="font-normal">Chose</th><th className="text-right font-normal">Unseen stretch</th><th className="text-right font-normal">Default, same stretch</th></tr></thead>
+            <tbody>{j.folds.map((f) => <tr key={f.fold} className="border-t border-border"><td className="py-1">{f.fold}</td><td className="font-mono">{f.chosen_value ?? "–"}</td><td className="text-right font-mono">{r1(f.out_of_sample?.total_r)}</td><td className="text-right font-mono">{r1(f.default_value_same_window?.total_r)}</td></tr>)}
+              {j.out_of_sample_total && <tr className="border-t border-border font-medium text-fg"><td className="py-1" colSpan={2}>All unseen stretches</td><td className="text-right font-mono">{r1(j.out_of_sample_total.retuned_each_fold.total_r)}</td><td className="text-right font-mono">{r1(j.out_of_sample_total.default_value_never_retuned.total_r)}</td></tr>}
+            </tbody>
+          </table>
+        </Step>);
+    }
+    case "plan_experiments": {
+      const rows = s("experiments").split(/\n+/).map((x) => x.split("|").map((y) => y.trim())).filter((x) => x[0]);
+      return (
+        <Step name={title} arg={failed ? brief(result) : rows.length + " experiments"} tone={failed ? "fail" : "done"} action={<button className={link} onClick={() => lab.reveal("mission")}>Open the plan</button>}>
+          <ol className="space-y-1 text-[12.5px] leading-5 text-fg-soft">{rows.map((r, i) => <li key={i}><span className="font-mono text-[11px] text-muted">{String(i + 1).padStart(2, "0")}</span> <span className="font-medium text-fg">{r[0]}</span>{r[1] ? " · " + r[1] : ""}</li>)}</ol>
+        </Step>);
+    }
+    case "record_experiment":
+      return <Step name={title} arg={failed ? brief(result) : `${s("experiment")} · ${s("outcome")}`} tone={failed ? "fail" : "done"}>{!failed && <p className="text-[12.5px] leading-5 text-fg-soft">{s("result")} <span className="text-muted">Lesson: {s("lesson")}</span></p>}</Step>;
+    case "finish_mission": return <Step name={title} arg={failed ? brief(result) : s("outcome")} tone={failed ? "fail" : "done"} action={<button className={link} onClick={() => lab.reveal("mission")}>Open the plan</button>} />;
     case "read_page": return <Step name={title} arg={s("url").replace(/^https?:\/\//, "").slice(0, 70)} />;
     case "remember": return <Step name={title} arg={s("kind")} action={<button className={link} onClick={() => lab.reveal("memory")}>Open memory</button>}><p className="text-[12.5px] leading-5 text-fg-soft">{s("note")}</p></Step>;
     case "forget_memory": return <Step name={title} arg={result} />;
@@ -363,6 +424,7 @@ function Call({ name, input, result, failed, runId }: { name: string; input: Rec
 }
 
 const pretty = (s: string) => { try { return JSON.stringify(JSON.parse(s), null, 1); } catch { return s; } };
+const parse = (s?: string): unknown => { try { return JSON.parse(s ?? ""); } catch { return null; } };
 const brief = (s?: string) => { try { const j = JSON.parse(s ?? ""); return j.headline ?? `${j.trades} trades, ${fmt.r(j.expectancy_net_r, 3)} each`; } catch { return ""; } };
 
 /** A backtest in the conversation: the numbers, the curve, and the ways into it. */
