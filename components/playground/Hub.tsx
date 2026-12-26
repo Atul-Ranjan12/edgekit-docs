@@ -512,7 +512,7 @@ function PrivacyTab() {
         <table className="mt-2 w-full border-t border-border">
           <tbody>{rows.map(([who, what, ctl]) => <tr key={who} className="border-b border-border align-top"><th className="w-28 py-2 pr-3 text-left text-[12.5px] font-medium text-fg">{who}</th><td className="py-2 pr-3 text-muted">{what}</td><td className="w-16 py-2 text-right font-mono text-[10.5px] text-muted">{ctl}</td></tr>)}</tbody>
         </table>
-        <p className="mt-2 max-w-prose text-[11px] leading-4 text-muted">Research questions are rewritten into generic search terms before they are sent, and the AI can only open links that you gave it or that a search returned. Strategy code runs in a sandbox that cannot reach the network or read your keys.</p>
+        <p className="mt-2 max-w-prose text-[11px] leading-4 text-muted">Research questions are rewritten into generic search terms before they are sent, and the AI can only open links that you gave it or that a search returned. Strategy code runs in a sandbox that cannot reach the network or read your keys. An edgekit account is optional: if you sign in, a report goes to edgekit only when you press Share, and a backup of your lab (never your keys) is kept only if you switch it on.</p>
       </div>
       <div className="space-y-2">
         <p className={eyebrow}>(Keys and memory)</p>

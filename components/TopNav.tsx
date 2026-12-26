@@ -9,11 +9,13 @@ import { ThemeToggle } from "./ThemeToggle";
 import { NavTree } from "./NavTree";
 import { Portal } from "./Portal";
 import { DOCS_NAV, PROBSTATS_NAV, TUTORIAL_NAV } from "@/lib/nav";
+import { NavAccount } from "./community/Account";
 
 const GITHUB = "https://github.com/Atul-Ranjan12/edgekit";
 
 const PRIMARY = [
   { label: "Playground", href: "/playground" },
+  { label: "Community", href: "/community" },
   { label: "White paper", href: "/whitepaper" },
   { label: "Docs", href: "/docs" },
   { label: "Tutorials", href: "/tutorials" },
@@ -46,8 +48,9 @@ export function TopNav() {
         <Logo />
         <span className="ml-1 hidden rounded-full border border-border px-2 py-0.5 font-mono text-[11px] text-muted sm:inline">v0.3.2</span>
 
-        <nav className="ml-4 hidden items-center gap-1 text-sm lg:flex">
+        <nav className="ml-2 hidden items-center gap-0.5 whitespace-nowrap text-sm lg:flex [&>a]:px-2.5 xl:ml-4 xl:gap-1 xl:[&>a]:px-3">
           <Link href="/playground" className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-medium hover:bg-surface ${pathname === "/playground" ? "text-accent" : "text-fg"}`}><span className="h-1.5 w-1.5 rounded-full bg-accent" />Playground</Link>
+          <Link href="/community" className={`rounded-lg px-3 py-1.5 hover:bg-surface ${pathname.startsWith("/community") ? "font-medium text-accent" : "text-fg-soft"}`}>Community</Link>
           <Link href="/whitepaper" className={`rounded-lg px-3 py-1.5 hover:bg-surface ${pathname.startsWith("/whitepaper") ? "font-medium text-accent" : "text-fg-soft"}`}>White paper</Link>
           <Link href="/docs" className="rounded-lg px-3 py-1.5 text-fg-soft hover:bg-surface">Docs</Link>
           <Link href="/tutorials" className={`rounded-lg px-3 py-1.5 hover:bg-surface ${isTut ? "font-medium text-accent" : "text-fg-soft"}`}>Tutorials</Link>
@@ -58,6 +61,7 @@ export function TopNav() {
         <div className="ml-auto flex items-center gap-2">
           <SearchButton />
           <ThemeToggle />
+          <NavAccount />
           <Link
             href={GITHUB}
             target="_blank"

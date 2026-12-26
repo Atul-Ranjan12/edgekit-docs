@@ -10,6 +10,7 @@ const WORKER_CSP = [
 ].join("; ");
 
 const nextConfig: NextConfig = {
+  serverExternalPackages: ["firebase-admin", "@aws-sdk/client-s3"],
   async headers() {
     return [{ source: "/playground/py-worker.mjs", headers: [{ key: "Content-Security-Policy", value: WORKER_CSP }] }];
   },

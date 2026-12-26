@@ -1,5 +1,6 @@
 "use client";
 
+import { AccountButton } from "@/components/community/Account";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { STOCK_IDEAS, STOCK_TFS, SYMBOLS, TIMEFRAMES } from "@/lib/playground/data";
@@ -302,9 +303,10 @@ function Toolbar() {
         {dev && loading === null && <>{fmt.int(dev.ds.t.length)} bars, {fmt.day(dev.ds.t[0])} to {fmt.day(dev.ds.t[dev.ds.t.length - 1])}{data?.gaps ? `, ${fmt.int(data.gaps)} missing` : ""}</>}
       </span>
       <div className="ml-auto flex min-w-0 items-center gap-1 max-sm:order-2 sm:gap-2">
-        {engine.state === "ready" && <i role="img" aria-label="Runs on this computer" title="Runs on this computer: backtests, checks, simulations and charts are computed in this browser. Nothing is sent to an edgekit server." className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent max-sm:hidden" />}
+        {engine.state === "ready" && <i role="img" aria-label="Runs on this computer" title="Runs on this computer: backtests, checks, simulations and charts are computed in this browser. Nothing is sent to an edgekit server unless you share a post or switch on account backup." className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent max-sm:hidden" />}
         {engine.state !== "ready" && <span aria-live="polite" className={`min-w-0 max-w-72 truncate text-[11px] max-sm:hidden ${engine.state === "error" ? "text-danger" : "text-muted"}`} title={engine.msg}>{engine.msg}{engine.state === "loading" ? "…" : ""}</span>}
         <PanelsMenu />
+        <AccountButton />
         <button onClick={() => lab.set({ hub: "ai" })} className="h-8 rounded-md px-2 text-xs text-muted hover:text-fg">AI &amp; keys</button>
         <button onClick={() => setConf(true)} className="h-8 rounded-md px-2 text-xs text-muted hover:text-fg">Settings</button>
         {busy ? <button onClick={() => lab.stop()} className="h-8 rounded-md border border-border-strong! px-3 text-xs font-medium">Stop</button> : (
