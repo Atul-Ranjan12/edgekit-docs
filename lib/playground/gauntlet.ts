@@ -26,6 +26,7 @@ export const RULE_FIELDS: { key: string; label: string; def: number; min: number
   { key: "dsr_pass", label: "Deflated Sharpe to pass", def: 0.95, min: 0.5, max: 0.999, step: 0.01, hint: "Probability the Sharpe is real after everything tried." },
   { key: "dsr_warn", label: "Deflated Sharpe to warn", def: 0.8, min: 0.3, max: 0.999, step: 0.01, hint: "Below this fails." },
   { key: "transfer_share", label: "Other markets profitable", def: 0.5, min: 0, max: 1, step: 0.05, hint: "Share of other markets that must make money untouched." },
+  { key: "transfer_min_sharpe", label: "Other markets, Sharpe from", def: 0.25, min: 0, max: 2, step: 0.05, hint: "A market counts in that test only when its Sharpe is at least this." },
 ];
 /** Only the marks that differ from the house rules, clamped. */
 export function cleanRules(r: Rules | undefined): Rules {

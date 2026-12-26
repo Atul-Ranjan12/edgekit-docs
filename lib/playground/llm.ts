@@ -22,7 +22,11 @@ export const PROVIDERS: Record<ProviderId, { label: string; kind: Kind; base: st
 
 export type Conn = { provider: ProviderId; key: string; base?: string; model: string };
 export type StreamHooks = { onText: (t: string) => void; onStatus: (s: string) => void; onToolInput: (name: string, partialJson: string) => void };
-export type Reply = { text: string; calls: ToolCall[]; raw: { provider: string; model: string; content: unknown }; usage: { input: number; output: number }; stop: "done" | "tools" | "length" | "refused" };
+/** Tokens as the provider counted them. input includes what was read from and written to its prompt cache. estimated: the provider sent no count, so this is characters divided by 4. */
+export type Usage = { input: number; output: number; cacheRead?: number; cacheWrite?: number; estimated?: boolean };
+export type Reply = { text: string; calls: ToolCall[]; raw: { provider: string; model: string; content: unknown }; usage: Usage; stop: "done" | "tools" | "length" | "refused" };
+/** Token saving. cache: mark the fixed start of the request for the provider's prompt cache. marks: turns after which the conversation so far is worth caching too. Leaving it out sends the request exactly as before. */
+export type WireOpt = { cache?: boolean; marks?: number[] };
 
 const baseOf = (c: { provider: ProviderId; base?: string }) => (c.provider === "custom" && c.base ? c.base.replace(/\/+$/, "") : PROVIDERS[c.provider].base);
 const claude = (key: string) => new Anthropic({ apiKey: key, dangerouslyAllowBrowser: true }); // the user's own key, in the user's own browser
@@ -124,17 +128,19 @@ const dropThinking = new Set<string>();
 const convKey = (turns: Turn[]) => { const t = turns.find((x) => x.role === "user"); return t && t.role === "user" ? t.text.slice(0, 200) : ""; };
 const boundElsewhere = (e: unknown) => e instanceof Anthropic.APIError && e.status === 400 && /bound to a different conversation/i.test(JSON.stringify(e.error ?? "") + e.message);
 
-async function viaClaude(c: Conn, m: Model | undefined, system: string, tools: ToolDef[], turns: Turn[], h: StreamHooks, signal: AbortSignal): Promise<Reply> {
+async function viaClaude(c: Conn, m: Model | undefined, system: string, tools: ToolDef[], turns: Turn[], h: StreamHooks, signal: AbortSignal, o?: WireOpt): Promise<Reply> {
   const key = convKey(turns);
-  try { return await askClaude(c, m, system, tools, turns, h, signal, dropThinking.has(key)); }
+  try { return await askClaude(c, m, system, tools, turns, h, signal, dropThinking.has(key), o); }
   catch (e) {
     if (!boundElsewhere(e) || dropThinking.has(key)) throw claudeError(e);
     dropThinking.add(key);
-    try { return await askClaude(c, m, system, tools, turns, h, signal, true); } catch (e2) { throw claudeError(e2); }
+    try { return await askClaude(c, m, system, tools, turns, h, signal, true, o); } catch (e2) { throw claudeError(e2); }
   }
 }
 
-async function askClaude(c: Conn, m: Model | undefined, system: string, tools: ToolDef[], turns: Turn[], h: StreamHooks, signal: AbortSignal, drop: boolean): Promise<Reply> {
+const EPHEMERAL = { type: "ephemeral" as const };
+
+async function askClaude(c: Conn, m: Model | undefined, system: string, tools: ToolDef[], turns: Turn[], h: StreamHooks, signal: AbortSignal, drop: boolean, o?: WireOpt): Promise<Reply> {
   const messages: Anthropic.MessageParam[] = turns.map((t): Anthropic.MessageParam => {
     if (t.role === "user") return { role: "user", content: userText(t) };
     if (t.role === "tool") {
@@ -148,9 +154,16 @@ async function askClaude(c: Conn, m: Model | undefined, system: string, tools: T
       ],
     };
   });
+  // Token saving: two more cache marks beside the automatic one that follows the end of the conversation. One closes the
+  // tools and the manual, so a new conversation starts from the cache; the others close the turns whose results were
+  // shortened, so the request after a shortening still reads everything before it from the cache. Four marks is the limit.
+  if (o?.cache) for (const i of (o.marks ?? []).slice(-2)) {
+    const last = messages[i]?.content;
+    if (Array.isArray(last) && last.length) (last[last.length - 1] as { cache_control?: typeof EPHEMERAL }).cache_control = EPHEMERAL;
+  }
   {
     const body = {
-      model: c.model, max_tokens: Math.min(64_000, m?.maxOutput ?? 64_000), system, messages,
+      model: c.model, max_tokens: Math.min(64_000, m?.maxOutput ?? 64_000), system: o?.cache ? [{ type: "text" as const, text: system, cache_control: EPHEMERAL }] : system, messages,
       cache_control: { type: "ephemeral" as const },
       ...(tools.length ? { tools: tools.map((t) => ({ name: t.name, description: t.description, input_schema: t.schema, eager_input_streaming: true })) } : {}),
       ...(m?.adaptive ? { thinking: { type: "adaptive" as const, display: "summarized" as const } } : {}),
@@ -177,7 +190,8 @@ async function askClaude(c: Conn, m: Model | undefined, system: string, tools: T
     return {
       text: msg.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("\n\n"), calls,
       raw: { provider: "anthropic", model: c.model, content: msg.content },
-      usage: { input: msg.usage.input_tokens + (msg.usage.cache_read_input_tokens ?? 0) + (msg.usage.cache_creation_input_tokens ?? 0), output: msg.usage.output_tokens },
+      usage: { input: msg.usage.input_tokens + (msg.usage.cache_read_input_tokens ?? 0) + (msg.usage.cache_creation_input_tokens ?? 0), output: msg.usage.output_tokens,
+        cacheRead: msg.usage.cache_read_input_tokens ?? 0, cacheWrite: msg.usage.cache_creation_input_tokens ?? 0 },
       stop: msg.stop_reason === "tool_use" ? "tools" : msg.stop_reason === "max_tokens" ? "length" : msg.stop_reason === "refusal" ? "refused" : "done",
     };
   }
@@ -185,8 +199,10 @@ async function askClaude(c: Conn, m: Model | undefined, system: string, tools: T
 
 const safeId = (id: string) => id.replace(/[^a-zA-Z0-9_-]/g, "_");
 
-async function viaOpenAI(c: Conn, system: string, tools: ToolDef[], turns: Turn[], h: StreamHooks, signal: AbortSignal): Promise<Reply> {
-  const messages: object[] = [{ role: "system", content: system }];
+async function viaOpenAI(c: Conn, system: string, tools: ToolDef[], turns: Turn[], h: StreamHooks, signal: AbortSignal, o?: WireOpt): Promise<Reply> {
+  // OpenAI, xAI, DeepSeek and Gemini cache a repeated start of a request on their own. Claude behind OpenRouter has to be asked.
+  const mark = !!o?.cache && c.provider === "openrouter" && /^~?anthropic\//.test(c.model);
+  const messages: object[] = [{ role: "system", content: mark ? [{ type: "text", text: system, cache_control: EPHEMERAL }] : system }];
   for (const t of turns) {
     if (t.role === "user") messages.push({ role: "user", content: userText(t) });
     else if (t.role === "tool") t.results.forEach((r) => messages.push({ role: "tool", tool_call_id: r.id, content: r.content }));
@@ -201,18 +217,24 @@ async function viaOpenAI(c: Conn, system: string, tools: ToolDef[], turns: Turn[
     headers: { "content-type": "application/json", ...(c.key ? { authorization: `Bearer ${c.key}` } : {}) },
     body: JSON.stringify({
       model: c.model, messages, stream: true, stream_options: { include_usage: true },
+      ...(mark ? { cache_control: EPHEMERAL } : {}),
       ...(tools.length ? { tools: tools.map((t) => ({ type: "function", function: { name: t.name, description: t.description, parameters: t.schema } })) } : {}),
     }),
   });
   if (!r.ok) throw await failure(r, who);
   let text = "", stop = "";
-  const usage = { input: 0, output: 0 };
+  const usage: Usage = { input: 0, output: 0 };
   const calls: { id: string; name: string; args: string }[] = [];
   for await (const d of sse(r)) {
     if (d === "[DONE]") break;
     const j = JSON.parse(d);
     if (j.error) throw new Error(`${who}: ${j.error.message ?? "the stream failed"}`);
-    if (j.usage) { usage.input = j.usage.prompt_tokens ?? 0; usage.output = j.usage.completion_tokens ?? 0; }
+    if (j.usage) {
+      usage.input = j.usage.prompt_tokens ?? 0; usage.output = j.usage.completion_tokens ?? 0;
+      const d = j.usage.prompt_tokens_details, read = d?.cached_tokens ?? j.usage.prompt_cache_hit_tokens, wrote = d?.cache_write_tokens;
+      if (typeof read === "number") usage.cacheRead = read;
+      if (typeof wrote === "number") usage.cacheWrite = wrote;
+    }
     const ch = j.choices?.[0];
     if (!ch) continue;
     if (ch.finish_reason) stop = ch.finish_reason;
@@ -258,10 +280,13 @@ async function viaGemini(c: Conn, system: string, tools: ToolDef[], turns: Turn[
   if (!r.ok) throw await failure(r, "Gemini");
   const parts: GPart[] = [];
   let stop = "";
-  const usage = { input: 0, output: 0 };
+  const usage: Usage = { input: 0, output: 0 };
   for await (const d of sse(r)) {
     const j = JSON.parse(d);
-    if (j.usageMetadata) { usage.input = j.usageMetadata.promptTokenCount ?? 0; usage.output = (j.usageMetadata.candidatesTokenCount ?? 0) + (j.usageMetadata.thoughtsTokenCount ?? 0); }
+    if (j.usageMetadata) {
+      usage.input = j.usageMetadata.promptTokenCount ?? 0; usage.output = (j.usageMetadata.candidatesTokenCount ?? 0) + (j.usageMetadata.thoughtsTokenCount ?? 0);
+      if (typeof j.usageMetadata.cachedContentTokenCount === "number") usage.cacheRead = j.usageMetadata.cachedContentTokenCount;
+    }
     if (j.promptFeedback?.blockReason) stop = "SAFETY";
     const cand = j.candidates?.[0];
     if (cand?.finishReason) stop = cand.finishReason;
@@ -282,12 +307,19 @@ async function viaGemini(c: Conn, system: string, tools: ToolDef[], turns: Turn[
   };
 }
 
-export function chat(c: Conn, m: Model | undefined, system: string, tools: ToolDef[], turns: Turn[], h: StreamHooks, signal: AbortSignal): Promise<Reply> {
-  const kind = PROVIDERS[c.provider].kind;
-  if (kind === "anthropic") return viaClaude(c, m, system, tools, turns, h, signal);
-  if (kind === "gemini") return viaGemini(c, system, tools, turns, h, signal);
-  return viaOpenAI(c, system, tools, turns, h, signal);
+/** Characters divided by 4: what a request and its reply weigh when the provider does not say. */
+function estimate(system: string, tools: ToolDef[], turns: Turn[], reply: Reply): Usage {
+  let chars = system.length + (tools.length ? JSON.stringify(tools).length : 0);
+  for (const t of turns) chars += t.role === "user" ? userText(t).length : t.role === "tool" ? t.results.reduce((a, r) => a + r.content.length, 0) : t.text.length + JSON.stringify(t.calls).length;
+  return { input: Math.ceil(chars / 4), output: Math.ceil((reply.text.length + (reply.calls.length ? JSON.stringify(reply.calls).length : 0)) / 4), estimated: true };
 }
+
+export async function chat(c: Conn, m: Model | undefined, system: string, tools: ToolDef[], turns: Turn[], h: StreamHooks, signal: AbortSignal, o?: WireOpt): Promise<Reply> {
+  const kind = PROVIDERS[c.provider].kind;
+  const reply = await (kind === "anthropic" ? viaClaude(c, m, system, tools, turns, h, signal, o) : kind === "gemini" ? viaGemini(c, system, tools, turns, h, signal) : viaOpenAI(c, system, tools, turns, h, signal, o));
+  return reply.usage.input || reply.usage.output ? reply : { ...reply, usage: estimate(system, tools, turns, reply) };
+}
+export const kindOf = (p: ProviderId) => PROVIDERS[p].kind;
 
 /** Pull the code out of a tool call that is still streaming, so the editor can show it being written. */
 export function partialString(json: string, field: string): string | null {

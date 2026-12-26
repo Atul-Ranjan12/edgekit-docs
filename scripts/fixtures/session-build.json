@@ -1,0 +1,335 @@
+{
+ "name": "build",
+ "say": "Explain the strategy in the editor in plain words, test it properly, and tell me if it is worth trading.",
+ "recordedAt": "2026-12-26T15:39:38.195Z",
+ "wire": "openai-compatible",
+ "lean": null,
+ "tokens": {
+  "input": 196059,
+  "output": 400
+ },
+ "turns": [
+  {
+   "role": "user",
+   "text": "Explain the strategy in the editor in plain words, test it properly, and tell me if it is worth trading.",
+   "context": "<lab_state>\nMarket: BTCUSDT 4h, 17480 development bars from 1 Jan 2018 to 25 Dec 2025. Sealed from 26 Dec 2025.\nBar columns: open, high, low, close, volume, buy_volume, sell_volume, delta, trades.\nCosts: Perp taker, 12.0 bps round trip plus 3.0 bps a day.\nTheir account for money figures: $10,000, risking 1% on each trade, so 1R = $100.\nConfigurations already counted on BTCUSDT: 0. Budget: 8 backtests per hypothesis.\nGauntlet pass marks: house rules. Only the person changes these, in Settings. If they are easier than the house rules, say so whenever you report a verdict.\nCurrent strategy: \"Moving-average cross\". Hypothesis: none registered.\nEditor code:\nimport numpy as np\nimport pandas as pd\nimport edgekit as ek\nfrom edgekit.core import lag\nfrom edgekit.engine import EntryIntent\nfrom edgekit.indicators import atr, donchian, ema, rsi, sma\n\n\nclass SmaCross(ek.strategy.BaseStrategy):\n    \"\"\"Go with the fast average when it crosses the slow one. Exit on the opposite cross.\"\"\"\n\n    def __init__(self, fast=20, slow=100, atr_n=20, stop_mult=2.5):\n        self.fast, self.slow, self.atr_n, self.stop_mult = fast, slow, atr_n, stop_mult\n\n    def prepare(self, bars):\n        # Runs once. lag() shifts an indicator by one bar, so bar i only sees data up to i-1.\n        o, h, l, c = (bars[k].to_numpy(float) for k in (\"open\", \"high\", \"low\", \"close\"))\n        return dict(o=o, fast=lag(sma(c, self.fast)), slow=lag(sma(c, self.slow)),\n                    atr=lag(atr(h, l, c, self.atr_n)))\n\n    def entry(self, bars, P, i):\n        f, s, a = P[\"fast\"], P[\"slow\"], P[\"atr\"][i]\n        if not a > 0:                       # also false while the indicators warm up\n            return None\n        if f[i] > s[i] and f[i - 1] <= s[i - 1]:\n            return EntryIntent(1, P[\"o\"][i], self.stop_mult * a)\n        if f[i] < s[i] and f[i - 1] >= s[i - 1]:\n            return EntryIntent(-1, P[\"o\"][i], self.stop_mult * a)\n        return None\n\n    def exit(self, bars, P, pos, i):\n        # The engine checks pos[\"stop\"] first. Return a price to close, or None to hold.\n        if (P[\"fast\"][i] - P[\"slow\"][i]) * pos[\"d\"] < 0:\n            return P[\"o\"][i]\n        return None\n\nVoice: trader.\n</lab_state>"
+  },
+  {
+   "role": "assistant",
+   "text": "",
+   "calls": [
+    {
+     "id": "call_001",
+     "name": "propose_hypothesis",
+     "input": {
+      "name": "Moving-average cross",
+      "idea": "Go long when the 20-bar average crosses above the 100-bar average and short on the opposite cross; exit on the opposite cross.",
+      "mechanism": "Trend followers are paid for carrying the risk of long flat periods; hedgers and late chasers are on the other side.",
+      "prediction": "A low win rate with large winners, roughly 100 to 300 trades, both sides contributing.",
+      "parameters": "fast 20, slow 100, ATR 20, stop 2.5 ATR",
+      "kill_criterion": "Net expectancy at or below zero, or fewer than 60 trades."
+     }
+    }
+   ],
+   "raw": {
+    "provider": "custom",
+    "model": "mock-model",
+    "content": null
+   }
+  },
+  {
+   "role": "tool",
+   "results": [
+    {
+     "id": "call_001",
+     "name": "propose_hypothesis",
+     "content": "Registered \"Moving-average cross\". You have 8 backtests for it.",
+     "isError": false
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "text": "",
+   "calls": [
+    {
+     "id": "call_002",
+     "name": "run_backtest",
+     "input": {
+      "note": "Baseline at the defaults."
+     }
+    }
+   ],
+   "raw": {
+    "provider": "custom",
+    "model": "mock-model",
+    "content": null
+   }
+  },
+  {
+   "role": "tool",
+   "results": [
+    {
+     "id": "call_002",
+     "name": "run_backtest",
+     "content": "{\"causality\":\"passed\",\"trades\":149,\"trades_per_year\":19,\"expectancy_net_r\":0.74,\"expectancy_gross_r\":0.868,\"profit_factor\":2.23,\"win_rate\":0.3,\"avg_win_r\":4.55,\"avg_loss_r\":-0.85,\"sharpe\":0.98,\"total_r\":110.3,\"r_per_year\":14,\"max_drawdown_r_marked_to_market\":14.9,\"return_over_drawdown\":0.94,\"time_in_market\":0.6,\"avg_bars_held\":68.5,\"longs\":\"76 trades, EV 1.254R, total 95.3R\",\"shorts\":\"73 trades, EV 0.206R, total 15R\",\"unfilled_orders\":0,\"by_year\":[\"2018: 14.4R in 18\",\"2019: 1.7R in 17\",\"2020: 49.2R in 23\",\"2021: 29.7R in 16\",\"2022: 4.3R in 16\",\"2023: 12.4R in 19\",\"2024: 0.1R in 17\",\"2025: -1.5R in 23\"],\"buy_and_hold_sharpe\":0.49,\"reading\":[],\"trials_counted_on_market\":1,\"in_money\":\"Risking 1.0% of a $10,000 account on each trade ($100): +$11,031 (+110%) over 7.9 years, about +$1,399 a year. Worst drop on the way −$1,486 (−15%). Longest losing streak 10 trades. Not compounded.\",\"backtests_left\":7}",
+     "isError": false,
+     "runId": "a79fad52-49a5-48ef-919c-c384fa6a14bd"
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "text": "",
+   "calls": [
+    {
+     "id": "call_003",
+     "name": "inspect_trades",
+     "input": {}
+    }
+   ],
+   "raw": {
+    "provider": "custom",
+    "model": "mock-model",
+    "content": null
+   }
+  },
+  {
+   "role": "tool",
+   "results": [
+    {
+     "id": "call_003",
+     "name": "inspect_trades",
+     "content": "{\"trades\":149,\"shown\":12,\"filter\":\"all\",\"sort\":\"time\",\"by_exit_reason\":{\"signal\":\"75 trades, 187.5R total, 57% wins\",\"stop\":\"70 trades, -75.1R total, 0% wins\",\"stop (entry bar)\":\"3 trades, -3.1R total, 0% wins\",\"end of data\":\"1 trades, 1R total, 100% wins\"},\"by_side\":{\"long\":\"76 trades, 95.3R total, 30% wins\",\"short\":\"73 trades, 15R total, 29% wins\"},\"bars_held\":{\"median\":47,\"longest\":370},\"longest_losing_streak\":10,\"best_tenth_of_trades_share_of_total\":1.44,\"while_open\":{\"winners_median_worst_point_r\":-0.29,\"losers_median_best_point_r\":0.71,\"winners_kept_share_of_their_best_point\":0.6,\"reading\":\"Losers that were well in profit first mean the exit gives too much back. Winners that went deep against you first mean the stop is doing real work and should not be tightened.\"},\"rows\":[{\"trade\":138,\"side\":\"short\",\"entered\":\"2025-06-17 20:00\",\"exited\":\"2025-06-25 12:00\",\"entry\":104686.12,\"exit\":107574.7962,\"r\":-1.13,\"cost_r\":0.127,\"bars\":46,\"reason\":\"stop\",\"best_open_r\":2.25,\"worst_open_r\":-1.19},{\"trade\":139,\"side\":\"long\",\"entered\":\"2025-06-26 16:00\",\"exited\":\"2025-07-26 12:00\",\"entry\":107313.61,\"exit\":117776.1,\"r\":2.99,\"cost_r\":0.347,\"bars\":179,\"reason\":\"signal\",\"best_open_r\":5.07,\"worst_open_r\":-0.71},{\"trade\":140,\"side\":\"long\",\"entered\":\"2025-07-29 08:00\",\"exited\":\"2025-07-29 16:00\",\"entry\":118882.37,\"exit\":117056.855,\"r\":-1.08,\"cost_r\":0.085,\"bars\":2,\"reason\":\"stop\",\"best_open_r\":0.11,\"worst_open_r\":-1.06},{\"trade\":141,\"side\":\"short\",\"entered\":\"2025-07-31 20:00\",\"exited\":\"2025-08-10 00:00\",\"entry\":116785.78,\"exit\":116462.25,\"r\":-0.05,\"cost_r\":0.166,\"bars\":55,\"reason\":\"signal\",\"best_open_r\":1.75,\"worst_open_r\":-0.62},{\"trade\":142,\"side\":\"short\",\"entered\":\"2025-08-19 04:00\",\"exited\":\"2025-08-22 12:00\",\"entry\":114810.01,\"exit\":116956.845,\"r\":-1.12,\"cost_r\":0.118,\"bars\":20,\"reason\":\"stop\",\"best_open_r\":1.46,\"worst_open_r\":-1.16},{\"trade\":143,\"side\":\"long\",\"entered\":\"2025-09-08 16:00\",\"exited\":\"2025-09-23 12:00\",\"entry\":112631.74,\"exit\":112975.99,\"r\":-0.15,\"cost_r\":0.318,\"bars\":89,\"reason\":\"signal\",\"best_open_r\":2.63,\"worst_open_r\":-0.93},{\"trade\":144,\"side\":\"long\",\"entered\":\"2025-10-02 00:00\",\"exited\":\"2025-10-10 20:00\",\"entry\":118594.99,\"exit\":115890.2337,\"r\":-1.17,\"cost_r\":0.169,\"bars\":53,\"reason\":\"stop\",\"best_open_r\":2.81,\"worst_open_r\":-6.14},{\"trade\":145,\"side\":\"short\",\"entered\":\"2025-10-12 08:00\",\"exited\":\"2025-10-26 16:00\",\"entry\":111525.19,\"exit\":113694.97,\"r\":-0.44,\"cost_r\":0.098,\"bars\":86,\"reason\":\"signal\",\"best_open_r\":1.28,\"worst_open_r\":-0.71},{\"trade\":146,\"side\":\"short\",\"entered\":\"2025-11-01 08:00\",\"exited\":\"2025-11-30 00:00\",\"entry\":110071.4,\"exit\":90802.44,\"r\":4.43,\"cost_r\":0.263,\"bars\":172,\"reason\":\"signal\",\"best_open_r\":7.18,\"worst_open_r\":-0.29},{\"trade\":147,\"side\":\"short\",\"entered\":\"2025-12-01 20:00\",\"exited\":\"2025-12-02 12:00\",\"entry\":85024.5,\"exit\":87935.025,\"r\":-1.04,\"cost_r\":0.041,\"bars\":4,\"reason\":\"stop\",\"best_open_r\":0.01,\"worst_open_r\":-2.12},{\"trade\":148,\"side\":\"long\",\"entered\":\"2025-12-03 12:00\",\"exited\":\"2025-12-05 16:00\",\"entry\":93005.68,\"exit\":89132.7725,\"r\":-1.04,\"cost_r\":0.044,\"bars\":13,\"reason\":\"stop\",\"best_open_r\":0.3,\"worst_open_r\":-1.28},{\"trade\":149,\"side\":\"short\",\"entered\":\"2025-12-14 08:00\",\"exited\":\"2025-12-25 20:00\",\"entry\":90245.6,\"exit\":87225.27,\"r\":1.03,\"cost_r\":0.165,\"bars\":69,\"reason\":\"end of data\",\"best_open_r\":2.28,\"worst_open_r\":-0.14}]}",
+     "isError": false
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "text": "",
+   "calls": [
+    {
+     "id": "call_004",
+     "name": "sweep_parameter",
+     "input": {
+      "name": "slow",
+      "values": "60,80,100,120,150"
+     }
+    }
+   ],
+   "raw": {
+    "provider": "custom",
+    "model": "mock-model",
+    "content": null
+   }
+  },
+  {
+   "role": "tool",
+   "results": [
+    {
+     "id": "call_004",
+     "name": "sweep_parameter",
+     "content": "{\"parameter\":\"slow\",\"rows\":[{\"value\":60,\"trades\":223,\"expectancy_r\":0.58,\"sharpe\":1.02,\"total_r\":129.3},{\"value\":80,\"trades\":180,\"expectancy_r\":0.701,\"sharpe\":1,\"total_r\":126.2},{\"value\":100,\"trades\":149,\"expectancy_r\":0.74,\"sharpe\":0.98,\"total_r\":110.3},{\"value\":120,\"trades\":127,\"expectancy_r\":1.223,\"sharpe\":1.16,\"total_r\":155.3},{\"value\":150,\"trades\":119,\"expectancy_r\":0.802,\"sharpe\":0.84,\"total_r\":95.5}],\"configurations_counted_on_market\":6,\"reading\":\"A flat stretch of similar results is a plateau. A single tall value between poor neighbours is noise. Prefer the middle of a plateau to the best point.\"}",
+     "isError": false
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "text": "",
+   "calls": [
+    {
+     "id": "call_005",
+     "name": "edge_confidence",
+     "input": {}
+    }
+   ],
+   "raw": {
+    "provider": "custom",
+    "model": "mock-model",
+    "content": null
+   }
+  },
+  {
+   "role": "tool",
+   "results": [
+    {
+     "id": "call_005",
+     "name": "edge_confidence",
+     "content": "{\"of\":\"SmaCross on BTCUSDT 4h\",\"days\":2881,\"years\":7.8931506849315065,\"sharpe\":0.9798098235310444,\"sharpe_90pct_interval\":[0.3778156312704886,1.53832506641436],\"mean_block_days\":62.288214734655845,\"chance_sharpe_is_not_positive\":0.003,\"sharpe_autocorrelation_adjusted\":0.8244185938479976,\"probabilistic_sharpe\":0.9975337941697872,\"min_track_record_days\":986.8187535440579,\"track_record_long_enough\":true,\"configurations_tried\":6,\"sharpe_luck_alone_reaches\":0.4627699884658778,\"deflated_sharpe\":0.9346407031837958,\"haircut_sharpe\":0.7485697954760618,\"trades\":149,\"expectancy_r\":0.7403108366554743,\"expectancy_90pct_interval\":[0.2225964967350167,1.344085169290865],\"t_stat\":2.059376539716937,\"status\":\"warn\",\"summary\":\"Sharpe 0.98 a year, 90% interval 0.38 to 1.54 over 7.9 years; after 6 configurations tried, luck alone reaches about 0.46 and the haircut Sharpe is 0.75. Positive, but not yet beyond what the search and the record length could produce by luck.\",\"reading\":\"The interval is a stationary bootstrap of the daily results. The luck figure is the best Sharpe expected from that many configurations with no skill over this much data; the haircut is Bonferroni. All of it is development data: the backtest is still the ceiling.\"}",
+     "isError": false
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "text": "",
+   "calls": [
+    {
+     "id": "call_006",
+     "name": "run_gauntlet",
+     "input": {}
+    }
+   ],
+   "raw": {
+    "provider": "custom",
+    "model": "mock-model",
+    "content": null
+   }
+  },
+  {
+   "role": "tool",
+   "results": [
+    {
+     "id": "call_006",
+     "name": "run_gauntlet",
+     "content": "{\"verdict\":\"unproven\",\"headline\":\"Unproven: Deflated Sharpe\",\"in_plain_words\":{\"title\":\"Promising, not proven\",\"body\":\"Nothing broke it, but the evidence is thin on: still good after every version you tried. If you trade it, trade it small.\"},\"gates\":[{\"gate\":\"Causality\",\"asks\":\"No peeking at the future\",\"status\":\"pass\",\"result\":\"24 trades replayed with the future removed, and every indicator rebuilt at 6 cut points. Nothing changed.\"},{\"gate\":\"Sample size\",\"asks\":\"Enough trades to judge\",\"status\":\"pass\",\"result\":\"149 trades over 7.9 years\"},{\"gate\":\"Cost stress\",\"asks\":\"Survives higher fees\",\"status\":\"pass\",\"result\":\"Expectancy +0.740R at 1x cost, +0.613R at 2x, +0.485R at 3x.\"},{\"gate\":\"Walk-forward blocks\",\"asks\":\"Works in different years\",\"status\":\"pass\",\"result\":\"5 of 6 time blocks made money; +47.4R remains without the best block, +52.6R without the top 2% of trades.\"},{\"gate\":\"Alpha, not beta\",\"asks\":\"More than riding the market\",\"status\":\"pass\",\"result\":\"After removing market exposure, alpha is +13.6R a year (t = 2.56). Correlation with holding the coin: +0.05.\"},{\"gate\":\"Parameter plateau\",\"asks\":\"Does not depend on exact settings\",\"status\":\"pass\",\"result\":\"100% of 16 neighbouring settings stay profitable; their median Sharpe is 1.02 against 0.98 at the chosen point.\"},{\"gate\":\"Transfer to other coins\",\"asks\":\"Works on other coins too\",\"status\":\"pass\",\"result\":\"Profitable without retuning on 4 of 4 other markets.\"},{\"gate\":\"Random-entry control\",\"asks\":\"Beats random entries\",\"status\":\"pass\",\"result\":\"p = 0.010. The real entries earn +0.740R a trade; random entries with the same exits earn +0.092R (median of 100). The entry adds timing.\"},{\"gate\":\"Permutation test\",\"asks\":\"Better than luck\",\"status\":\"pass\",\"result\":\"p = 0.005. 0 of 200 shuffled markets matched the real +110.3R (shuffled median -20.7R).\"},{\"gate\":\"Deflated Sharpe\",\"asks\":\"Still good after every version you tried\",\"status\":\"warn\",\"result\":\"81% probability the Sharpe is real after 22 configurations tried on this market.\"}],\"trials_counted\":22,\"honest_forward\":{\"backtest_r_per_year\":14,\"plan_around_r_per_year\":8.9,\"why\":\"Edge decay x0.85 (permutation-validated), then x0.75 for sizing to a deeper drawdown than the backtest showed.\"}}",
+     "isError": false,
+     "runId": "6f52a1fa-1844-48ad-ad4a-35973fee0480"
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "text": "",
+   "calls": [
+    {
+     "id": "call_007",
+     "name": "monte_carlo",
+     "input": {}
+    }
+   ],
+   "raw": {
+    "provider": "custom",
+    "model": "mock-model",
+    "content": null
+   }
+  },
+  {
+   "role": "tool",
+   "results": [
+    {
+     "id": "call_007",
+     "name": "monte_carlo",
+     "content": "{\"horizon_trades\":20,\"method\":\"2,000 paths, trades resampled in blocks of 5 so streaks survive\",\"as_backtested\":{\"final_r_5th_to_95th\":[-7.2,10.6,54.9],\"chance_of_a_losing_year\":0.18,\"drawdown_r_median_and_95th\":[5.5,10.8],\"at_1pct_risk\":{\"chance_of_10pct_drawdown_first\":0.03,\"chance_of_plus_10pct_first\":0.61}},\"with_honest_haircut\":{\"final_r_5th_to_95th\":[-12.6,5.3,49.6],\"chance_of_a_losing_year\":0.33,\"drawdown_r_median_and_95th\":[8,15.3],\"at_1pct_risk\":{\"chance_of_10pct_drawdown_first\":0.15,\"chance_of_plus_10pct_first\":0.47}},\"reading\":\"This reshuffles the trades the backtest produced. It cannot show a future the backtest never saw, so treat it as the optimistic case.\"}",
+     "isError": false
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "text": "",
+   "calls": [
+    {
+     "id": "call_008",
+     "name": "write_plan",
+     "input": {
+      "entry": "Buy when the 20-bar average closes above the 100-bar average; sell short on the opposite cross.",
+      "stop": "2.5 ATR from the entry. It does not move.",
+      "exit": "Close when the averages cross back.",
+      "avoid": "Stand aside in flat, choppy markets; that is where it bleeds."
+     }
+    }
+   ],
+   "raw": {
+    "provider": "custom",
+    "model": "mock-model",
+    "content": null
+   }
+  },
+  {
+   "role": "tool",
+   "results": [
+    {
+     "id": "call_008",
+     "name": "write_plan",
+     "content": "The plan is saved and open in the Trade plan panel.",
+     "isError": false
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "text": "",
+   "calls": [
+    {
+     "id": "call_009",
+     "name": "conclude",
+     "input": {
+      "verdict": "needs more data",
+      "lesson": "A plain average cross on one market is a weak form of trend following; judge it by the gauntlet, not the backtest."
+     }
+    }
+   ],
+   "raw": {
+    "provider": "custom",
+    "model": "mock-model",
+    "content": null
+   }
+  },
+  {
+   "role": "tool",
+   "results": [
+    {
+     "id": "call_009",
+     "name": "conclude",
+     "content": "Recorded in the notebook and in memory.",
+     "isError": false
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "text": "Recorded reply: the tests are done.",
+   "calls": [],
+   "raw": {
+    "provider": "custom",
+    "model": "mock-model",
+    "content": null
+   }
+  }
+ ],
+ "requests": [
+  {
+   "len": 71159,
+   "sha": "c497a2d1c30842c37adffaaf"
+  },
+  {
+   "len": 71978,
+   "sha": "84dd7736ec71702cbfc699db"
+  },
+  {
+   "len": 73193,
+   "sha": "1675f04e1e5db2df4dc6ab31"
+  },
+  {
+   "len": 77178,
+   "sha": "c72556a7a396cfa874548e06"
+  },
+  {
+   "len": 78099,
+   "sha": "23d2a1abf87eacc7746f1891"
+  },
+  {
+   "len": 79585,
+   "sha": "b783c8faa8b133d351c7ccf2"
+  },
+  {
+   "len": 82213,
+   "sha": "da8316fe050af28f46eea37e"
+  },
+  {
+   "len": 83124,
+   "sha": "d2936e192ff37ba1a86eeba4"
+  },
+  {
+   "len": 83656,
+   "sha": "8d39bc4a0acec8b4a59cedfc"
+  },
+  {
+   "len": 84046,
+   "sha": "4b22f371180f07b9a9634bca"
+  }
+ ]
+}

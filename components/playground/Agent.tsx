@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { forgetKeys, forward, lab, readKeys, useLab, writeKeys } from "@/lib/playground/lab";
-import { defaultModel, listModels, partialString, PROVIDERS, type ProviderId } from "@/lib/playground/llm";
+import { defaultModel, listModels, partialString, PROVIDERS, type ProviderId, type Usage } from "@/lib/playground/llm";
 import { gateName, money, usd, verdictLine } from "@/lib/playground/plain";
 import { equitySvg } from "@/lib/playground/plots";
 import type { Gate, Run, Turn } from "@/lib/playground/types";
@@ -214,7 +214,7 @@ function Conversation() {
           <button type="button" className={chip} onClick={() => lab.reveal("plan")}>Trade plan</button>
           <button type="button" className={chip} disabled={!run} onClick={() => lab.report(run!.id)}>Report</button>
           <button type="button" className={chip} onClick={() => lab.setPane("code")}>View code</button>
-          {chat.tokens.input > 0 && <span className="ml-auto font-mono text-[10px] text-muted">{fmt.int(chat.tokens.input)} in · {fmt.int(chat.tokens.output)} out</span>}
+          <Meter t={chat.tokens} saving={!!chat.lean} />
         </div>
         <div className="flex items-end gap-2 rounded-lg border border-border px-3 py-2 focus-within:border-accent!">
           <span aria-hidden className="pb-[3px] font-mono text-[13px] leading-5 text-accent">›</span>
@@ -231,6 +231,22 @@ function Conversation() {
         </div>
       </form>
     </div>
+  );
+}
+
+/** Tokens this conversation has cost so far: the provider's own count when it sends one, otherwise an estimate, and said so. */
+function Meter({ t, saving }: { t: Usage; saving: boolean }) {
+  if (!t.input && !t.output) return null;
+  const why = [
+    t.estimated ? "An estimate: this AI sent no token count for at least one reply, so characters were divided by 4." : "Counted by the AI provider.",
+    "Sent is everything sent to the AI in this conversation; each step sends the conversation again.",
+    t.cacheRead !== undefined ? `${fmt.int(t.cacheRead)} of it came from the provider's cache, which costs a fraction of the price${t.cacheWrite ? `; ${fmt.int(t.cacheWrite)} was stored in it` : ""}.` : "This provider did not say how much came from its cache.",
+    saving ? "Token saving is on for this conversation." : "Token saving is off for this conversation. Change it under AI & keys; it applies to new conversations.",
+  ].join(" ");
+  return (
+    <span data-testid="token-meter" title={why} className="ml-auto cursor-help font-mono text-[10px] text-muted">
+      {t.estimated ? "about " : ""}{fmt.int(t.input)} tokens sent · {fmt.int(t.output)} received{t.cacheRead ? ` · ${fmt.int(t.cacheRead)} from cache` : ""}{t.estimated ? " (estimate)" : ""}
+    </span>
   );
 }
 
@@ -261,7 +277,7 @@ const DOING: Record<string, string> = {
   write_strategy: "Writing strategy.py", edit_strategy: "Editing strategy.py", run_backtest: "Running the backtest", run_gauntlet: "Running the gauntlet", conclude: "Writing the verdict",
   write_indicator: "Writing the indicator", walk_forward: "Walking the parameter forward", plan_experiments: "Planning the experiments", record_experiment: "Recording the result", finish_mission: "Closing the mission", sweep_parameter: "Sweeping the parameter", monte_carlo: "Reshuffling the trades",
   inspect_trades: "Reading the trades", show_on_chart: "Moving the chart", replay: "Starting the replay", open_report: "Opening the report",
-  use_skill: "Loading a skill", save_skill: "Saving a skill", edge_confidence: "Putting error bars on it", breakeven_cost: "Finding the break-even cost", stress_test: "Stressing the fills", overfit_check: "Measuring overfitting", parameter_ensemble: "Trading every setting together", optimise_book: "Weighing the legs", volatility_target: "Sizing by volatility", study_signal: "Studying the signal",
+  more_tools: "Getting a tool", read_result: "Reading a result again", use_skill: "Loading a skill", save_skill: "Saving a skill", edge_confidence: "Putting error bars on it", breakeven_cost: "Finding the break-even cost", stress_test: "Stressing the fills", overfit_check: "Measuring overfitting", parameter_ensemble: "Trading every setting together", optimise_book: "Weighing the legs", volatility_target: "Sizing by volatility", study_signal: "Studying the signal",
 };
 const DID: Record<string, string> = {
   set_costs: "Set costs", set_dates: "Set dates", set_account: "Set account", ask_user: "Asked you",
@@ -270,7 +286,7 @@ const DID: Record<string, string> = {
   inspect_trades: "Read trades", show_on_chart: "Chart", replay: "Replay", open_report: "Report", sweep_parameter: "Parameter sweep", monte_carlo: "Monte Carlo",
   research: "Research", find_sources: "Find sources", read_page: "Read page", remember: "Remembered", forget_memory: "Forgot", simulate_account: "Account simulation", book_report: "Book report",
   write_indicator: "Indicator", walk_forward: "Walk-forward", plan_experiments: "Research plan", record_experiment: "Experiment", finish_mission: "Mission closed",
-  use_skill: "Skill", save_skill: "Saved skill", edge_confidence: "Confidence", breakeven_cost: "Break-even cost", stress_test: "Stress test", overfit_check: "Overfitting check", parameter_ensemble: "Parameter ensemble", optimise_book: "Book weights", volatility_target: "Volatility target", study_signal: "Signal study",
+  more_tools: "Looked up a tool", read_result: "Read a result again", use_skill: "Skill", save_skill: "Saved skill", edge_confidence: "Confidence", breakeven_cost: "Break-even cost", stress_test: "Stress test", overfit_check: "Overfitting check", parameter_ensemble: "Parameter ensemble", optimise_book: "Book weights", volatility_target: "Volatility target", study_signal: "Signal study",
 };
 
 /** One tool call, the way a terminal agent prints it: a status dot, a verb, a short argument, then the body. */
@@ -317,13 +333,23 @@ function TurnView({ turn, results }: { turn: Turn; results?: Turn }) {
       {turn.text && <Prose text={turn.text} />}
       {turn.calls.map((c) => {
         const r = results?.role === "tool" ? results.results.find((x) => x.id === c.id) : undefined;
-        return <Call key={c.id} name={c.name} input={c.input} result={r?.content} failed={r?.isError} runId={r?.runId} />;
+        const shown = unwrap(c, r?.content);
+        return <Call key={c.id} name={shown.name} input={shown.input} result={r?.content} failed={r?.isError} runId={r?.runId} />;
       })}
     </div>
   );
 }
 
-const link = "font-mono text-[11px] text-fg-soft underline-offset-2 hover:text-accent hover:underline";
+/** A tool run through more_tools is shown as the tool itself. Asking more_tools what a tool takes stays a lookup. */
+function unwrap(c: { name: string; input: Record<string, unknown> }, result?: string): { name: string; input: Record<string, unknown> } {
+  const tool = c.name === "more_tools" && typeof c.input.tool === "string" ? c.input.tool : "", args = c.input.args;
+  if (!tool || (args === undefined && (result === undefined || result.startsWith(tool + ": ")))) return tool ? { name: c.name, input: { note: tool } } : c;
+  let input: unknown = args;
+  if (typeof args === "string") { try { input = JSON.parse(args); } catch { input = {}; } }
+  return { name: tool, input: input && typeof input === "object" && !Array.isArray(input) ? (input as Record<string, unknown>) : {} };
+}
+
+const link = "cursor-pointer font-mono text-[11px] text-fg-soft underline-offset-2 hover:text-accent hover:underline";
 
 function Call({ name, input, result, failed, runId }: { name: string; input: Record<string, unknown>; result?: string; failed?: boolean; runId?: string }) {
   const { runs } = useLab();
@@ -433,7 +459,7 @@ function Call({ name, input, result, failed, runId }: { name: string; input: Rec
     }
     default:
       return (
-        <Step name={title} arg={name === "inspect_trades" ? [s("filter"), s("sort")].filter(Boolean).join(", ") : ""}>
+        <Step name={title} arg={name === "inspect_trades" ? [s("filter"), s("sort")].filter(Boolean).join(", ") : name === "more_tools" ? s("note").replace(/_/g, " ") : name === "read_result" ? "result " + s("id") : ""}>
           {result && <details><summary className="cursor-pointer list-none font-mono text-[11px] text-muted hover:text-fg">Show what it read</summary><pre className="mt-1.5 max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-md bg-code-bg p-2.5 font-mono text-[11px] leading-5 text-fg-soft">{pretty(result)}</pre></details>}
         </Step>
       );

@@ -355,3 +355,151 @@ export const TOOLS: ToolDef[] = [
     lesson: str("What this taught you, in one or two sentences, written for whoever tries next."),
   }),
 ];
+
+// ---- Token saving ----------------------------------------------------------------------------------------------
+// A second, shorter copy of the same manual, used by conversations started with token saving on. Nothing is reworded:
+// the reference pages a conversation rarely needs are lifted out whole and served by use_skill, the tools used least
+// are reached through more_tools, and what the tool descriptions repeated from the manual is said once. SYSTEM and
+// TOOLS above are what a conversation with token saving off gets, byte for byte as before. Like them, everything here
+// is a fixed string: a conversation is pinned to one copy when it starts, so its prefix stays cacheable and Claude's
+// earlier thinking stays valid.
+
+/** Cut the text from marker a up to marker b out of s, leaving a pointer. If a marker is gone, s is returned whole. */
+function lift(s: string, a: string, b: string, pointer: string): [string, string] {
+  const i = s.indexOf(a), j = i < 0 ? -1 : s.indexOf(b, i);
+  return i < 0 || j < 0 ? [s, ""] : [s.slice(0, i) + pointer + s.slice(j), s.slice(i, j).trim()];
+}
+const [core1, FLOW_PAGE] = lift(CORE, "Order flow. On crypto markets", "Rules the engine enforces:",
+  "Order flow and order book columns. lab_state lists the bar columns the current market has. Before a strategy or an indicator reads buy_volume, sell_volume, delta, trades, or a column from an imported order book (spread_bps, book_imbalance and the like), call use_skill with order-flow-data: it says what each column means and the rules for using it. Never invent a column the market does not have. The live order book cannot be backtested.\n\n");
+const [core2, INDICATOR_PAGE] = lift(core1, "# Indicators\n", "# Research missions\n",
+  "# Indicators\nWhen the person asks for an indicator and not a strategy (a line to look at, a measure of trend or pressure, a custom oscillator), call more_tools with tool write_indicator and no args: it returns the arguments and the rules for indicators. Follow them. An indicator is not a strategy: to trade it, pre-register the rule and test it like any other idea.\n\n");
+const SHELF_POINTER = `# What the published record says
+A reference shelf of published findings, each with what it means for a test, is kept out of this prompt to save tokens. It covers: where returns have come from (time-series momentum and its crashes, value, carry, short-term reversal, intraday momentum); why backtests lie (multiple testing, overfitting, publication decay); size, risk and combination (volatility targeting, Kelly, diversification); costs and who loses; and a small benchmark of which levers paid on public crypto data. Call use_skill with shelf before you pre-register an idea you chose yourself, before you judge a result that looks too good, and whenever you cite. Cite as (Author Year), and only what the shelf says.`;
+const LEAN_BENCH = BENCH.endsWith(KNOWLEDGE) ? BENCH.slice(0, BENCH.length - KNOWLEDGE.length) + SHELF_POINTER : BENCH;
+
+/** Reference pages lifted out of the short manual. use_skill serves them like any skill. */
+export const PAGES: { id: string; title: string; when: string; body: string }[] = [
+  { id: "order-flow-data", title: "Order flow and order book columns", when: "before a strategy or an indicator reads order-flow or imported order-book columns", body: FLOW_PAGE },
+  { id: "indicators", title: "Writing an indicator", when: "the person asks for an indicator and not a strategy", body: INDICATOR_PAGE },
+  { id: "shelf", title: "What the published record says", when: "before pre-registering an idea you chose, judging a result that looks too good, or citing", body: KNOWLEDGE },
+].filter((p) => p.body);
+
+/** Tools reached through more_tools in a token-saving conversation, with the line that tells the assistant they exist. */
+export const RARE: Record<string, string> = {
+  order_flow: "order flow of the recent bars and the live order book",
+  portfolio_fit: "how the open run combines with the other saved strategies",
+  set_account: "account size and risk per trade used for money figures",
+  find_sources: "a fast search of the research indexes, sources only",
+  read_page: "read one public web page, article or PDF",
+  forget_memory: "delete one memory note",
+  write_indicator: "create a custom indicator and draw it on the chart",
+  study_signal: "whether an indicator predicts later returns",
+  save_skill: "save a procedure as a skill",
+  optimise_book: "weigh the legs of the book",
+  volatility_target: "size the open run or the book by its recent volatility",
+};
+
+const NOTES = `# Compact results and more tools
+This conversation saves tokens. Four things follow, and none of them changes the method.
+- Tool results arrive compact. Numbers are rounded to 4 significant figures; the lab keeps full precision. A table is {"cols": [...], "rows": [[...], ...]}: each row gives its values in the order of cols. An explanatory note is sent once; "(as before)" means the same note appeared earlier in this conversation. A long table is cut and says so, and after several more steps an old result is shortened to one line. Both carry the result's number: call read_result with it to get the full result back. Results are numbered from 1 in the order they arrived. Warnings, caveats, errors and failed checks are never cut from a new result.
+- Tools used less often are behind more_tools: ${Object.entries(RARE).map(([k, v]) => k + " (" + v + ")").join("; ")}. Run one by calling more_tools with tool and args; its description lists what each takes. They behave exactly as described anywhere in this prompt.
+- Some reference pages are loaded with use_skill instead of sitting here: ${PAGES.map((p) => p.id).join(", ")}. Load one when the work calls for it. Once per conversation is enough, unless it has since been shortened.
+- Every reply you send costs the whole conversation again. When several checks do not depend on each other's results (for example edge_confidence, breakeven_cost, stress_test and regime_report after one backtest), call them together in one reply.`;
+
+const SHORT = `# Short answers
+The person asked for short answers. This overrides the length, not the honesty, of everything under "Talking to the person".
+- Lead with the verdict in one sentence. Then the few numbers that decide it. Then what was not checked. Then the one next step you suggest.
+- Do not restate what a tool returned: the person sees each result as a card beside your words. Do not announce a step before taking it unless the step changes a setting or spends the test budget.
+- Never drop a caveat, a warning or a failed test to save words, and still explain a technical term the first time you use it in the trader voice.
+- Records stay complete: propose_hypothesis, write_plan, record_experiment, conclude and remember are written in full.`;
+
+/** The manual for a token-saving conversation. Two fixed strings: with and without short answers. */
+export const leanSystem = (short: boolean) => core2 + "\n\n" + LEAN_BENCH + "\n\n" + NOTES + (short ? "\n\n" + SHORT : "");
+
+// Shorter wording for the tools that stay in the request. [description, { parameter: description }]; anything not listed keeps its text.
+const P_NAME = "The parameter name, as in __init__.", NOTE = "What changed and why, in one short sentence.", SIZING = "compound: a percent of the current balance. fixed: of the starting balance.";
+const TIGHT: Record<string, [string, Record<string, string>?]> = {
+  lab_notebook: ["What has been tried in this lab: hypotheses, results, verdicts, lessons, and the configurations counted on this market."],
+  regime_report: ["Where the current strategy earns and loses, by the state of the market when each trade opened (trending or choppy, quiet or volatile, with or against the 200-bar trend, hold length, exit type), measured on bars closed before the entry. Diagnose with it before proposing a change."],
+  test_change: ["Test one change to the parameters against the strategy as it is. A change that takes fewer trades is compared with removing as many at random; otherwise the daily difference gets an error bar. Verdict: helps, no better than trading less, no clear difference, or hurts. One configuration.", {
+    change: "Parameters and new values, named as in __init__: use_filter=1 or channel=30, stop_mult=2.5. A new rule must first be in the code behind a parameter that defaults to off.", reason: "Why it should help, stated before the result is seen." }],
+  market_anatomy: ["Statistics of the current market over the development period: volatility, autocorrelation, variance ratios, yearly returns, cost as a share of risk."],
+  set_market: ["Load a different market or timeframe: crypto from Binance, or a stock, ETF, forex pair or metal through the person's data key. For when the idea calls for it, not to shop for a lucky one.", {
+    symbol: "BTCUSDT, ETHUSDT. AAPL, SPY. EUR/USD, XAU/USD.", timeframe: "Stocks and forex have no 1m, 5m, 6h or 12h. 1m and 5m reach back only a few months.", kind: "crypto (default), or stocks for stocks, ETFs, forex and metals." }],
+  set_costs: ["Set the trading costs every test uses: a preset, or exact figures for the venue the idea is meant for. Realistic for a real account; never zero.", {
+    reason: "One sentence the person will see: which venue these costs are for.", preset: "perp 12 bps and funding, spot 22, cfd 12 and financing, stock 5, fx 2. custom uses the two numbers below.",
+    round_trip_bps: "custom: spread, fees and slippage in and out, in basis points, such as 3.", per_day_bps: "custom: financing per day held, in basis points. 0 if none." }],
+  set_dates: ["Set the dates the strategy is tested on. The sealed final year cannot be included.", { from: "First day, YYYY-MM-DD.", to: "Last day, YYYY-MM-DD, or 'latest'." }],
+  ask_user: ["Ask the person one multiple-choice question and wait. Only for a choice that is really theirs; they can also type an answer.", {
+    question: "The question in one or two plain sentences, with what hangs on it.", option_1: "Your recommended option, as 'Short label: one sentence on what it means'.", option_2: "Another option, same form.", option_3: "Optional third.", option_4: "Optional fourth." }],
+  research: ["Deep research: published papers, Wikipedia and, with the person's search key, the open web, read and returned as a cited brief with ideas that can be backtested. Saved in the Research panel. About a minute.", {
+    question: "A full question, naming the idea the way researchers would. No personal details.", depth: "quick: about 8 sources (default). deep: about 16." }],
+  remember: ["Save one short note to memory. It is shown to you in every conversation, and the person can edit or delete it.", {
+    note: "One sentence that will still be true and useful next month.", kind: "preference: how they trade. lesson: what a test taught. dead end: an idea that failed and why. fact: anything else durable." }],
+  simulate_account: ["Run the trades of the open backtest through an account with rules. Returns what happened in history, the chance of breaking the limit across reshuffled histories, and the largest risk per trade that keeps that chance low. Opens the Account sim panel.", {
+    balance: "Starting balance in dollars, such as 100000.", risk_pct: "Percent risked on each trade, such as 1.", max_drawdown_pct: "Stop when the account is this far down, such as 10. 0: no limit.",
+    drawdown_kind: "static: from the starting balance. trailing: from the highest balance reached.", daily_loss_pct: "Stop when one day loses this much. 0: no limit.", profit_target_pct: "Stop when up this much. 0: no target.", sizing: SIZING }],
+  book_report: ["Combine several markets and strategies into one account, every leg's trades in time order: yearly return, worst drop, year by year, what each leg contributed, positions open at once, how the legs move together. Opens the Book panel. Use it for a portfolio, a book, a basket or a combined report.", {
+    markets: "Optional. Symbols to first backtest the open strategy on, comma separated: BTCUSDT,ETHUSDT,SOLUSDT.",
+    legs: "Optional. Exactly which saved tests form the book, one per line: strategy name | symbol | timeframe | risk percent (optional). Only these are used. Use it whenever the lab holds other experiments or timeframes.",
+    strategies: "Optional, instead of legs: strategy names, comma separated; part of a name is enough.", timeframe: "Optional. Keep only legs tested at this timeframe.",
+    include: "When neither legs nor strategies is given: the open strategy on every market it was tested on, or the latest test of every saved strategy.",
+    balance: "Starting balance in dollars.", risk_pct: "Percent risked on each trade of each leg. With several legs open the total at risk is a multiple of it.", sizing: SIZING,
+    open_report: "yes: also open the full book report for the person.", save_as: "Optional. A name to save this book under." }],
+  walk_forward: ["Does tuning one parameter help on data the tuning never saw? In each fold the value with the best Sharpe so far trades the next stretch; compared with the default never retuned. Every value is one configuration.", {
+    name: P_NAME, values: "2 to 6 numbers, comma separated.", folds: "3 to 6. Default 4." }],
+  use_skill: ["Load one skill or reference page and get its steps. Call it before the work it covers.", { skill: "An id from the index, from this prompt or from lab_state, such as raise-sharpe." }],
+  edge_confidence: ["Error bars for the open run or the book, as described under the quant bench.", { of: "open run (default), or book." }],
+  breakeven_cost: ["How much trading cost the open run can absorb, as described under the quant bench. Exact, no rerun."],
+  stress_test: ["The current strategy entered one bar late, with trades skipped at random, and in the market's sharpest 30-day falls and rallies."],
+  overfit_check: ["Probability of backtest overfitting over a grid of settings, as described under the quant bench. Every setting is one configuration.", {
+    grid: "One or two parameters with 3 to 8 values each, named as in __init__: n=20,30,40,55,70; stop=1.5,2,3. At most 24 combinations." }],
+  parameter_ensemble: ["Every setting of a grid traded together at equal risk, against picking the best on past data, out of sample. Settings count once if overfit_check ran the same grid.", { grid: "Same form as overfit_check." }],
+  propose_hypothesis: ["Pre-register the idea before any test. Opens a new notebook entry if the current strategy already has one.", {
+    name: "Short name, 2 to 5 words.", idea: "The rule in one or two sentences.", mechanism: "Who is on the other side, and why they keep paying.",
+    prediction: "What the result should look like if the mechanism is real, with roughly how many trades.", parameters: "The tunable parameters and their fixed defaults: channel 50, exit channel 20, stop 2 ATR.", kill_criterion: "The result that would make you drop it." }],
+  write_strategy: ["Replace the code in the editor with a complete strategy file. Loaded to check for errors, not tested.", { note: NOTE, code: "The full Python file." }],
+  edit_strategy: ["Make one exact replacement in the current code.", { note: NOTE, old: "Text to replace. It must appear exactly once.", new: "Replacement text." }],
+  run_backtest: ["Backtest the current code on development data and audit it for look-ahead. One trial.", { note: "What this run is meant to tell you." }],
+  run_gauntlet: ["Run every validation gate on the current code. Takes a minute or more."],
+  inspect_trades: ["The trades of the open run: totals by exit reason and side, holding times, the longest losing streak, how much the best tenth carries, and a table of trades with their best and worst open result. Opens the trade list.", {
+    filter: "Default all.", sort: "Default time, latest last.", limit: "How many to list, up to 40. Default 12." }],
+  show_on_chart: ["Move the person's chart to one trade of the open run, or to a date range.", { trade: "Trade number from inspect_trades, from 1.", from: "Start date, such as 2022-05-01.", to: "End date." }],
+  sweep_parameter: ["Backtest the current code at several values of one parameter: plateau or spike? Every value is one configuration.", { name: P_NAME, values: "3 to 8 numbers spanning the chosen value, comma separated." }],
+  monte_carlo: ["Resample the trades of the open run into 2,000 futures of about a year: range of outcomes, drawdowns, and the chance of losing 10% before making 10% at 1% risk, as backtested and with the honest haircut."],
+  replay: ["Play the open run on the chart bar by bar for the person."],
+  open_report: ["Open the full report of the open run for the person."],
+  write_plan: ["Record the rules as a plan to follow by hand, and open the Trade plan panel. Plain sentences, no code.", {
+    entry: "When to enter: direction and the exact condition.", stop: "Where the stop goes and whether it moves.", exit: "When to take the trade off.", avoid: "When to stand aside, and the main weakness the tests found. One or two sentences." }],
+  conclude: ["Close the hypothesis and record the lesson.", { lesson: "What this taught, in one or two sentences, for whoever tries next." }],
+};
+
+/** A rare tool on one line, such as volatility_target(of?: open run|book), so it can be called without asking what it takes. */
+function signature(name: string): string {
+  const t = TOOLS.find((x) => x.name === name)!;
+  return name + "(" + Object.entries(t.schema.properties).map(([k, v]) => k + (t.schema.required.includes(k) ? "" : "?") + ("enum" in v ? ": " + (v as { enum: string[] }).enum.join("|") : "")).join(", ") + ")";
+}
+
+/** The two tools only a token-saving conversation is given. The lab answers them in any conversation. */
+export const LEAN_ONLY: ToolDef[] = [
+  def("more_tools", "Runs one of the tools used less often: " + Object.keys(RARE).map(signature).join("; ") + ". A ? marks an optional argument. With tool alone it returns that tool's full description instead of running it.", {
+    tool: str("The tool's name."),
+    args: str('The tool\'s arguments as one JSON object, such as {"url": "https://example.com/paper"}. Use {} to run a tool on its defaults.'),
+  }, ["tool"]),
+  def("read_result", "Give back an earlier tool result of this conversation in full, when it was cut or shortened.", { id: str("The result's number.") }),
+];
+
+const tight = (t: ToolDef): ToolDef => {
+  const [description, params] = TIGHT[t.name] ?? [t.description, {}];
+  return { name: t.name, description, schema: { ...t.schema, properties: Object.fromEntries(Object.entries(t.schema.properties).map(([k, v]) => [k, params?.[k] ? { ...v, description: params[k] } : v])) } };
+};
+/** The tools a token-saving conversation is sent. */
+export const LEAN_TOOLS: ToolDef[] = [...TOOLS.filter((t) => !(t.name in RARE)).map(tight), ...LEAN_ONLY];
+/** What more_tools returns for one rare tool: its description, its arguments, and the page that goes with it. */
+export function describeRare(name: string): string | null {
+  const t = name in RARE ? TOOLS.find((x) => x.name === name) : undefined;
+  if (!t) return null;
+  const page = name === "write_indicator" || name === "study_signal" ? PAGES.find((p) => p.id === "indicators") : name === "order_flow" ? PAGES.find((p) => p.id === "order-flow-data") : undefined;
+  const args = Object.keys(t.schema.properties).length ? "Arguments, as a JSON object in args (required: " + (t.schema.required.join(", ") || "none") + "):\n" + JSON.stringify(t.schema.properties) : "It takes no arguments.";
+  return t.name + ": " + t.description + "\n" + args + (page ? "\n\n" + page.body : "");
+}

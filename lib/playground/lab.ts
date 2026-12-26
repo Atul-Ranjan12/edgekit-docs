@@ -12,8 +12,9 @@ import type { PracticeLog } from "./practice";
 import { db } from "./db";
 import { Engine, PyError, type Bars, type EngineStatus } from "./engine";
 import { runGauntlet, rulesLine, type Rules } from "./gauntlet";
-import { chat, partialString, PROVIDERS, type Conn, type Model, type ProviderId } from "./llm";
-import { SYSTEM, TOOLS } from "./prompt";
+import { leanTurns, resultById, type LeanPin } from "./lean";
+import { chat, kindOf, partialString, PROVIDERS, type Conn, type Model, type ProviderId, type Usage } from "./llm";
+import { describeRare, LEAN_ONLY, LEAN_TOOLS, leanSystem, PAGES, RARE, SYSTEM, TOOLS } from "./prompt";
 import { SKILLS, type Skill } from "./skills";
 import { TEMPLATES } from "./templates";
 import { monteCarlo } from "./mc";
@@ -40,12 +41,15 @@ export type Settings = {
   voice?: "trader" | "quant"; // how the assistant words things; the method is the same in both
   skillsOff?: string[]; // built-in skills the person switched off
   pins?: string[]; // research briefs kept in the assistant's context
+  lean?: boolean; // token saving: a shorter manual, compact tool results and cache marks for new conversations. On unless false.
+  short?: boolean; // with token saving: the assistant answers briefly. On unless false.
 };
 export type Memo = { id: string; at: number; kind: "preference" | "lesson" | "dead end" | "fact"; text: string; by: "you" | "agent"; on: boolean };
 export type LogItem = { id: string; at: number; kind: "test" | "agent" | "research" | "data" | "memory"; title: string; detail?: string; ok: boolean; ms?: number; by: "you" | "agent"; runId?: string; strategy?: string };
 export type DataKeys = { twelvedata?: string; jina?: string; openalex?: string };
 export const SERVICES: Services = { crossref: true, openalex: true, wiki: true, reader: true };
-type Chat = { id: string; at: number; title: string; turns: Turn[]; tokens: { input: number; output: number } };
+/** tokens: what the provider counted over the conversation. lean: set when a conversation starts with token saving on, and never changed after. */
+type Chat = { id: string; at: number; title: string; turns: Turn[]; tokens: Usage; lean?: LeanPin };
 type GridPoint = { daily: number[]; sharpe: number; ev: number; total: number; n: number; error?: string };
 type Busy = { kind: "backtest" | "gauntlet" | "holdout" | "sweep"; label: string } | null;
 
@@ -755,7 +759,7 @@ export class Lab {
     });
   }
 
-  private addUsage(c: Conn, u: { input: number; output: number }) {
+  private addUsage(c: Conn, u: Usage) {
     const id = `${PROVIDERS[c.provider].label} · ${c.model}`, was = this.state.usage[id] ?? { calls: 0, input: 0, output: 0 };
     this.set({ usage: { ...this.state.usage, [id]: { calls: was.calls + 1, input: was.input + u.input, output: was.output + u.output } } });
   }
@@ -1166,6 +1170,8 @@ export class Lab {
     const conn = quick ? this.state.fast : this.state.conn;
     if (!conn || agentBusy || !text.trim()) return "skipped";
     const ctl = (this.agentCtl = new AbortController());
+    // A conversation takes the token-saving setting it starts with and keeps it: its manual and tools must never change under it.
+    if (!this.state.chat.turns.length) { const s = this.state.settings; this.saveChat({ ...this.state.chat, lean: s.lean !== false ? { v: 1, short: s.short !== false } : undefined }); }
     if (!this.state.chat.title) this.saveChat({ ...this.state.chat, title: text.trim().slice(0, 60) });
     this.saveSettings({ chatId: this.state.chat.id });
     const last = this.state.chat.turns[this.state.chat.turns.length - 1];
@@ -1179,16 +1185,17 @@ export class Lab {
         said = "";
         this.set({ live: { text: "", status: "Thinking", tool: "" } });
         const model = (quick ? this.state.fastModels : this.state.models).find((m) => m.id === conn.model);
-        const reply = await chat(conn, model, SYSTEM, TOOLS, this.state.chat.turns, {
+        const pin = this.state.chat.lean, wire = pin ? leanTurns(this.state.chat.turns, kindOf(conn.provider)) : null;
+        const reply = await chat(conn, model, pin ? leanSystem(pin.short) : SYSTEM, pin ? LEAN_TOOLS : TOOLS, wire ? wire.turns : this.state.chat.turns, {
           onText: (t) => { said += t; this.setSoon({ live: { text: said, status: "", tool: "" } }); },
           onStatus: (status) => this.setSoon({ live: { ...this.liveNow, status } }),
           onToolInput: (tool, json) => {
             const code = tool === "write_strategy" ? partialString(json, "code") : null;            this.setSoon({ live: { ...this.liveNow, status: "", tool, json }, ...(code ? { liveCode: code } : {}) });
           },
-        }, ctl.signal);
+        }, ctl.signal, wire ? { cache: true, marks: wire.marks } : undefined);
         said = "";
-        const c = this.state.chat;
-        this.set({ live: null, liveCode: null, chat: { ...c, tokens: { input: c.tokens.input + reply.usage.input, output: c.tokens.output + reply.usage.output } } });
+        const c = this.state.chat, u = reply.usage, plus = (a?: number, b?: number) => (a === undefined && b === undefined ? undefined : (a ?? 0) + (b ?? 0));
+        this.set({ live: null, liveCode: null, chat: { ...c, tokens: { input: c.tokens.input + u.input, output: c.tokens.output + u.output, cacheRead: plus(c.tokens.cacheRead, u.cacheRead), cacheWrite: plus(c.tokens.cacheWrite, u.cacheWrite), estimated: c.tokens.estimated || u.estimated || undefined } } });
         this.addUsage(conn, reply.usage);
         if (reply.stop === "refused") throw new Error(`${PROVIDERS[conn.provider].label} declined to answer that. Try rephrasing, or switch model.`);
         if (!reply.calls.length && !reply.text) throw new Error("The model returned an empty reply. Try again or switch model.");
@@ -1212,7 +1219,7 @@ export class Lab {
           results.push({ id: call.id, name: call.name, content, isError, runId });
           if (call.name !== "run_backtest" && call.name !== "run_gauntlet" && call.name !== "research" && call.name !== "remember" || isError) {
             const arg = ["note", "question", "query", "url", "symbol", "name", "param", "verdict"].map((k) => call.input[k]).find((x) => typeof x === "string") as string | undefined;
-            this.logIt({ kind: "agent", title: call.name.replace(/_/g, " "), detail: isError ? content : arg, ok: !isError, ms: Date.now() - t0, by: "agent", strategy: this.state.current?.name });
+            this.logIt({ kind: "agent", title: (call.name === "more_tools" && typeof call.input.tool === "string" ? call.input.tool : call.name).replace(/_/g, " "), detail: isError ? content : arg, ok: !isError, ms: Date.now() - t0, by: "agent", strategy: this.state.current?.name });
           }
         }
         this.push({ role: "tool", results });
@@ -1231,7 +1238,7 @@ export class Lab {
   }
 
   private async tool(call: ToolCall): Promise<string> {
-    const def = TOOLS.find((t) => t.name === call.name);
+    const def = TOOLS.find((t) => t.name === call.name) ?? LEAN_ONLY.find((t) => t.name === call.name);
     if (!def) throw new Error(`There is no tool called ${call.name}.`);
     if ("INVALID_JSON" in call.input) throw new Error("The arguments were not valid JSON.");
     for (const k of def.schema.required) if (typeof call.input[k] !== "string") throw new Error(`Missing text argument "${k}".`);
@@ -1637,8 +1644,26 @@ export class Lab {
         this.putMission({ ...m, status: "done", outcome: found ? "found" : /stop/i.test(a.outcome) ? "stopped" : "nothing survived", summary: a.summary.slice(0, 1500), endedAt: Date.now() });
         return "The mission is closed and kept in the Research plan panel. Now tell the person in plain words what was tried, what died and why, what held up if anything, and what you would do next. Do not start new tests.";
       }
+      case "more_tools": { // a tool the short manual keeps out of the request: describe it, or run it
+        const name = String(a.tool ?? "").trim(), info = describeRare(name), inner = TOOLS.find((t) => t.name === name);
+        if (!info || !inner) throw new Error(`more_tools has no tool "${name}". It has: ${Object.keys(RARE).join(", ")}. Every other tool is called directly.`);
+        const raw = call.input.args;
+        if (raw === undefined && Object.keys(inner.schema.properties).length) return info;
+        let input: Record<string, unknown> = {};
+        try {
+          const v: unknown = typeof raw === "string" && raw.trim() ? JSON.parse(raw) : raw && typeof raw === "object" ? raw : {};
+          if (!v || typeof v !== "object" || Array.isArray(v)) throw new Error("not an object");
+          input = Object.fromEntries(Object.entries(v).map(([k, x]) => [k, typeof x === "number" || typeof x === "boolean" ? String(x) : x]));
+        } catch { throw new Error("args must be one JSON object in a string. " + info); }
+        return this.tool({ id: call.id, name, input });
+      }
+      case "read_result": {
+        const r = resultById(this.state.chat.turns, Number(String(a.id).replace(/\D/g, "")));
+        if (!r) throw new Error(`There is no result ${a.id} in this conversation yet.`);
+        return r.content.length > 40_000 ? r.content.slice(0, 40_000) + "\n(The rest is left out: the result is longer than 40,000 characters.)" : r.content;
+      }
       case "use_skill": {
-        const id = String(a.skill ?? "").trim().toLowerCase(), all = this.allSkills();
+        const id = String(a.skill ?? "").trim().toLowerCase(), all: Skill[] = [...this.allSkills(), ...PAGES];
         const sk = all.find((s) => s.id === id) ?? all.find((s) => s.title.toLowerCase() === id) ?? all.find((s) => s.id.includes(id) && id.length > 3);
         if (!sk) throw new Error(`There is no skill "${a.skill}". Skills: ${all.filter((s) => s.on !== false).map((s) => s.id).join(", ")}.`);
         if (sk.on === false) throw new Error("The person switched that skill off.");

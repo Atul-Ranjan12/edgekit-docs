@@ -12,7 +12,9 @@ from pathlib import Path
 docs = Path(__file__).resolve().parent.parent
 src = (Path(sys.argv[1]) if len(sys.argv) > 1 else docs.parent / "edgekit") / "src"
 out = docs / "public" / "playground" / "edgekit.zip"
-files = sorted(p for p in (src / "edgekit").rglob("*.py") if "__pycache__" not in p.parts)
+# The mcp package is a server for desktop tools; the browser never imports it.
+SKIP = {"__pycache__", "mcp"}
+files = sorted(p for p in (src / "edgekit").rglob("*.py") if not SKIP & set(p.relative_to(src / "edgekit").parts[:-1]))
 if not files:
     sys.exit(f"no edgekit source under {src}")
 out.parent.mkdir(parents=True, exist_ok=True)

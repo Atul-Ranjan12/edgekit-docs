@@ -1,0 +1,534 @@
+{
+ "name": "diagnose",
+ "say": "Find out where this strategy earns and loses, and whether any change is worth making.",
+ "recordedAt": "2026-12-26T15:39:43.495Z",
+ "wire": "openai-compatible",
+ "lean": null,
+ "tokens": {
+  "input": 327514,
+  "output": 600
+ },
+ "turns": [
+  {
+   "role": "user",
+   "text": "Find out where this strategy earns and loses, and whether any change is worth making.",
+   "context": "<lab_state>\nMarket: BTCUSDT 4h, 17480 development bars from 1 Jan 2018 to 25 Dec 2025. Sealed from 26 Dec 2025.\nBar columns: open, high, low, close, volume, buy_volume, sell_volume, delta, trades.\nCosts: Perp taker, 12.0 bps round trip plus 3.0 bps a day.\nTheir account for money figures: $10,000, risking 1% on each trade, so 1R = $100.\nConfigurations already counted on BTCUSDT: 22. Budget: 8 backtests per hypothesis.\nGauntlet pass marks: house rules. Only the person changes these, in Settings. If they are easier than the house rules, say so whenever you report a verdict.\nCurrent strategy: \"Moving-average cross\". Hypothesis: Go long when the 20-bar average crosses above the 100-bar average and short on the opposite cross; exit on the opposite cross..\nEditor code:\nimport numpy as np\nimport pandas as pd\nimport edgekit as ek\nfrom edgekit.core import lag\nfrom edgekit.engine import EntryIntent\nfrom edgekit.indicators import atr, donchian, ema, rsi, sma\n\n\nclass SmaCross(ek.strategy.BaseStrategy):\n    \"\"\"Go with the fast average when it crosses the slow one. Exit on the opposite cross.\"\"\"\n\n    def __init__(self, fast=20, slow=100, atr_n=20, stop_mult=2.5):\n        self.fast, self.slow, self.atr_n, self.stop_mult = fast, slow, atr_n, stop_mult\n\n    def prepare(self, bars):\n        # Runs once. lag() shifts an indicator by one bar, so bar i only sees data up to i-1.\n        o, h, l, c = (bars[k].to_numpy(float) for k in (\"open\", \"high\", \"low\", \"close\"))\n        return dict(o=o, fast=lag(sma(c, self.fast)), slow=lag(sma(c, self.slow)),\n                    atr=lag(atr(h, l, c, self.atr_n)))\n\n    def entry(self, bars, P, i):\n        f, s, a = P[\"fast\"], P[\"slow\"], P[\"atr\"][i]\n        if not a > 0:                       # also false while the indicators warm up\n            return None\n        if f[i] > s[i] and f[i - 1] <= s[i - 1]:\n            return EntryIntent(1, P[\"o\"][i], self.stop_mult * a)\n        if f[i] < s[i] and f[i - 1] >= s[i - 1]:\n            return EntryIntent(-1, P[\"o\"][i], self.stop_mult * a)\n        return None\n\n    def exit(self, bars, P, pos, i):\n        # The engine checks pos[\"stop\"] first. Return a price to close, or None to hold.\n        if (P[\"fast\"][i] - P[\"slow\"][i]) * pos[\"d\"] < 0:\n            return P[\"o\"][i]\n        return None\n\nVoice: trader.\nMemory (notes kept across conversations; the person can read and edit them in the Memory panel):\n- [c3395d] lesson: Moving-average cross (BTCUSDT 4h): needs more data. A plain average cross on one market is a weak form of trend following; judge it by the gauntlet, not the backtest.\n</lab_state>"
+  },
+  {
+   "role": "assistant",
+   "text": "",
+   "calls": [
+    {
+     "id": "call_010",
+     "name": "lab_notebook",
+     "input": {}
+    },
+    {
+     "id": "call_011",
+     "name": "market_anatomy",
+     "input": {}
+    }
+   ],
+   "raw": {
+    "provider": "custom",
+    "model": "mock-model",
+    "content": null
+   }
+  },
+  {
+   "role": "tool",
+   "results": [
+    {
+     "id": "call_010",
+     "name": "lab_notebook",
+     "content": "{\"market\":\"BTCUSDT 4h\",\"configurations_counted\":22,\"strategies\":[{\"name\":\"Moving-average cross\",\"idea\":\"Go long when the 20-bar average crosses above the 100-bar average and short on the opposite cross; exit on the opposite cross.\",\"mechanism\":\"Trend followers are paid for carrying the risk of long flat periods; hedgers and late chasers are on the other side.\",\"runs\":2,\"best\":[\"BTCUSDT 4h v1: 149 trades, EV 0.740R, Sharpe 0.98\",\"BTCUSDT 4h v1: 149 trades, EV 0.740R, Sharpe 0.98\"],\"gauntlet\":\"Unproven: Deflated Sharpe\",\"conclusion\":\"needs more data: A plain average cross on one market is a weak form of trend following; judge it by the gauntlet, not the backtest.\"}]}",
+     "isError": false
+    },
+    {
+     "id": "call_011",
+     "name": "market_anatomy",
+     "content": "{\"bars\":17480,\"from\":\"2018-01-01 00:00:00\",\"to\":\"2025-12-25 20:00:00\",\"ann_vol\":0.6566932122495753,\"autocorr_1\":-0.02307478232079184,\"variance_ratio\":{\"2\":0.9769452533933257,\"5\":1.0048353075010972,\"20\":0.9794881670269384,\"60\":1.0291317739357262},\"median_bar_range_pct\":1.4474183016808564,\"cost_in_r_for_2x_range_stop\":0.041453116856628974,\"by_year\":[{\"year\":2018,\"return\":-0.7238708638235708,\"ann_vol\":0.8826882080371021},{\"year\":2019,\"return\":0.943133760025924,\"ann_vol\":0.6535228381596294},{\"year\":2020,\"return\":3.0198339733406696,\"ann_vol\":0.6787629637186486},{\"year\":2021,\"return\":0.5978952157803166,\"ann_vol\":0.8728257809985944},{\"year\":2022,\"return\":-0.6420705572611594,\"ann_vol\":0.614108477400043},{\"year\":2023,\"return\":1.5560728793887224,\"ann_vol\":0.4192056568416581},{\"year\":2024,\"return\":1.213057645544676,\"ann_vol\":0.5189357210020614},{\"year\":2025,\"return\":-0.06786708130289848,\"ann_vol\":0.44283229667275237}]}",
+     "isError": false
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "text": "",
+   "calls": [
+    {
+     "id": "call_012",
+     "name": "use_skill",
+     "input": {
+      "skill": "raise-sharpe"
+     }
+    }
+   ],
+   "raw": {
+    "provider": "custom",
+    "model": "mock-model",
+    "content": null
+   }
+  },
+  {
+   "role": "tool",
+   "results": [
+    {
+     "id": "call_012",
+     "name": "use_skill",
+     "content": "# Raise Sharpe honestly\nUse a strategy works but its Sharpe is modest, or the person asks for a higher Sharpe.\n\nLevers, in the order they usually pay. Take them in order and stop when one fails its check.\n1. Breadth. Run the unchanged rule on every comparable market (book_report with markets), then optimise_book. N legs of Sharpe S and average correlation rho give about S*sqrt(N/(1+(N-1)*rho)). This is the only lever that raises Sharpe without a new idea. Check: the legs' average correlation is under about 0.5 and the book beats the average leg on the unseen half.\n2. A parameter ensemble. Call parameter_ensemble on the sensible range. Trading all settings at equal risk removes the choice that overfits. Check: the ensemble's out-of-sample Sharpe is at least that of picking the best on the past. Never quote the best setting with hindsight.\n3. Cut cost drag. breakeven_cost: if costs take more than about a quarter of gross profit, slow the rule down (longer lookback, higher timeframe, a holding band) before anything else.\n4. Size by volatility. volatility_target on the book. Expect a smaller worst drop and a modest Sharpe change; on a single leg whose stop is already in ATR it usually does little.\n5. A second sleeve that loses at different times. It must pass its own gauntlet first. portfolio_fit: correlation under about 0.3. Two trend rules are one bet; so are two dip-buying rules.\nWhat does not raise Sharpe out of sample: the best parameter from a sweep, filters added after seeing the losing trades, tighter targets for a higher win rate, calendar windows found by search, leverage (it scales return and risk alike).\nAfter each lever, rerun edge_confidence with the trial count. Report the haircut Sharpe, not the best one.",
+     "isError": false
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "text": "",
+   "calls": [
+    {
+     "id": "call_013",
+     "name": "regime_report",
+     "input": {}
+    }
+   ],
+   "raw": {
+    "provider": "custom",
+    "model": "mock-model",
+    "content": null
+   }
+  },
+  {
+   "role": "tool",
+   "results": [
+    {
+     "id": "call_013",
+     "name": "regime_report",
+     "content": "{\"trades\":149,\"expectancy_r\":0.7403108366554743,\"trend_quality_at_entry\":[{\"state\":\"mixed\",\"n\":47,\"ev\":0.7542093502801894,\"pf\":2.2284446227469945,\"total\":35.447839463168904},{\"state\":\"choppy\",\"n\":86,\"ev\":0.7645288247500395,\"pf\":2.2618831640019676,\"total\":65.7494789285034},{\"state\":\"trending\",\"n\":16,\"ev\":0.5693122668745854,\"pf\":2.0410677929315173,\"total\":9.108996269993366}],\"volatility_at_entry\":[{\"state\":\"quiet\",\"n\":77,\"ev\":0.7942513678098206,\"pf\":2.187434900573869,\"total\":61.15735532135619},{\"state\":\"normal\",\"n\":53,\"ev\":0.9088006334911135,\"pf\":2.605169920555203,\"total\":48.16643357502902},{\"state\":\"volatile\",\"n\":19,\"ev\":0.051711882383182035,\"pf\":1.1198352135492087,\"total\":0.9825257652804587}],\"against_the_big_trend\":[{\"state\":\"against it\",\"n\":35,\"ev\":0.9857183178910722,\"pf\":2.6924290962911854,\"total\":34.50014112618753},{\"state\":\"with the 200-bar trend\",\"n\":114,\"ev\":0.6649664345217381,\"pf\":2.0934927692991265,\"total\":75.80617353547814}],\"by_holding_time\":[{\"state\":\"medium holds\",\"n\":49,\"ev\":-0.728463975232418,\"pf\":0.057010940314154546,\"total\":-35.69473478638848},{\"state\":\"short holds\",\"n\":50,\"ev\":-0.8926483445588025,\"pf\":0.007868928667545062,\"total\":-44.632417227940124},{\"state\":\"long holds\",\"n\":50,\"ev\":3.8126693335198856,\"pf\":28.746172883573166,\"total\":190.63346667599427}],\"by_exit\":[{\"state\":\"signal\",\"n\":75,\"ev\":2.4994349101253053,\"pf\":17.253405450265856,\"total\":187.4576182593979},{\"state\":\"stop\",\"n\":70,\"ev\":-1.0724955200194224,\"pf\":0,\"total\":-75.07468640135957},{\"state\":\"stop (entry bar)\",\"n\":3,\"ev\":-1.0338891036732707,\"pf\":0,\"total\":-3.101667311019812},{\"state\":\"end of data\",\"n\":1,\"ev\":1.0250501146471467,\"pf\":null,\"total\":1.0250501146471467}],\"entry_bar_stop_outs\":3,\"reading\":[\"A filter built from this table is a new idea with its own test, and usually only rediscovers 'trade less'. Check it with a change test before believing it.\"]}",
+     "isError": false
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "text": "",
+   "calls": [
+    {
+     "id": "call_014",
+     "name": "breakeven_cost",
+     "input": {}
+    },
+    {
+     "id": "call_015",
+     "name": "stress_test",
+     "input": {}
+    }
+   ],
+   "raw": {
+    "provider": "custom",
+    "model": "mock-model",
+    "content": null
+   }
+  },
+  {
+   "role": "tool",
+   "results": [
+    {
+     "id": "call_014",
+     "name": "breakeven_cost",
+     "content": "{\"trades\":149,\"gross_r\":129.29139377890624,\"cost_paid_r\":18.985079117240574,\"net_r\":110.30631466166567,\"cost_share_of_gross\":0.14683946519832453,\"gross_per_trade_r\":0.8677274750262164,\"cost_per_trade_r\":0.1274166383707421,\"breakeven_cost_multiple\":6.810158281694766,\"round_trip_bps_now\":11.999999999999998,\"breakeven_round_trip_bps\":274.4004539628358,\"trades_per_year\":18.891148394561757,\"status\":\"pass\",\"summary\":\"Costs take 15% of the gross profit. The edge is gone at 6.8x today's costs, or at about 274 bps a round trip against 12 now.\"}",
+     "isError": false
+    },
+    {
+     "id": "call_015",
+     "name": "stress_test",
+     "content": "{\"trades\":149,\"late_entry\":{\"expectancy_r_as_tested\":0.7403108366554743,\"expectancy_r_one_bar_late\":0.7462979566510382,\"trades_one_bar_late\":219,\"share_of_expectancy_kept\":1.0080873056277442,\"total_r_as_tested\":110.30631466166567,\"total_r_one_bar_late\":163.43925250657736},\"missed_trades\":[{\"skipped_share\":0.1,\"total_r_5th_percentile\":68.3048197784186,\"total_r_median\":103.00544525382637,\"share_of_runs_profitable\":1},{\"skipped_share\":0.2,\"total_r_5th_percentile\":49.648051528766956,\"total_r_median\":89.98298597593055,\"share_of_runs_profitable\":1},{\"skipped_share\":0.3,\"total_r_5th_percentile\":34.35506242709093,\"total_r_median\":80.79785276650004,\"share_of_runs_profitable\":0.999}],\"sharpest_30_day_falls\":[{\"from\":\"2018-11-14\",\"to\":\"2018-12-13\",\"market_move_pct\":-48.86599790016817,\"strategy_r\":20.269140616246453},{\"from\":\"2020-02-12\",\"to\":\"2020-03-12\",\"market_move_pct\":-53.04741819490797,\"strategy_r\":7.207675413735835},{\"from\":\"2021-05-09\",\"to\":\"2021-06-07\",\"market_move_pct\":-42.99758503144212,\"strategy_r\":3.539243385318386}],\"sharpest_30_day_rallies\":[{\"from\":\"2019-04-28\",\"to\":\"2019-05-27\",\"market_move_pct\":65.34804718554128,\"strategy_r\":0},{\"from\":\"2020-12-11\",\"to\":\"2021-01-09\",\"market_move_pct\":119.60576577010875,\"strategy_r\":27.11503981964779},{\"from\":\"2021-01-22\",\"to\":\"2021-02-20\",\"market_move_pct\":81.0079568546387,\"strategy_r\":5.689479261355558}],\"lost_in_falls\":0,\"lost_in_rallies\":0,\"status\":\"pass\",\"summary\":\"Entering one bar late keeps 101% of the expectancy (+0.740R to +0.746R). Skipping 20% of trades at random leaves 100% of runs in profit. It lost money in 0 of 3 sharp falls and 0 of 3 sharp rallies.\"}",
+     "isError": false
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "text": "",
+   "calls": [
+    {
+     "id": "call_016",
+     "name": "test_change",
+     "input": {
+      "change": "stop_mult=3",
+      "reason": "A wider stop should cut whipsaw exits."
+     }
+    }
+   ],
+   "raw": {
+    "provider": "custom",
+    "model": "mock-model",
+    "content": null
+   }
+  },
+  {
+   "role": "tool",
+   "results": [
+    {
+     "id": "call_016",
+     "name": "test_change",
+     "content": "{\"reason_given\":\"A wider stop should cut whipsaw exits.\",\"change\":{\"stop_mult\":3},\"as_it_is\":{\"trades\":149,\"expectancy_r\":0.7403108366554743,\"total_r\":110.30631466166567,\"win_rate\":0.2953020134228188,\"sharpe\":0.9798093881982058,\"max_drawdown_r\":14.85518547949998,\"r_per_year\":13.985321873360734},\"with_the_change\":{\"trades\":143,\"expectancy_r\":0.49040989994091144,\"total_r\":70.12861569155034,\"win_rate\":0.3076923076923077,\"sharpe\":0.7647226556440934,\"max_drawdown_r\":12.609484672493814,\"r_per_year\":8.891342857276978},\"control\":{\"kind\":\"bootstrap of the daily difference in weekly blocks\",\"difference_r_per_year\":-5.090197891042034,\"range_5_to_95\":[-9.118616708307622,-1.4888801238139562],\"p_no_better\":0.992},\"verdict\":\"hurts\",\"reading\":\"The change is worse across resampled histories. Either way this counts as one more configuration tried, and a change chosen after looking at results still needs the gauntlet.\",\"configurations_counted_on_market\":23}",
+     "isError": false
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "text": "",
+   "calls": [
+    {
+     "id": "call_017",
+     "name": "walk_forward",
+     "input": {
+      "name": "fast",
+      "values": "10,20,30"
+     }
+    }
+   ],
+   "raw": {
+    "provider": "custom",
+    "model": "mock-model",
+    "content": null
+   }
+  },
+  {
+   "role": "tool",
+   "results": [
+    {
+     "id": "call_017",
+     "name": "walk_forward",
+     "content": "{\"parameter\":\"fast\",\"values\":[10,20,30],\"folds\":[{\"fold\":1,\"trained_until\":\"14 Mar 2021\",\"tested_until\":\"24 May 2022\",\"chosen_value\":10,\"in_sample\":{\"trades\":69,\"expectancy_r\":1.817,\"sharpe\":1.93},\"out_of_sample\":{\"trades\":29,\"expectancy_r\":0.125,\"total_r\":3.6},\"default_value_same_window\":{\"trades\":20,\"expectancy_r\":0.179,\"total_r\":3.6}},{\"fold\":2,\"trained_until\":\"25 May 2022\",\"tested_until\":\"4 Aug 2023\",\"chosen_value\":10,\"in_sample\":{\"trades\":97,\"expectancy_r\":1.319,\"sharpe\":1.59},\"out_of_sample\":{\"trades\":28,\"expectancy_r\":0.891,\"total_r\":24.9},\"default_value_same_window\":{\"trades\":23,\"expectancy_r\":0.125,\"total_r\":2.9}},{\"fold\":3,\"trained_until\":\"5 Aug 2023\",\"tested_until\":\"14 Oct 2024\",\"chosen_value\":10,\"in_sample\":{\"trades\":124,\"expectancy_r\":1.237,\"sharpe\":1.53},\"out_of_sample\":{\"trades\":24,\"expectancy_r\":0.519,\"total_r\":12.5},\"default_value_same_window\":{\"trades\":23,\"expectancy_r\":0.153,\"total_r\":3.5}},{\"fold\":4,\"trained_until\":\"15 Oct 2024\",\"tested_until\":\"25 Dec 2025\",\"chosen_value\":10,\"in_sample\":{\"trades\":147,\"expectancy_r\":1.13,\"sharpe\":1.43},\"out_of_sample\":{\"trades\":28,\"expectancy_r\":-0.14,\"total_r\":-3.9},\"default_value_same_window\":{\"trades\":25,\"expectancy_r\":0.185,\"total_r\":4.6}}],\"out_of_sample_total\":{\"retuned_each_fold\":{\"trades\":109,\"total_r\":37.1,\"expectancy_r\":0.34},\"default_value_never_retuned\":{\"trades\":91,\"total_r\":14.6,\"expectancy_r\":0.16}},\"share_of_in_sample_expectancy_kept_out_of_sample\":0.25,\"configurations_counted_on_market\":26,\"reading\":\"Each fold picks the value with the best Sharpe on everything before it, then trades the next stretch it has never seen. If retuning does not beat the untouched default out of sample, the parameter does not need tuning: keep the default. If out-of-sample expectancy is a small share of in-sample, the tuning was fitting noise. A position open at a fold boundary is not carried over.\"}",
+     "isError": false
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "text": "",
+   "calls": [
+    {
+     "id": "call_018",
+     "name": "overfit_check",
+     "input": {
+      "grid": "fast=10,20,30; slow=80,100,150"
+     }
+    }
+   ],
+   "raw": {
+    "provider": "custom",
+    "model": "mock-model",
+    "content": null
+   }
+  },
+  {
+   "role": "tool",
+   "results": [
+    {
+     "id": "call_018",
+     "name": "overfit_check",
+     "content": "{\"configs\":9,\"days\":2881,\"blocks\":16,\"splits\":12870,\"pbo\":0.5501942501942502,\"chance_the_in_sample_winner_loses_out_of_sample\":0.040326340326340325,\"winner_sharpe_in_sample\":1.3151127952206845,\"winner_sharpe_out_of_sample\":0.8832893067522107,\"median_logit\":0,\"status\":\"warn\",\"summary\":\"Across 12870 ways of splitting 2881 days, the configuration that looked best in-sample finished in the bottom half out of sample 55% of the time and lost money 4% of the time (Sharpe 1.32 in, 0.88 out). The settings are close to interchangeable: the family holds up, but picking the best one adds nothing. Use the middle of the range.\",\"settings_run\":[{\"setting\":\"fast=10, slow=80\",\"trades\":220,\"sharpe\":1.06,\"expectancy_r\":0.629},{\"setting\":\"fast=10, slow=100\",\"trades\":174,\"sharpe\":1.25,\"expectancy_r\":0.945},{\"setting\":\"fast=10, slow=150\",\"trades\":147,\"sharpe\":0.96,\"expectancy_r\":0.88},{\"setting\":\"fast=20, slow=80\",\"trades\":180,\"sharpe\":1,\"expectancy_r\":0.701},{\"setting\":\"fast=20, slow=100\",\"trades\":149,\"sharpe\":0.98,\"expectancy_r\":0.74},{\"setting\":\"fast=20, slow=150\",\"trades\":119,\"sharpe\":0.84,\"expectancy_r\":0.802},{\"setting\":\"fast=30, slow=80\",\"trades\":175,\"sharpe\":1.2,\"expectancy_r\":0.865},{\"setting\":\"fast=30, slow=100\",\"trades\":134,\"sharpe\":0.64,\"expectancy_r\":0.478},{\"setting\":\"fast=30, slow=150\",\"trades\":99,\"sharpe\":0.93,\"expectancy_r\":1.158}],\"configurations_counted_on_market\":35}",
+     "isError": false
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "text": "",
+   "calls": [
+    {
+     "id": "call_019",
+     "name": "parameter_ensemble",
+     "input": {
+      "grid": "fast=10,20,30; slow=80,100,150"
+     }
+    }
+   ],
+   "raw": {
+    "provider": "custom",
+    "model": "mock-model",
+    "content": null
+   }
+  },
+  {
+   "role": "tool",
+   "results": [
+    {
+     "id": "call_019",
+     "name": "parameter_ensemble",
+     "content": "{\"settings\":9,\"days_out_of_sample\":1729,\"average_correlation_between_settings\":0.6689482772049796,\"sharpe_out_of_sample\":{\"ensemble_of_all\":0.6433926737179346,\"best_picked_on_the_past\":0.5874480940476375,\"median_single_setting\":0.5701502277382475,\"worst_single_setting\":0.19278120856518782},\"best_setting_with_hindsight\":{\"setting\":\"fast=10, slow=100\",\"sharpe_whole_history\":1.2456632252023139},\"max_drawdown_r_out_of_sample\":{\"ensemble_of_all\":9.710550000000005,\"best_picked_on_the_past\":16.988560000000014},\"settings_picked_each_fold\":[\"fast=10, slow=80\",\"fast=30, slow=80\",\"fast=10, slow=100\",\"fast=10, slow=100\"],\"status\":\"pass\",\"summary\":\"Out of sample the ensemble of all 9 settings has Sharpe 0.64; picking the best setting on past data and trading it forward has 0.59; the typical single setting 0.57. Trade the ensemble: it needs no choice, so there is nothing to overfit.\",\"settings_run\":[{\"setting\":\"fast=10, slow=80\",\"trades\":220,\"sharpe\":1.06,\"expectancy_r\":0.629},{\"setting\":\"fast=10, slow=100\",\"trades\":174,\"sharpe\":1.25,\"expectancy_r\":0.945},{\"setting\":\"fast=10, slow=150\",\"trades\":147,\"sharpe\":0.96,\"expectancy_r\":0.88},{\"setting\":\"fast=20, slow=80\",\"trades\":180,\"sharpe\":1,\"expectancy_r\":0.701},{\"setting\":\"fast=20, slow=100\",\"trades\":149,\"sharpe\":0.98,\"expectancy_r\":0.74},{\"setting\":\"fast=20, slow=150\",\"trades\":119,\"sharpe\":0.84,\"expectancy_r\":0.802},{\"setting\":\"fast=30, slow=80\",\"trades\":175,\"sharpe\":1.2,\"expectancy_r\":0.865},{\"setting\":\"fast=30, slow=100\",\"trades\":134,\"sharpe\":0.64,\"expectancy_r\":0.478},{\"setting\":\"fast=30, slow=150\",\"trades\":99,\"sharpe\":0.93,\"expectancy_r\":1.158}],\"configurations_counted_on_market\":35}",
+     "isError": false
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "text": "",
+   "calls": [
+    {
+     "id": "call_020",
+     "name": "write_indicator",
+     "input": {
+      "name": "Trend gap",
+      "code": "import numpy as np\nfrom edgekit.core import lag\nfrom edgekit.indicators import sma\n\ndef indicator(bars, fast=20, slow=100):\n    \"\"\"Trend gap\"\"\"\n    c = bars[\"close\"].to_numpy(float)\n    return (sma(c, fast) - sma(c, slow)) / c\n",
+      "note": "Gap between the fast and slow averages as a share of price."
+     }
+    }
+   ],
+   "raw": {
+    "provider": "custom",
+    "model": "mock-model",
+    "content": null
+   }
+  },
+  {
+   "role": "tool",
+   "results": [
+    {
+     "id": "call_020",
+     "name": "write_indicator",
+     "content": "{\"saved_as\":\"Trend gap\",\"drawn\":\"It is on the person's chart now, and listed in the Indicators panel where they can read and edit the code.\",\"parameters\":{\"fast\":20,\"slow\":100},\"lines\":[{\"name\":\"value\",\"drawn_on\":\"its own pane below\",\"latest\":-0.012933258905361004,\"lowest\":-0.5376231768511847,\"highest\":0.2179298748931102,\"repaints\":false,\"study\":{\"rank_correlation_with_next_bars\":{\"1\":{\"ic\":0.0122,\"t\":1.61},\"5\":{\"ic\":0.0103,\"t\":0.6},\"20\":{\"ic\":0.0255,\"t\":0.75}},\"next_5_bar_return_bps_by_fifth_low_to_high\":[12.9,-7,12.2,7.9,28.8]}}],\"warnings\":[],\"reading\":\"The study is the rank correlation between the value at a bar's close and the return over the next 1, 5 and 20 bars, on the same data it is drawn on and before costs. A t under about 2 is nothing. It is a reason to test a rule, never a result.\"}",
+     "isError": false
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "text": "",
+   "calls": [
+    {
+     "id": "call_021",
+     "name": "study_signal",
+     "input": {
+      "indicator": "Trend gap"
+     }
+    }
+   ],
+   "raw": {
+    "provider": "custom",
+    "model": "mock-model",
+    "content": null
+   }
+  },
+  {
+   "role": "tool",
+   "results": [
+    {
+     "id": "call_021",
+     "name": "study_signal",
+     "content": "{\"name\":\"Trend gap\",\"bars\":17480,\"lines\":[{\"name\":\"value\",\"repaints\":false,\"signal_autocorrelation\":0.9988292153927137,\"horizons\":[{\"horizon_bars\":1,\"samples\":17268,\"ic\":0.012067792689800816,\"t\":1.5858252735978813,\"ic_after_removing_volatility\":0.01322725307268916,\"ic_by_quarter_of_history\":[0.027527754464172865,0.014471916617390241,0.0003178929642233552,-0.0073583167268147336],\"quarters_with_the_same_sign\":3,\"forward_return_bps_by_fifth_low_to_high\":[0.801231528996376,-2.4975566072739905,2.5865477118472393,1.45372701555802,4.549723387481797],\"monotonic\":false,\"top_minus_bottom_fifth_bps\":3.748491858485421,\"round_trip_cost_bps\":11.999999999999998},{\"horizon_bars\":5,\"samples\":3453,\"ic\":0.01017508538193627,\"t\":0.5977684986823136,\"ic_after_removing_volatility\":0.012207998986477649,\"ic_by_quarter_of_history\":[0.005893128947991183,0.02618933426156443,-0.012659006809976264,-0.0018419822243625655],\"quarters_with_the_same_sign\":2,\"forward_return_bps_by_fifth_low_to_high\":[8.396337349271178,-13.794651261619924,9.696295640529225,4.985058888145069,25.11253424958879],\"monotonic\":false,\"top_minus_bottom_fifth_bps\":16.716196900317613,\"round_trip_cost_bps\":11.999999999999998},{\"horizon_bars\":20,\"samples\":863,\"ic\":0.05372990673552841,\"t\":1.5788666526201192,\"ic_after_removing_volatility\":0.05660166552848377,\"ic_by_quarter_of_history\":[0.05442514509802675,0.12021225901619756,-0.018366010629804412,0.006390469430913279],\"quarters_with_the_same_sign\":3,\"forward_return_bps_by_fifth_low_to_high\":[26.2936277161363,-0.023220216912315943,-17.936646554722962,1.798732749453144,126.89367428110918],\"monotonic\":false,\"top_minus_bottom_fifth_bps\":100.60004656497289,\"round_trip_cost_bps\":11.999999999999998}]}],\"repaints\":[],\"status\":\"fail\",\"summary\":\"Strongest |t| is 1.6. Nothing here that chance does not explain, or the sign flips between parts of the history.\",\"reading\":\"IC is measured in-sample and before costs. A single-market IC of a few hundredths is what real signals look like; a large one usually means a leak. Compare the top-minus-bottom gap with the round-trip cost before building anything.\"}",
+     "isError": false
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "text": "",
+   "calls": [
+    {
+     "id": "call_022",
+     "name": "simulate_account",
+     "input": {
+      "balance": "100000",
+      "risk_pct": "1",
+      "max_drawdown_pct": "10",
+      "drawdown_kind": "static",
+      "daily_loss_pct": "5"
+     }
+    }
+   ],
+   "raw": {
+    "provider": "custom",
+    "model": "mock-model",
+    "content": null
+   }
+  },
+  {
+   "role": "tool",
+   "results": [
+    {
+     "id": "call_022",
+     "name": "simulate_account",
+     "content": "{\"rules\":{\"balance\":100000,\"riskPct\":1,\"sizing\":\"compound\",\"maxDdPct\":10,\"ddKind\":\"static\",\"dailyPct\":5,\"targetPct\":0,\"cautious\":true},\"in_plain_words\":[\"Starting with $100,000 and risking 1% of the current balance on each trade, the account ended at $265,079 (+165.1%) after 149 trades. Its worst drop from a peak was 10.7%, and it never fell to the $90,000 floor that a 10% limit sets.\",\"History happened once. Replaying the same trades in 1,500 other orders, with half of the average edge removed: 54% of them broke the drawdown limit. The middle outcome was $89,930, a poor one $88,874, and one path in twenty dropped 30% or more from a peak.\",\"Position size: 0.1% a trade is the largest tested risk that keeps the chance of breaking the limit under 5%, which is less than the 1% chosen here. The mathematical ceiling (full Kelly) is about 3.8%; nobody sensible trades more than half of it.\"],\"final_balance\":265079,\"return_pct\":165.1,\"max_drawdown_pct\":10.7,\"ended\":\"ran to the end\",\"chance_of_breaking_limit\":0.54,\"chance_of_reaching_target\":null,\"risk_table\":[{\"risk_pct\":0.1,\"breach_chance\":0,\"median_return_pct\":4},{\"risk_pct\":0.25,\"breach_chance\":0.05,\"median_return_pct\":11},{\"risk_pct\":0.5,\"breach_chance\":0.24,\"median_return_pct\":19},{\"risk_pct\":0.75,\"breach_chance\":0.41,\"median_return_pct\":14},{\"risk_pct\":1,\"breach_chance\":0.53,\"median_return_pct\":-10},{\"risk_pct\":1.5,\"breach_chance\":0.68,\"median_return_pct\":-10},{\"risk_pct\":2,\"breach_chance\":0.76,\"median_return_pct\":-11},{\"risk_pct\":3,\"breach_chance\":0.86,\"median_return_pct\":-12}],\"largest_safe_risk_pct\":0.1,\"caveat\":\"Uses closed-trade results; open-trade swings inside a day can be deeper. The other-orders test removes half the average edge.\"}",
+     "isError": false
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "text": "",
+   "calls": [
+    {
+     "id": "call_023",
+     "name": "inspect_trades",
+     "input": {
+      "filter": "losses",
+      "sort": "worst",
+      "limit": "40"
+     }
+    }
+   ],
+   "raw": {
+    "provider": "custom",
+    "model": "mock-model",
+    "content": null
+   }
+  },
+  {
+   "role": "tool",
+   "results": [
+    {
+     "id": "call_023",
+     "name": "inspect_trades",
+     "content": "{\"trades\":149,\"shown\":40,\"filter\":\"losses\",\"sort\":\"worst\",\"by_exit_reason\":{\"signal\":\"75 trades, 187.5R total, 57% wins\",\"stop\":\"70 trades, -75.1R total, 0% wins\",\"stop (entry bar)\":\"3 trades, -3.1R total, 0% wins\",\"end of data\":\"1 trades, 1R total, 100% wins\"},\"by_side\":{\"long\":\"76 trades, 95.3R total, 30% wins\",\"short\":\"73 trades, 15R total, 29% wins\"},\"bars_held\":{\"median\":47,\"longest\":370},\"longest_losing_streak\":10,\"best_tenth_of_trades_share_of_total\":1.44,\"while_open\":{\"winners_median_worst_point_r\":-0.29,\"losers_median_best_point_r\":0.71,\"winners_kept_share_of_their_best_point\":0.6,\"reading\":\"Losers that were well in profit first mean the exit gives too much back. Winners that went deep against you first mean the stop is doing real work and should not be tightened.\"},\"rows\":[{\"trade\":89,\"side\":\"long\",\"entered\":\"2022-10-25 00:00\",\"exited\":\"2022-11-08 16:00\",\"entry\":19330.6,\"exit\":18974.9875,\"r\":-1.3,\"cost_r\":0.304,\"bars\":88,\"reason\":\"stop\",\"best_open_r\":6.05,\"worst_open_r\":-6.08},{\"trade\":94,\"side\":\"short\",\"entered\":\"2023-02-27 00:00\",\"exited\":\"2023-03-13 12:00\",\"entry\":23554.85,\"exit\":24278.3587,\"r\":-1.18,\"cost_r\":0.181,\"bars\":87,\"reason\":\"stop\",\"best_open_r\":5.54,\"worst_open_r\":-1.31},{\"trade\":144,\"side\":\"long\",\"entered\":\"2025-10-02 00:00\",\"exited\":\"2025-10-10 20:00\",\"entry\":118594.99,\"exit\":115890.2337,\"r\":-1.17,\"cost_r\":0.169,\"bars\":53,\"reason\":\"stop\",\"best_open_r\":2.81,\"worst_open_r\":-6.14},{\"trade\":105,\"side\":\"short\",\"entered\":\"2023-09-03 00:00\",\"exited\":\"2023-09-14 12:00\",\"entry\":25869.52,\"exit\":26588.44,\"r\":-1.17,\"cost_r\":0.167,\"bars\":69,\"reason\":\"stop\",\"best_open_r\":1.35,\"worst_open_r\":-1.29},{\"trade\":92,\"side\":\"short\",\"entered\":\"2023-02-07 12:00\",\"exited\":\"2023-02-15 20:00\",\"entry\":22977.24,\"exit\":23513.1875,\"r\":-1.16,\"cost_r\":0.159,\"bars\":50,\"reason\":\"stop\",\"best_open_r\":3.03,\"worst_open_r\":-2.62},{\"trade\":50,\"side\":\"short\",\"entered\":\"2020-07-16 20:00\",\"exited\":\"2020-07-21 04:00\",\"entry\":9126.13,\"exit\":9292.4975,\"r\":-1.14,\"cost_r\":0.137,\"bars\":26,\"reason\":\"stop\",\"best_open_r\":0.22,\"worst_open_r\":-1.36},{\"trade\":138,\"side\":\"short\",\"entered\":\"2025-06-17 20:00\",\"exited\":\"2025-06-25 12:00\",\"entry\":104686.12,\"exit\":107574.7962,\"r\":-1.13,\"cost_r\":0.127,\"bars\":46,\"reason\":\"stop\",\"best_open_r\":2.25,\"worst_open_r\":-1.19},{\"trade\":142,\"side\":\"short\",\"entered\":\"2025-08-19 04:00\",\"exited\":\"2025-08-22 12:00\",\"entry\":114810.01,\"exit\":116956.845,\"r\":-1.12,\"cost_r\":0.118,\"bars\":20,\"reason\":\"stop\",\"best_open_r\":1.46,\"worst_open_r\":-1.16},{\"trade\":73,\"side\":\"long\",\"entered\":\"2021-11-08 00:00\",\"exited\":\"2021-11-16 00:00\",\"entry\":63273.58,\"exit\":61231.0075,\"r\":-1.11,\"cost_r\":0.112,\"bars\":48,\"reason\":\"stop\",\"best_open_r\":2.8,\"worst_open_r\":-1.4},{\"trade\":47,\"side\":\"short\",\"entered\":\"2020-06-13 04:00\",\"exited\":\"2020-06-22 20:00\",\"entry\":9408.54,\"exit\":9766.9163,\"r\":-1.11,\"cost_r\":0.108,\"bars\":58,\"reason\":\"stop\",\"best_open_r\":1.39,\"worst_open_r\":-1.04},{\"trade\":34,\"side\":\"short\",\"entered\":\"2019-12-11 20:00\",\"exited\":\"2019-12-18 20:00\",\"entry\":7200.69,\"exit\":7427.5062,\"r\":-1.1,\"cost_r\":0.105,\"bars\":42,\"reason\":\"stop\",\"best_open_r\":3.38,\"worst_open_r\":-1.06},{\"trade\":22,\"side\":\"short\",\"entered\":\"2019-03-03 04:00\",\"exited\":\"2019-03-08 04:00\",\"entry\":3824.8,\"exit\":3925.72,\"r\":-1.1,\"cost_r\":0.102,\"bars\":30,\"reason\":\"stop\",\"best_open_r\":1.53,\"worst_open_r\":-1.04},{\"trade\":16,\"side\":\"long\",\"entered\":\"2018-11-07 12:00\",\"exited\":\"2018-11-09 08:00\",\"entry\":6577.63,\"exit\":6462.5675,\"r\":-1.1,\"cost_r\":0.1,\"bars\":11,\"reason\":\"stop\",\"best_open_r\":0.14,\"worst_open_r\":-1.43},{\"trade\":70,\"side\":\"short\",\"entered\":\"2021-09-20 08:00\",\"exited\":\"2021-10-01 08:00\",\"entry\":44830.01,\"exit\":46848.185,\"r\":-1.1,\"cost_r\":0.1,\"bars\":66,\"reason\":\"stop\",\"best_open_r\":2.59,\"worst_open_r\":-1.47},{\"trade\":135,\"side\":\"long\",\"entered\":\"2025-06-10 04:00\",\"exited\":\"2025-06-12 04:00\",\"entry\":109568.03,\"exit\":107514.72,\"r\":-1.1,\"cost_r\":0.096,\"bars\":12,\"reason\":\"stop\",\"best_open_r\":0.41,\"worst_open_r\":-1.09},{\"trade\":127,\"side\":\"long\",\"entered\":\"2025-01-04 08:00\",\"exited\":\"2025-01-08 04:00\",\"entry\":98271.87,\"exit\":95829.4537,\"r\":-1.09,\"cost_r\":0.095,\"bars\":23,\"reason\":\"stop\",\"best_open_r\":1.82,\"worst_open_r\":-1.24},{\"trade\":11,\"side\":\"short\",\"entered\":\"2018-09-07 12:00\",\"exited\":\"2018-09-21 08:00\",\"entry\":6367,\"exit\":6732.56,\"r\":-1.09,\"cost_r\":0.093,\"bars\":83,\"reason\":\"stop\",\"best_open_r\":0.7,\"worst_open_r\":-1.1},{\"trade\":88,\"side\":\"short\",\"entered\":\"2022-10-10 16:00\",\"exited\":\"2022-10-14 00:00\",\"entry\":19269.02,\"exit\":19725.22,\"r\":-1.09,\"cost_r\":0.093,\"bars\":20,\"reason\":\"stop\",\"best_open_r\":2.37,\"worst_open_r\":-1.5},{\"trade\":140,\"side\":\"long\",\"entered\":\"2025-07-29 08:00\",\"exited\":\"2025-07-29 16:00\",\"entry\":118882.37,\"exit\":117056.855,\"r\":-1.08,\"cost_r\":0.085,\"bars\":2,\"reason\":\"stop\",\"best_open_r\":0.11,\"worst_open_r\":-1.06},{\"trade\":76,\"side\":\"short\",\"entered\":\"2022-02-19 08:00\",\"exited\":\"2022-02-28 20:00\",\"entry\":40263.7,\"exit\":42246,\"r\":-1.08,\"cost_r\":0.082,\"bars\":57,\"reason\":\"stop\",\"best_open_r\":3,\"worst_open_r\":-2},{\"trade\":120,\"side\":\"long\",\"entered\":\"2024-06-04 20:00\",\"exited\":\"2024-06-07 16:00\",\"entry\":70423.61,\"exit\":68581.0812,\"r\":-1.08,\"cost_r\":0.078,\"bars\":17,\"reason\":\"stop\",\"best_open_r\":0.85,\"worst_open_r\":-1.09},{\"trade\":14,\"side\":\"short\",\"entered\":\"2018-10-11 20:00\",\"exited\":\"2018-10-15 04:00\",\"entry\":6302.61,\"exit\":6479.92,\"r\":-1.08,\"cost_r\":0.078,\"bars\":20,\"reason\":\"stop\",\"best_open_r\":0.55,\"worst_open_r\":-7.77},{\"trade\":62,\"side\":\"long\",\"entered\":\"2021-03-30 16:00\",\"exited\":\"2021-04-07 12:00\",\"entry\":58526.43,\"exit\":55689.5512,\"r\":-1.07,\"cost_r\":0.073,\"bars\":47,\"reason\":\"stop\",\"best_open_r\":0.59,\"worst_open_r\":-1.03},{\"trade\":116,\"side\":\"long\",\"entered\":\"2024-04-07 16:00\",\"exited\":\"2024-04-12 16:00\",\"entry\":69543.73,\"exit\":66962.5762,\"r\":-1.07,\"cost_r\":0.073,\"bars\":30,\"reason\":\"stop\",\"best_open_r\":1.26,\"worst_open_r\":-1.73},{\"trade\":109,\"side\":\"long\",\"entered\":\"2023-12-21 12:00\",\"exited\":\"2023-12-26 08:00\",\"entry\":43931.6,\"exit\":42327.2,\"r\":-1.07,\"cost_r\":0.073,\"bars\":29,\"reason\":\"stop\",\"best_open_r\":0.29,\"worst_open_r\":-1.11},{\"trade\":31,\"side\":\"short\",\"entered\":\"2019-10-16 20:00\",\"exited\":\"2019-10-20 16:00\",\"entry\":7958.16,\"exit\":8215.985,\"r\":-1.07,\"cost_r\":0.073,\"bars\":23,\"reason\":\"stop\",\"best_open_r\":0.55,\"worst_open_r\":-1.09},{\"trade\":110,\"side\":\"short\",\"entered\":\"2023-12-29 08:00\",\"exited\":\"2024-01-01 20:00\",\"entry\":42273.35,\"exit\":43671.7962,\"r\":-1.07,\"cost_r\":0.068,\"bars\":21,\"reason\":\"stop\",\"best_open_r\":0.7,\"worst_open_r\":-1.37},{\"trade\":29,\"side\":\"long\",\"entered\":\"2019-09-04 12:00\",\"exited\":\"2019-09-09 04:00\",\"entry\":10520.96,\"exit\":10112.0938,\"r\":-1.07,\"cost_r\":0.067,\"bars\":28,\"reason\":\"stop\",\"best_open_r\":0.94,\"worst_open_r\":-1.05},{\"trade\":114,\"side\":\"long\",\"entered\":\"2024-03-27 08:00\",\"exited\":\"2024-04-02 00:00\",\"entry\":69726,\"exit\":66670.3025,\"r\":-1.07,\"cost_r\":0.066,\"bars\":34,\"reason\":\"stop\",\"best_open_r\":0.67,\"worst_open_r\":-1.22},{\"trade\":121,\"side\":\"short\",\"entered\":\"2024-06-11 20:00\",\"exited\":\"2024-06-12 12:00\",\"entry\":67407.02,\"exit\":68913.3613,\"r\":-1.06,\"cost_r\":0.063,\"bars\":4,\"reason\":\"stop\",\"best_open_r\":0.33,\"worst_open_r\":-1.72},{\"trade\":119,\"side\":\"short\",\"entered\":\"2024-06-01 00:00\",\"exited\":\"2024-06-03 12:00\",\"entry\":67540.01,\"exit\":69666.9037,\"r\":-1.06,\"cost_r\":0.062,\"bars\":15,\"reason\":\"stop\",\"best_open_r\":0.13,\"worst_open_r\":-1.29},{\"trade\":128,\"side\":\"short\",\"entered\":\"2025-01-10 04:00\",\"exited\":\"2025-01-15 12:00\",\"entry\":93696.13,\"exit\":97938.2088,\"r\":-1.06,\"cost_r\":0.062,\"bars\":32,\"reason\":\"stop\",\"best_open_r\":1.05,\"worst_open_r\":-1.44},{\"trade\":136,\"side\":\"short\",\"entered\":\"2025-06-15 08:00\",\"exited\":\"2025-06-16 16:00\",\"entry\":105428,\"exit\":108178.8775,\"r\":-1.06,\"cost_r\":0.061,\"bars\":8,\"reason\":\"stop\",\"best_open_r\":0.34,\"worst_open_r\":-1.26},{\"trade\":100,\"side\":\"short\",\"entered\":\"2023-06-05 20:00\",\"exited\":\"2023-06-06 16:00\",\"entry\":25630,\"exit\":26258.3138,\"r\":-1.06,\"cost_r\":0.059,\"bars\":5,\"reason\":\"stop\",\"best_open_r\":0.44,\"worst_open_r\":-2.53},{\"trade\":20,\"side\":\"long\",\"entered\":\"2019-01-07 04:00\",\"exited\":\"2019-01-10 04:00\",\"entry\":3991.69,\"exit\":3844.7925,\"r\":-1.06,\"cost_r\":0.057,\"bars\":18,\"reason\":\"stop\",\"best_open_r\":0.53,\"worst_open_r\":-1.77},{\"trade\":102,\"side\":\"long\",\"entered\":\"2023-07-13 16:00\",\"exited\":\"2023-07-14 16:00\",\"entry\":30917.48,\"exit\":30100.4338,\"r\":-1.06,\"cost_r\":0.057,\"bars\":6,\"reason\":\"stop\",\"best_open_r\":1.09,\"worst_open_r\":-1.25},{\"trade\":24,\"side\":\"short\",\"entered\":\"2019-06-05 12:00\",\"exited\":\"2019-06-14 12:00\",\"entry\":7790.75,\"exit\":8328.3375,\"r\":-1.06,\"cost_r\":0.057,\"bars\":54,\"reason\":\"stop\",\"best_open_r\":0.64,\"worst_open_r\":-1.24},{\"trade\":137,\"side\":\"long\",\"entered\":\"2025-06-17 04:00\",\"exited\":\"2025-06-17 12:00\",\"entry\":107590.41,\"exit\":105092.71,\"r\":-1.06,\"cost_r\":0.056,\"bars\":2,\"reason\":\"stop\",\"best_open_r\":0.05,\"worst_open_r\":-1.39},{\"trade\":48,\"side\":\"long\",\"entered\":\"2020-06-24 04:00\",\"exited\":\"2020-06-24 08:00\",\"entry\":9651.23,\"exit\":9435.6125,\"r\":-1.06,\"cost_r\":0.056,\"bars\":1,\"reason\":\"stop\",\"best_open_r\":0.09,\"worst_open_r\":-1.57},{\"trade\":8,\"side\":\"short\",\"entered\":\"2018-07-12 20:00\",\"exited\":\"2018-07-16 08:00\",\"entry\":6173.98,\"exit\":6423.6137,\"r\":-1.06,\"cost_r\":0.056,\"bars\":21,\"reason\":\"stop\",\"best_open_r\":0.42,\"worst_open_r\":-1.99}]}",
+     "isError": false
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "text": "",
+   "calls": [
+    {
+     "id": "call_024",
+     "name": "sweep_parameter",
+     "input": {
+      "name": "no_such_parameter",
+      "values": "1,2,3"
+     }
+    },
+    {
+     "id": "call_025",
+     "name": "show_on_chart",
+     "input": {
+      "trade": "99999"
+     }
+    }
+   ],
+   "raw": {
+    "provider": "custom",
+    "model": "mock-model",
+    "content": null
+   }
+  },
+  {
+   "role": "tool",
+   "results": [
+    {
+     "id": "call_024",
+     "name": "sweep_parameter",
+     "content": "{\"parameter\":\"no_such_parameter\",\"rows\":[{\"value\":1,\"trades\":0,\"expectancy_r\":0,\"sharpe\":0,\"total_r\":0,\"error\":\"StrategyError: Unknown parameter 'no_such_parameter'. This strategy has: fast, slow, atr_n, stop_mult.\"},{\"value\":2,\"trades\":0,\"expectancy_r\":0,\"sharpe\":0,\"total_r\":0,\"error\":\"StrategyError: Unknown parameter 'no_such_parameter'. This strategy has: fast, slow, atr_n, stop_mult.\"},{\"value\":3,\"trades\":0,\"expectancy_r\":0,\"sharpe\":0,\"total_r\":0,\"error\":\"StrategyError: Unknown parameter 'no_such_parameter'. This strategy has: fast, slow, atr_n, stop_mult.\"}],\"configurations_counted_on_market\":38,\"reading\":\"A flat stretch of similar results is a plateau. A single tall value between poor neighbours is noise. Prefer the middle of a plateau to the best point.\"}",
+     "isError": false
+    },
+    {
+     "id": "call_025",
+     "name": "show_on_chart",
+     "content": "Error: There is no trade 99999. The open run has 149 trades, numbered from 1.",
+     "isError": true
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "text": "",
+   "calls": [
+    {
+     "id": "call_026",
+     "name": "open_report",
+     "input": {}
+    }
+   ],
+   "raw": {
+    "provider": "custom",
+    "model": "mock-model",
+    "content": null
+   }
+  },
+  {
+   "role": "tool",
+   "results": [
+    {
+     "id": "call_026",
+     "name": "open_report",
+     "content": "The report is open in front of the person. They can download it as a single HTML file.",
+     "isError": false
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "text": "Recorded reply: the diagnosis is done.",
+   "calls": [],
+   "raw": {
+    "provider": "custom",
+    "model": "mock-model",
+    "content": null
+   }
+  }
+ ],
+ "requests": [
+  {
+   "len": 71537,
+   "sha": "fd681a6a38f12408535193e9"
+  },
+  {
+   "len": 73584,
+   "sha": "d8e6ccbad15095bbcc91ab7e"
+  },
+  {
+   "len": 75557,
+   "sha": "72492a6759fc41521b8ff255"
+  },
+  {
+   "len": 77819,
+   "sha": "479db06f16d8fdc2315eccc4"
+  },
+  {
+   "len": 80490,
+   "sha": "f723fe73b718d7bcf010a2f3"
+  },
+  {
+   "len": 81777,
+   "sha": "a7731e0ef2c9520fd031a44a"
+  },
+  {
+   "len": 84067,
+   "sha": "7fe806f03e8b88ca2c860d3e"
+  },
+  {
+   "len": 85812,
+   "sha": "273d749535a0618f85f13f26"
+  },
+  {
+   "len": 87845,
+   "sha": "19e9cc3df21b7d953be39b68"
+  },
+  {
+   "len": 89287,
+   "sha": "91222625f608c668b01d018c"
+  },
+  {
+   "len": 91712,
+   "sha": "cf93d859453feb7cbecd2b13"
+  },
+  {
+   "len": 93850,
+   "sha": "69b88c2e70153dc4b9597a15"
+  },
+  {
+   "len": 104602,
+   "sha": "3fc9f8011171db0f42cad87a"
+  },
+  {
+   "len": 105916,
+   "sha": "f3dc78d22f3c867b09a7a5f3"
+  },
+  {
+   "len": 106195,
+   "sha": "9266c927ce85eab40664c736"
+  }
+ ]
+}

@@ -359,7 +359,8 @@ const quick = (p: ProviderId, models: Model[]) => models.find((m) => /haiku|flas
 const mask = (k: string) => (k.length > 8 ? `${k.slice(0, 4)}…${k.slice(-3)}` : "saved");
 
 function AiTab() {
-  const { conn, fast, agentBusy } = useLab();
+  const { conn, fast, agentBusy, settings } = useLab();
+  const saving = settings.lean !== false, short = settings.short !== false;
   const [tick, setTick] = useState(0);
   const saved = useMemo(() => readKeys(), [tick]); // eslint-disable-line react-hooks/exhaustive-deps
   const [lists, setLists] = useState<Partial<Record<ProviderId, Model[]>>>({});
@@ -428,6 +429,23 @@ function AiTab() {
       <div className="grid gap-3 sm:grid-cols-2">
         {role("Main AI", "Does the thinking: turns your words into rules, writes the code, judges the results. Use the most capable model you have.", conn, (p, m) => p && setMain(p, m), false)}
         {role("Fast AI", "Does the reading: skims research sources and answers quick questions (the Fast button in the chat). A small, cheap model here saves time and money.", fast, setFast, true)}
+      </div>
+      <div className="rounded-lg border border-border p-3">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          <p className="text-[13px] font-medium text-fg">Token saving</p>
+          <div role="radiogroup" aria-label="Token saving" className="ml-auto flex gap-1.5">
+            {[true, false].map((on) => (
+              <button type="button" role="radio" aria-checked={saving === on} key={String(on)} onClick={() => lab.saveSettings({ lean: on })}
+                className={`cursor-pointer rounded-md border px-2.5 py-1 text-xs transition ${saving === on ? "border-accent! bg-accent-soft font-medium text-accent" : "border-border text-fg-soft hover:border-border-strong!"}`}>{on ? "On (default)" : "Off"}</button>
+            ))}
+          </div>
+        </div>
+        <p className="mt-1 text-xs leading-5 text-muted">Sends the AI a shorter manual and compact test results, and asks the provider to reuse what it has already read, so each step uses fewer tokens. The lab keeps every result in full. It applies to new conversations.</p>
+        <label className={`mt-2 flex items-start gap-2 text-xs leading-5 ${saving ? "cursor-pointer text-fg-soft" : "text-muted"}`}>
+          <input type="checkbox" className="mt-1 cursor-pointer accent-[var(--accent)] disabled:cursor-default" checked={saving && short} disabled={!saving} onChange={(e) => lab.saveSettings({ short: e.target.checked })} />
+          <span>Short answers: the verdict, the numbers that decide it, and what was not checked. Warnings and failed tests are always kept.</span>
+        </label>
+        <p className="mt-1.5 text-[11px] leading-4 text-muted">The chat shows a running count of tokens sent and received.</p>
       </div>
       {state.error && <p role="alert" className="text-danger">{state.error}</p>}
       <div>
