@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { STOCK_IDEAS, STOCK_TFS, SYMBOLS, TIMEFRAMES } from "@/lib/playground/data";
 import { cleanRules, RULE_FIELDS } from "@/lib/playground/gauntlet";
-import { COSTS, lab, PANELS, useLab, type PanelId, type Slot } from "@/lib/playground/lab";
+import { COSTS, lab, PANELS, PINNED, useLab, type PanelId, type Slot } from "@/lib/playground/lab";
 import { TEMPLATES } from "@/lib/playground/templates";
 import { fmt } from "@/lib/playground/util";
 import { Agent } from "./Agent";
@@ -78,8 +78,8 @@ function Group({ slot, dragging, setDragging }: { slot: Slot; dragging: PanelId 
               onClick={() => lab.reveal(id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); lab.reveal(id); } }}
               className={`group flex shrink-0 cursor-pointer select-none items-center gap-1.5 border-b-2 pl-3 pr-1.5 text-xs transition ${active === id ? "border-accent! font-medium text-fg" : "border-transparent! text-muted hover:text-fg"} ${dragging === id ? "opacity-40" : ""}`}>
               {PANELS[id].title}
-              <button aria-label={`Close ${PANELS[id].title}`} title="Close. Reopen it from Panels." onClick={(e) => { e.stopPropagation(); lab.closePanel(id); }}
-                className="grid h-4 w-4 place-items-center rounded text-[10px] text-muted opacity-0 transition hover:bg-surface-2 hover:text-fg focus-visible:opacity-100 group-hover:opacity-100">✕</button>
+              {!PINNED.includes(id) && <button aria-label={`Close ${PANELS[id].title}`} title="Close. Reopen it from Panels." onClick={(e) => { e.stopPropagation(); lab.closePanel(id); }}
+                className="grid h-4 w-4 place-items-center rounded text-[10px] text-muted opacity-0 transition hover:bg-surface-2 hover:text-fg focus-visible:opacity-100 group-hover:opacity-100">✕</button>}
             </div>
           ))}
         </div>
@@ -236,7 +236,7 @@ function PanelsMenu() {
           {(Object.keys(PANELS) as PanelId[]).map((id) => {
             const on = lab.slotOf(id) !== null;
             return (
-              <button key={id} role="menuitemcheckbox" aria-checked={on} onClick={() => (on ? lab.closePanel(id) : lab.reveal(id))} className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-fg-soft hover:bg-surface-2">
+              <button key={id} role="menuitemcheckbox" aria-checked={on} onClick={() => (on ? lab.closePanel(id) : lab.reveal(id))} disabled={on && PINNED.includes(id)} title={PINNED.includes(id) ? "Always shown" : undefined} className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-fg-soft hover:bg-surface-2 disabled:cursor-default">
                 <span className={`w-3 font-mono ${on ? "text-accent" : "text-transparent"}`}>✓</span>{PANELS[id].title}
               </button>
             );

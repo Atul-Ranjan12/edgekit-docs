@@ -60,6 +60,7 @@ export const PANELS: Record<PanelId, { title: string; home: Slot }> = {
   indicators: { title: "Indicators", home: "c" }, mission: { title: "Research plan", home: "c" },
 };
 const LAYOUT = "playground-layout-v3", KNOWN = "playground-panels-known";
+export const PINNED: PanelId[] = ["chart", "chat"];
 const FIRST: PanelId[] = ["chart", "chat", "code", "results", "trades", "gauntlet", "montecarlo", "params", "plan", "compare", "notebook"];
 export const defaultLayout = (): Layout => ({
   slots: { a: ["chart"], b: ["results", "trades", "flow", "plan", "simulate", "book", "compare", "gauntlet", "montecarlo", "params", "notebook", "memory", "log"], c: ["chat", "research", "code", "indicators", "mission"], d: [] },
@@ -77,6 +78,8 @@ function readLayout(): Layout {
     try { known = JSON.parse(localStorage.getItem(KNOWN) ?? "") as string[]; } catch { /* first visit since they were added */ }
     for (const p of Object.keys(PANELS) as PanelId[]) if (!known.includes(p) && !seen.has(p)) { l.slots[PANELS[p].home].push(p); l.active[PANELS[p].home] ??= p; }
     localStorage.setItem(KNOWN, JSON.stringify(Object.keys(PANELS)));
+    // the chart and the chat are the product: a layout saved without them gets them back
+    for (const p of PINNED) if (!l.slots.a.concat(l.slots.b, l.slots.c, l.slots.d).includes(p)) { l.slots[PANELS[p].home].unshift(p); l.active[PANELS[p].home] = p; }
     return { ...l, max: null };
   } catch { try { localStorage.setItem(KNOWN, JSON.stringify(Object.keys(PANELS))); } catch { /* private mode */ } return defaultLayout(); }
 }
@@ -537,7 +540,7 @@ export class Lab {
 
   closePanel(id: PanelId) {
     const l = this.state.layout, s = this.slotOf(id);
-    if (!s) return;
+    if (!s || PINNED.includes(id)) return;
     const rest = l.slots[s].filter((p) => p !== id);
     this.setLayout({ slots: { ...l.slots, [s]: rest }, active: { ...l.active, [s]: l.active[s] === id ? rest[0] ?? null : l.active[s] }, max: l.max === s && !rest.length ? null : l.max });
   }
