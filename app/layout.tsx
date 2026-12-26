@@ -10,7 +10,7 @@ const DESC =
   "Describe your trading strategy in plain words. edgekit turns it into exact rules, replays it on years of real prices, tests whether it is skill or luck, and gives you a plan. Free, open source, in your browser.";
 // Deployed site URL — used to make the OpenGraph/Twitter image an absolute URL so
 // LinkedIn/X can fetch it. Defaults to the live domain; override via NEXT_PUBLIC_SITE_URL.
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://edgekit-docs.vercel.app";
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.edgekit.pro";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),

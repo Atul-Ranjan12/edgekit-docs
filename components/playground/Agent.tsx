@@ -8,6 +8,7 @@ import { equitySvg } from "@/lib/playground/plots";
 import type { Gate, Run, Turn } from "@/lib/playground/types";
 import { errText, fmt } from "@/lib/playground/util";
 import { CodeBlock, Diff, Prose } from "./Code";
+import { SkillsDialog } from "./Skills";
 
 const field = "w-full rounded-md border border-border bg-bg px-2.5 py-2 text-xs text-fg outline-none focus:border-accent!";
 const chip = "rounded-md border border-border px-2 py-1 font-mono text-[11px] text-fg-soft transition hover:border-border-strong! hover:text-fg disabled:opacity-40";
@@ -116,7 +117,7 @@ function Protocol() {
 
 function Conversation() {
   const { chat, chats, live, liveCode, agentBusy, agentError, conn, models, busy, gates, run, dev, fast, fastModels, researching, ask } = useLab();
-  const [text, setText] = useState(""), [quick, setQuick] = useState(false);
+  const [text, setText] = useState(""), [quick, setQuick] = useState(false), [skillsOpen, setSkillsOpen] = useState(false);
   const useFast = quick && !!fast;
   useEffect(() => { if (fast && !fastModels.length) listModels(fast).then((m) => lab.set({ fastModels: m }), () => {}); }, [fast, fastModels.length]);
   const end = useRef<HTMLDivElement>(null);
@@ -158,8 +159,10 @@ function Conversation() {
           {!models.some((m) => m.id === conn!.model) && <option value={conn!.model}>{conn!.model}</option>}
           {models.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
         </select>
+        <button onClick={() => setSkillsOpen(true)} title="The procedures the assistant can load, the voice it writes in, and the research pinned to its context" className="shrink-0 text-muted hover:text-fg">Skills</button>
         <button onClick={() => lab.set({ hub: "ai" })} disabled={agentBusy} title="Add more AIs, pick a fast helper model, manage keys and privacy" className="shrink-0 text-muted hover:text-fg disabled:opacity-40">AI &amp; keys</button>
       </div>
+      {skillsOpen && <SkillsDialog onClose={() => setSkillsOpen(false)} />}
       <Protocol />
       <div ref={box} onScroll={() => { const b = box.current!; stick.current = b.scrollHeight - b.scrollTop - b.clientHeight < 80; }} className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-5" aria-live="polite">
         {!chat.turns.length && (
@@ -258,6 +261,7 @@ const DOING: Record<string, string> = {
   write_strategy: "Writing strategy.py", edit_strategy: "Editing strategy.py", run_backtest: "Running the backtest", run_gauntlet: "Running the gauntlet", conclude: "Writing the verdict",
   write_indicator: "Writing the indicator", walk_forward: "Walking the parameter forward", plan_experiments: "Planning the experiments", record_experiment: "Recording the result", finish_mission: "Closing the mission", sweep_parameter: "Sweeping the parameter", monte_carlo: "Reshuffling the trades",
   inspect_trades: "Reading the trades", show_on_chart: "Moving the chart", replay: "Starting the replay", open_report: "Opening the report",
+  use_skill: "Loading a skill", save_skill: "Saving a skill", edge_confidence: "Putting error bars on it", breakeven_cost: "Finding the break-even cost", stress_test: "Stressing the fills", overfit_check: "Measuring overfitting", parameter_ensemble: "Trading every setting together", optimise_book: "Weighing the legs", volatility_target: "Sizing by volatility", study_signal: "Studying the signal",
 };
 const DID: Record<string, string> = {
   set_costs: "Set costs", set_dates: "Set dates", set_account: "Set account", ask_user: "Asked you",
@@ -266,6 +270,7 @@ const DID: Record<string, string> = {
   inspect_trades: "Read trades", show_on_chart: "Chart", replay: "Replay", open_report: "Report", sweep_parameter: "Parameter sweep", monte_carlo: "Monte Carlo",
   research: "Research", find_sources: "Find sources", read_page: "Read page", remember: "Remembered", forget_memory: "Forgot", simulate_account: "Account simulation", book_report: "Book report",
   write_indicator: "Indicator", walk_forward: "Walk-forward", plan_experiments: "Research plan", record_experiment: "Experiment", finish_mission: "Mission closed",
+  use_skill: "Skill", save_skill: "Saved skill", edge_confidence: "Confidence", breakeven_cost: "Break-even cost", stress_test: "Stress test", overfit_check: "Overfitting check", parameter_ensemble: "Parameter ensemble", optimise_book: "Book weights", volatility_target: "Volatility target", study_signal: "Signal study",
 };
 
 /** One tool call, the way a terminal agent prints it: a status dot, a verb, a short argument, then the body. */
@@ -414,6 +419,18 @@ function Call({ name, input, result, failed, runId }: { name: string; input: Rec
       return <Step name={title} arg={s("reason")}>{result && <p className="text-[12.5px] leading-5 text-fg-soft">{result.split(". Every test")[0].split(". Earlier")[0].replace(/\.+$/, "")}.</p>}</Step>;
     case "ask_user":
       return <Step name={title} arg={s("question")}>{result && <p className="text-[12.5px] leading-5 text-fg-soft">{result.replace(/^The person answered: /, "You chose: ")}</p>}</Step>;
+    case "use_skill": case "save_skill":
+      return <Step name={title} arg={s("skill") || s("name")}>{result && <details><summary className="cursor-pointer list-none font-mono text-[11px] text-muted hover:text-fg">Show the steps</summary><pre className="mt-1.5 max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-md bg-code-bg p-2.5 font-sans text-[11.5px] leading-5 text-fg-soft">{name === "save_skill" ? s("steps") : result}</pre></details>}</Step>;
+    case "edge_confidence": case "breakeven_cost": case "stress_test": case "overfit_check": case "parameter_ensemble": case "optimise_book": case "volatility_target": case "study_signal": {
+      const j = (parse(result) ?? {}) as { status?: string; summary?: string };
+      const [mark, tone] = MARK[j.status ?? ""] ?? ["·", "text-muted"];
+      return (
+        <Step name={title} arg={s("grid") || s("of")}>
+          {j.summary && <p className="text-[12.5px] leading-5 text-fg-soft"><span className={`mr-1.5 font-mono ${tone}`}>{mark}</span>{j.summary}</p>}
+          {result && <details className="mt-1"><summary className="cursor-pointer list-none font-mono text-[11px] text-muted hover:text-fg">Show the numbers</summary><pre className="mt-1.5 max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-md bg-code-bg p-2.5 font-mono text-[11px] leading-5 text-fg-soft">{pretty(result)}</pre></details>}
+        </Step>
+      );
+    }
     default:
       return (
         <Step name={title} arg={name === "inspect_trades" ? [s("filter"), s("sort")].filter(Boolean).join(", ") : ""}>

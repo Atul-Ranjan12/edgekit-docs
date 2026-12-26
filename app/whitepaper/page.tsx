@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Tour } from "@/components/home/Tour";
 import { A, Callout, H2, Li, P, Strong, Table, Ul } from "@/components/prose";
 
 const PDF = "/papers/edgekit-gauntlet.pdf";
@@ -17,6 +18,7 @@ function Fig({ src, n, alt, children, wide }: { src: string; n: number; alt: str
     </figure>
   );
 }
+const F = ({ children }: { children: React.ReactNode }) => <span className="my-3 block overflow-x-auto rounded-md bg-surface px-4 py-2.5 text-center font-mono text-[13px] leading-6 text-fg">{children}</span>;
 const Ref = ({ n }: { n: string }) => <a href="#references" className="align-baseline text-[0.85em] text-accent hover:underline">[{n}]</a>;
 
 export default function Page() {
@@ -195,6 +197,7 @@ export default function Page() {
         </Ul>
 
         <H2>The playground</H2>
+        <Tour />
         <P>The gauntlet is part of edgekit, an open-source Python library (Apache-2.0), and of the <A href="/playground">edgekit playground</A>, a free strategy lab that runs entirely in the browser.</P>
         <Fig src="playground.png" n={8} alt="The edgekit playground: chart with trades, the gauntlet panel, and the assistant." wide>The playground. A strategy is traded on the chart, and the gauntlet reports each test in plain words. The strategy can be written by hand or described in ordinary language to an AI model of your choice.</Fig>
         <Ul>
@@ -208,7 +211,7 @@ export default function Page() {
         </Ul>
 
         <H2>From one test to a research process</H2>
-        <P>A verdict on one strategy is the end of a process, and most of the damage is done earlier: in what gets tried, how often, and what is kept. The playground applies the same rules to the steps around the gauntlet. Each of the four tools below is small. What they share is that none of them can make a result look better than it is.</P>
+        <P>A verdict on one strategy is the end of a process, and most of the damage is done earlier: in what gets tried, how often, and what is kept. The playground applies the same rules to the steps around the gauntlet. Each of the four tools below is small, and the section after this one adds a bench of statistical tools. What they share is that none of them can make a result look better than it is.</P>
 
         <P><Strong>Indicators that are checked before they are believed.</Strong> An indicator is a function of the price bars that returns one line or several. Written by hand or by the assistant, it is drawn on the chart at once: lines near the price on the price, others in their own pane. Two checks run before anyone reads it.</P>
         <Ul>
@@ -239,6 +242,65 @@ export default function Page() {
 
         <P><Strong>A report for the whole book.</Strong> Several strategies and markets can be combined on one account. The book report shows the combined balance, the worst drop with open positions included, each year and month, how the legs move together week by week, each leg on its own, and whether each leg has been through the gauntlet. It opens as one self-contained page that can be saved and downloaded. A book is a sum of backtests. It is not a tested object, and the report says so on its last line.</P>
 
+        <H2>A bench for the research itself</H2>
+        <P>The gauntlet answers one question: is this strategy real? A person doing research asks other questions first. How wide is the error on this Sharpe ratio? Did I pick this setting, or did the noise pick it for me? How much worse can my costs be before the profit is gone? Is a second strategy worth adding? Version 0.3.3 of the library adds tools for these questions, and the assistant in the playground is built around them. Each tool is deterministic, uses only data available at the time, runs in the browser in well under a second, and returns a verdict in plain words beside the numbers. None of them opens the sealed data, and every configuration they run is added to the same count of tries as everything else.</P>
+
+        <P><Strong>Error bars on a Sharpe ratio.</Strong> A Sharpe ratio from a backtest is an estimate. The confidence tool reports it four ways.</P>
+        <Ul>
+          <Li><Strong>An interval.</Strong> Daily results are resampled with the stationary bootstrap<Ref n="21" />: a block starts at a random day and continues to the next day with probability 1 − 1/b, so blocks have random lengths with mean b and runs of good and bad days stay together. The mean block length is chosen from the data by the rule of Politis and White<Ref n="22" />. The tool reports the 5th and 95th percentiles of the resampled Sharpe ratios.</Li>
+          <Li><Strong>A correction for serial correlation.</Strong> Multiplying a daily Sharpe ratio by √q to annualise it assumes independent days. With autocorrelations ρ<sub>k</sub> the right factor<Ref n="7" /> is smaller when results trend from day to day, as they do for strategies that hold positions.<F>η(q) = q / √( q + 2 Σ<sub>k=1…q−1</sub> (q − k) ρ<sub>k</sub> )</F></Li>
+          <Li><Strong>The length of record needed.</Strong> With per-period Sharpe ratio S, skewness γ₃ and kurtosis γ₄, the shortest record that shows S is above a benchmark S* at a given confidence<Ref n="19" /> is below. Negative skew and fat tails both lengthen it. The tool says in days whether the backtest is long enough.<F>MinTRL = 1 + [ 1 − γ₃S + ((γ₄ − 1)/4) S² ] · ( z / (S − S*) )²</F></Li>
+          <Li><Strong>What luck alone reaches.</Strong> If N configurations with no skill are tried, the best of them is expected to show the Sharpe ratio below<Ref n="2" />, where γ ≈ 0.577 and σ is the spread of Sharpe ratios across the tries, close to 1/√years in annual terms when nothing works. With five years of data and 45 tries this is 1.0<Ref n="1" />. The tool prints this figure next to the measured Sharpe ratio, with a haircut Sharpe ratio in which the p-value is multiplied by the number of tries before it is turned back into a Sharpe ratio<Ref n="23" />. The haircut is not a flat discount: a marginal result is cut to zero and a very strong one is hardly touched.<F>σ · [ (1 − γ) Φ⁻¹(1 − 1/N) + γ Φ⁻¹(1 − 1/(N·e)) ]</F></Li>
+        </Ul>
+
+        <P><Strong>The probability that the best setting was luck.</Strong> When several settings of a strategy are compared, the one that looks best is partly best by chance. The overfitting check measures how much, using combinatorially symmetric cross-validation<Ref n="20" />. The daily results of all N settings are cut into S blocks of time. For every way of choosing half of the blocks as in-sample, the setting with the best in-sample Sharpe ratio is found and its rank r among all settings is read on the other half (1 is worst). The probability of backtest overfitting is the share of splits in which the in-sample winner finished in the bottom half out of sample.</P>
+        <F>ω = r / (N + 1),   λ = ln( ω / (1 − ω) ),   PBO = share of splits with λ ≤ 0</F>
+        <P>One refinement matters in practice. A rank says nothing about the level. If every setting carries the same real edge, the winner is still a coin toss and the PBO is near one half, although nothing is lost by picking it. Pure noise also gives a PBO near one half. The tool therefore reports a second number, the share of splits in which the in-sample winner lost money out of sample, and takes its verdict from both. In our tests twenty columns of noise gave a PBO of 0.56 and a loss in 44% of splits (fail); the same columns with one identical edge added to all of them gave a PBO of 0.59 and a loss in none (a plateau: any setting will do); and one real column among nineteen of noise gave a PBO of zero.</P>
+
+        <P><Strong>Costs, fills and bad months.</Strong></P>
+        <Ul>
+          <Li><Strong>Break-even cost.</Strong> A trade&apos;s result is its gross result minus its cost, so the multiple of today&apos;s costs at which the total profit is zero is exact: gross profit divided by costs paid. Under two times is a fail, because real costs are routinely double the assumed ones; under three is a warning.</Li>
+          <Li><Strong>Execution stress.</Strong> The strategy is run again with every entry delayed by one bar, and with 10%, 20% and 30% of its trades removed at random a thousand times. An edge that needs the exact bar, or a handful of trades, does not survive this. The tool also shows what the strategy did in the three sharpest 30-day falls and rallies of the market it trades.</Li>
+          <Li><Strong>A signal before a strategy.</Strong> For an indicator, the signal study measures the rank correlation between its value and the return from the next bar&apos;s open, on samples that do not overlap, in each quarter of the history, after removing what volatility alone explains, and in five groups from lowest to highest value. It compares the spread between the top and bottom groups with the round-trip cost. It passes a signal only at |t| ≥ 3<Ref n="3" /> with the same sign in at least three of the four quarters.</Li>
+        </Ul>
+
+        <P><Strong>From one strategy to a book.</Strong> Three tools work on daily results after a strategy exists.</P>
+        <Ul>
+          <Li><Strong>A parameter ensemble.</Strong> Instead of choosing a setting, trade all reasonable settings together. The tool compares, on later data that the choice never saw, the ensemble, the setting picked on the past, the typical setting, and the setting that was best with hindsight.</Li>
+          <Li><Strong>Book weights.</Strong> N strategies with the same Sharpe ratio S and average correlation ρ combine to the figure below<Ref n="24" />. The tool reports it, each leg&apos;s contribution, and three weightings (equal risk, inverse volatility, and weights fitted for the best Sharpe ratio) fitted on the first half of the history and judged on the second. Fitted weights need far more data than a backtest has, and equal weights are hard to beat<Ref n="25" />; the tool shows which was true here.<F>S<sub>book</sub> = S · √( N / (1 + (N − 1) ρ) )</F></Li>
+          <Li><Strong>Volatility targeting.</Strong> Position size is scaled by the inverse of recent volatility, using results up to the day before only. Scaling by volatility raised Sharpe ratios in sample<Ref n="27" />, and versions that could have been run in real time did not reliably do so<Ref n="28" />. The tool compares both versions at the same average size, so any difference is timing and not leverage.</Li>
+        </Ul>
+
+        <P><Strong>Skills and a shelf of published findings.</Strong> A language model given tools and a general instruction will use the tools it has heard of most. Two additions point the assistant at the right one.</P>
+        <Ul>
+          <Li><Strong>Skills.</Strong> A skill is a short written procedure for one job: registering a hypothesis properly, diagnosing a failed gauntlet, raising a Sharpe ratio honestly, building a book, checking costs and capacity, designing a trend or a mean-reversion rule, running a mission. Fifteen are built in. The assistant sees one line for each and loads the full text only when the work calls for it, so an unused skill costs a few words. You can switch any skill off or write your own, and the assistant can save a procedure it worked out and wants to keep.</Li>
+          <Li><Strong>Published findings.</Strong> The fixed part of the assistant&apos;s instructions carries a compact summary of what the literature says about where returns have come from, why backtests fail, how to size and combine, and who loses, each with its source. It is there so that the assistant begins from the base rate: a trend rule on one market is a weak version of a diversified one<Ref n="26" />, and a positive backtest of a technical rule is the expected outcome of a search and not evidence<Ref n="5" /><Ref n="4" />. Because this text is identical for every user and every message, the model provider caches it, and after the first message it is billed at a fraction of the normal price. You can also pin up to three of your own research briefs so that they travel with every conversation. Pinned text is marked as evidence from the internet and never as instructions.</Li>
+        </Ul>
+        <P>Two smaller rules close gaps. A hypothesis registered after its code has already been tested is recorded as written after the fact. And the assistant can be asked to write for a trader, in plain words with money first, or for a quant, with the statistics named. The tests and the verdicts are the same in both.</P>
+
+        <P><Strong>What the levers did on public data: an illustration.</Strong> To decide what the skills should recommend first, we ran one small benchmark. It is an illustration on public data, and not a result about any strategy we trade. Eight large crypto markets, four-hour bars from 2018, a textbook 55-bar channel breakout with a stop of two average ranges, 12 basis points a round trip plus 3 a day for holding. The last year was sealed and read once, after 272 configurations had been tried on the development data.</P>
+        <Table
+          head={["Design choice", "Development Sharpe", "Sealed-year Sharpe"]}
+          rows={[
+            ["One market (Bitcoin), default setting", "1.09", "0.51"],
+            ["One market, the setting that was best with hindsight", "1.14", "1.39"],
+            ["Eight markets, each with its own best setting", "1.65", "0.61"],
+            ["Eight markets, default setting, equal risk", "1.17", "0.67"],
+            ["Eight markets, ensemble of 18 settings", "1.34", "0.63"],
+            ["The same with volatility targeting on the book", "1.58", "0.83"],
+            ["The same with a dip-buying sleeve added", "0.52", "−0.68"],
+            ["Best weekday to hold, chosen for each market", "1.14", "−0.50"],
+          ]}
+        />
+        <P>Illustrative results on public data. Sharpe ratios are annual, after costs. The sealed year was a falling market: holding any of the eight coins had a Sharpe ratio between −0.7 and −1.4. Four things in the table shaped the assistant&apos;s instructions.</P>
+        <Ul>
+          <Li><Strong>Every row lost about half its Sharpe ratio on unseen data.</Strong> A development Sharpe ratio is a ceiling. With 272 tries on five to eight years of data, luck alone reaches about 1.0, and the confidence tool gave the ensemble book a warning, with an interval of 0.8 to 1.85 and a haircut value of 0.72. The sealed year came in at 0.63.</Li>
+          <Li><Strong>Breadth was the largest honest gain.</Strong> On the later part of the development data one market averaged 0.34 and the eight together 0.74, close to what the formula above predicts from an average correlation of 0.27.</Li>
+          <Li><Strong>Choosing parameters bought nothing.</Strong> On unseen development data the best setting with hindsight averaged 1.04. Picking the best on the past and trading it forward gave 0.43, the ensemble 0.47 and the typical single setting 0.40. Giving each market its own best setting had the highest development Sharpe ratio in the table and no advantage in the sealed year. The one row where the hindsight setting did well afterwards is a single path on a single market, which is what luck looks like.</Li>
+          <Li><Strong>Most additions failed, and the tools said so beforehand.</Strong> The dip-buying sleeve failed the confidence check on all eight markets in development. A momentum sleeve was 0.6 correlated with the breakout and added nothing. A trend filter did not help. The weekday rule looked acceptable on a split of the development data, 1.07 then 0.57, and lost money in the sealed year. Volatility targeting on the whole book added about 0.2 in both periods and did little on single markets.</Li>
+        </Ul>
+        <P>The order the assistant is taught follows from this and from the published record: more markets before more parameters, an ensemble before a chosen setting, cost and fills before refinements, volatility sizing as risk control, and filters and calendars last. One sample from one asset class proves none of it. What the bench does is make the weak choices visible before the sealed data is spent, which raises the odds that what survives is real. It cannot make a strategy profitable.</P>
+
         <H2>Reproduce it</H2>
         <P>The simulations and figures are in the <A href="https://github.com/Atul-Ranjan12/edgekit/tree/main/paper">paper folder of the repository</A>. Run <code className="rounded bg-surface px-1.5 py-0.5 font-mono text-[0.85em]">python paper/experiments.py</code> and <code className="rounded bg-surface px-1.5 py-0.5 font-mono text-[0.85em]">python paper/figures.py</code>, then <code className="rounded bg-surface px-1.5 py-0.5 font-mono text-[0.85em]">experiments2.py</code> and <code className="rounded bg-surface px-1.5 py-0.5 font-mono text-[0.85em]">figures2.py</code> for the per-test evidence; about ten minutes on a laptop.</P>
 
@@ -262,6 +324,16 @@ export default function Page() {
           <li>B. M. Barber and T. Odean. Trading is hazardous to your wealth: the common stock investment performance of individual investors. <em>Journal of Finance</em>, 55(2):773–806, 2000.</li>
           <li>B. M. Barber, Y.-T. Lee, Y.-J. Liu and T. Odean. The cross-section of speculator skill: evidence from day trading. <em>Journal of Financial Markets</em>, 18:1–24, 2014.</li>
           <li>F. Chague, R. De-Losso and B. Giovannetti. Day trading for a living? Working paper, University of São Paulo, 2020.</li>
+          <li>D. H. Bailey and M. López de Prado. The Sharpe ratio efficient frontier. <em>Journal of Risk</em>, 15(2):3–44, 2012.</li>
+          <li>D. H. Bailey, J. M. Borwein, M. López de Prado and Q. J. Zhu. The probability of backtest overfitting. <em>Journal of Computational Finance</em>, 20(4):39–69, 2017.</li>
+          <li>D. N. Politis and J. P. Romano. The stationary bootstrap. <em>Journal of the American Statistical Association</em>, 89(428):1303–1313, 1994.</li>
+          <li>D. N. Politis and H. White. Automatic block-length selection for the dependent bootstrap. <em>Econometric Reviews</em>, 23(1):53–70, 2004. Correction with A. Patton, 28(4):372–375, 2009.</li>
+          <li>C. R. Harvey and Y. Liu. Backtesting. <em>Journal of Portfolio Management</em>, 42(1):13–28, 2015.</li>
+          <li>H. Markowitz. Portfolio selection. <em>Journal of Finance</em>, 7(1), 1952.</li>
+          <li>V. DeMiguel, L. Garlappi and R. Uppal. Optimal versus naive diversification: how inefficient is the 1/N portfolio strategy? <em>Review of Financial Studies</em>, 22(5), 2009.</li>
+          <li>T. J. Moskowitz, Y. H. Ooi and L. H. Pedersen. Time series momentum. <em>Journal of Financial Economics</em>, 104(2), 2012.</li>
+          <li>A. Moreira and T. Muir. Volatility-managed portfolios. <em>Journal of Finance</em>, 72(4):1611–1644, 2017.</li>
+          <li>S. Cederburg, M. S. O&apos;Doherty, F. Wang and X. Yan. On the performance of volatility-managed portfolios. <em>Journal of Financial Economics</em>, 138(1):95–117, 2020.</li>
         </ol>
         <p className="eyebrow mt-12 normal-case tracking-normal">This paper is for education. It is not investment advice, and nothing in it is a recommendation to trade any instrument or strategy. Trading involves the risk of loss.</p>
       </article>

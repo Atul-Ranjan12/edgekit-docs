@@ -7,7 +7,7 @@ import { CommunityTeaser } from "@/components/home/CommunityTeaser";
 import { MODULES, PROBSTATS_PARTS, TUTORIAL_PARTS } from "@/lib/nav";
 
 const GITHUB = "https://github.com/Atul-Ranjan12/edgekit";
-const TESTS = 332;
+const TESTS = 379;
 
 const CODE = `import edgekit as ek
 

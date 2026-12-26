@@ -76,7 +76,7 @@ export function BookView() {
             <button className={btn} onClick={() => set({ off: [] })}>All</button>
             <button className={btn} onClick={() => set({ off: legs.map(legKey) })}>None</button>
             {[...new Set(legs.map((r) => r.market.tf))].length > 1 && [...new Set(legs.map((r) => r.market.tf))].map((tf) => <button key={tf} className={btn} onClick={() => set({ off: legs.filter((r) => r.market.tf !== tf).map(legKey) })}>Only {tf}</button>)}
-            {[...new Set(legs.map((r) => r.strategyName))].length > 1 && [...new Set(legs.map((r) => r.strategyName))].slice(0, 6).map((nm) => <button key={nm} className={btn} title={"Add or remove every leg of " + nm} onClick={() => { const mine = legs.filter((r) => r.strategyName === nm).map(legKey), on = mine.some((k) => !rules.off.includes(k)); set({ off: on ? [...new Set([...rules.off, ...mine])] : rules.off.filter((k) => !mine.includes(k)) }); }}>{nm.length > 22 ? nm.slice(0, 21) + "…" : nm}</button>)}
+            {[...new Set(legs.map((r) => r.strategyName))].length > 1 && [...new Set(legs.map((r) => r.strategyName))].map((nm) => <button key={nm} className={btn} title={"Add or remove every leg of " + nm} onClick={() => { const mine = legs.filter((r) => r.strategyName === nm).map(legKey), on = mine.some((k) => !rules.off.includes(k)); set({ off: on ? [...new Set([...rules.off, ...mine])] : rules.off.filter((k) => !mine.includes(k)) }); }}>{nm.length > 22 ? nm.slice(0, 21) + "…" : nm}</button>)}
           </div>
           <div className="mt-2 overflow-x-auto">
             <table className="w-full text-xs tabular-nums">

@@ -47,7 +47,7 @@ export type Dataset = {
 
 export type Market = { source: "binance" | "csv" | "twelvedata"; symbol: string; tf: string; since: number; until?: number };
 
-export type Hypothesis = { idea: string; mechanism: string; prediction: string; kill: string; parameters?: string; at: number };
+export type Hypothesis = { idea: string; mechanism: string; prediction: string; kill: string; parameters?: string; at: number; late?: number };
 
 /** The rules as a person would follow them by hand. */
 export type Plan = { entry: string; stop: string; exit: string; avoid?: string; at: number };

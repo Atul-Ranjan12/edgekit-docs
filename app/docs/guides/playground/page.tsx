@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { CodeBlock, Code } from "@/components/CodeBlock";
+import { Tour } from "@/components/home/Tour";
 import { H1, H2, P, Lead, Ul, Li, A, Strong, Callout, Table } from "@/components/prose";
 
 export const metadata: Metadata = { title: "The browser playground" };
@@ -13,6 +14,8 @@ export default function PlaygroundGuide() {
         or write it yourself, watch it trade through history, and find out whether it survives. There is no account and no
         edgekit server behind it.
       </Lead>
+
+      <Tour />
 
       <H2>Chat first</H2>
       <P>
@@ -138,6 +141,7 @@ export default function PlaygroundGuide() {
       </P>
 
       <H2>The gauntlet</H2>
+      <Tour only={["gauntlet", "sim", "montecarlo"]} />
       <Table
         head={["Gate", "What it asks"]}
         rows={[
@@ -184,6 +188,31 @@ export default function PlaygroundGuide() {
         yours, such as how much to risk, it asks a multiple-choice question above the message box with its suggestion first;
         click an option or type your own answer.
       </P>
+
+      <H2>Skills and voice</H2>
+      <P>
+        Click <Strong>Skills</Strong> at the top of the Chat panel. A skill is a short written procedure for one job, such as
+        diagnosing a failed gauntlet, raising a Sharpe ratio without fooling yourself, or building a book. Fifteen are built
+        in. The assistant sees one line for each and loads the full steps only when it needs them. Untick a skill to switch
+        it off, or write your own for your market, your broker or your rules; the assistant can also save one. The same
+        window sets the voice: <Strong>Trader</Strong> for plain words with money first, <Strong>Quant</Strong> for named
+        statistics, intervals and sources. The tests and verdicts are the same in both. You can also pin up to three
+        research briefs there, so the assistant argues from them in every conversation without searching again.
+      </P>
+
+      <H2>The quant bench</H2>
+      <P>Beyond the gauntlet, the assistant has a set of statistical tools. Ask for any of them in your own words.</P>
+      <Ul>
+        <Li><Strong>How sure is this?</Strong> An interval around the Sharpe ratio from resampling the daily results in blocks, how long a record the result needs, and the Sharpe ratio that luck alone reaches after the number of things you have tried.</Li>
+        <Li><Strong>Did I overfit the settings?</Strong> Give a small grid, such as <Code>n=20,30,40,55; stop=1.5,2,3</Code>. It reports how often the setting that looked best on one half of history lost on the other half. Every setting is counted as a try.</Li>
+        <Li><Strong>Trade every setting together.</Strong> The same grid, compared on unseen stretches: the ensemble, the setting picked on the past, and the one that was best with hindsight.</Li>
+        <Li><Strong>What costs can it take?</Strong> The exact multiple of today&apos;s costs at which the profit is gone.</Li>
+        <Li><Strong>Stress the fills.</Strong> Every entry one bar late, a share of trades missed at random, and what happened in the market&apos;s sharpest falls and rallies.</Li>
+        <Li><Strong>Study a signal.</Strong> For a saved indicator: whether its value says anything about later returns, in each quarter of the history and against the cost of trading it.</Li>
+        <Li><Strong>Weigh the book.</Strong> Each leg&apos;s contribution, how correlated the legs are, and equal risk against risk parity and fitted weights on data the weights never saw. It can set the Book panel to risk-parity weights.</Li>
+        <Li><Strong>Size by volatility.</Strong> Whether scaling risk down after volatile stretches would have helped, compared at the same average size.</Li>
+      </Ul>
+      <P>These tools show how much to trust a result. They do not make one better, and none of them opens the sealed data. The <A href="/whitepaper">white paper</A> gives the formulas and sources.</P>
 
       <H2>Research missions</H2>
       <P>Open <Strong>Research plan</Strong>, give the assistant a goal and a maximum number of experiments, and it works on its own: it writes a plan of different ideas, tests them one at a time, tries to break the ones that look good, and records what each taught it. It stops when one survives the gauntlet, the plan is spent, it stops making progress, or you press Stop. Every configuration it tries is counted, so a long search needs a stronger result to pass. It uses your own AI key, with dozens of requests for each experiment.</P>

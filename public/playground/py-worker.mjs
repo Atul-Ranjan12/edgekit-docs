@@ -47,6 +47,15 @@ def _run(fn, key, a):
     if fn == "verdict":     return pg.verdict(a["gates"], R)
     if fn == "holdout":     return pg.holdout(code, b, a["split_ms"], p, _cost(a))
     if fn == "indicator":   return pg.indicator(code, b, p)
+    if fn == "confidence":  return pg.edge_confidence(a["daily"], a.get("trades"), a.get("trials", 1), a.get("ppy", 365.0))
+    if fn == "breakeven":   return pg.breakeven_cost(a["trades"], _cost(a), a.get("years"))
+    if fn == "stress":      return pg.execution_stress(code, b, p, _cost(a))
+    if fn == "daily":       return pg.daily_point(code, b, p, _cost(a))
+    if fn == "pbo":         return pg.overfit_matrix(a["columns"], a.get("ppy", 365.0))
+    if fn == "ensemble":    return pg.ensemble_report(a["columns"], a.get("labels"), a.get("ppy", 365.0))
+    if fn == "book":        return pg.book_weights(a["columns"], a.get("labels"), a.get("ppy", 365.0))
+    if fn == "voltarget":   return pg.vol_target_report(a["daily"], a.get("ppy", 365.0))
+    if fn == "signal":      return pg.signal_study(code, b, p, cost=_cost(a))
     raise ValueError(fn)
 
 def _explain(e):
