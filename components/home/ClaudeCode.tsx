@@ -32,12 +32,12 @@ export function ClaudeCode() {
       <div className="mx-auto w-full max-w-[84rem] px-5 py-24 sm:px-8 sm:py-32">
         <div className="flex flex-wrap items-end justify-between gap-x-12 gap-y-6">
           <div>
-            <p className="eyebrow" data-reveal>(For Claude Code · library 0.4.0)</p>
+            <p className="eyebrow" data-reveal>(For Claude Code · library 0.5.1)</p>
             <h2 className="display mt-5 max-w-[17ch] text-[clamp(2rem,4.2vw,3.25rem)] font-semibold text-fg" data-reveal>Works inside Claude Code. Spends fewer tokens.</h2>
           </div>
           <div className="max-w-[46ch]">
             <p className="text-[15.5px] leading-6 text-fg-soft" data-reveal>
-              The library ships an MCP server, <code className="font-mono text-[0.92em] text-fg">edgekit-mcp</code>, with 54 tools. Claude Code, or any MCP client, can run the whole research loop on your machine: data, strategies, the audit and nine tests, books under account rules, a sealed final year, a report. It is built to say no, and it mostly does.
+              The library ships an MCP server, <code className="font-mono text-[0.92em] text-fg">edgekit-mcp</code>, with 58 tools. Claude Code, or any MCP client, can run the whole research loop on your machine: data, strategies, the audit and nine tests, books under account rules, a sealed final year, a report. It is built to say no, and it mostly does.
             </p>
             <Link href={GUIDE} data-reveal className="group mt-6 inline-flex cursor-pointer items-center gap-3 rounded-full border border-fg py-2.5 pl-5 pr-4 text-[14px] font-medium text-fg transition-colors duration-300 hover:bg-fg hover:text-bg">
               <span className="roll"><span>Set it up</span></span><span aria-hidden className="transition-transform duration-500 ease-[var(--ease-hover)] group-hover:translate-x-1 motion-reduce:transition-none">→</span>
@@ -80,8 +80,8 @@ export function ClaudeCode() {
           <div data-reveal className="mt-8 border-t border-border pt-5">
             <p className="eyebrow">In the browser playground · the Token saving setting</p>
             <dl className="mt-4 grid gap-x-10 gap-y-5 sm:grid-cols-2">
-              <div><dt className="font-mono text-[clamp(1.6rem,2.6vw,2.1rem)] leading-none tracking-[-0.02em] text-accent">−20%</dt><dd className="mt-2 text-[14px] leading-6 text-fg-soft">tokens sent per session, about. An estimate from request size.</dd></div>
-              <div><dt className="font-mono text-[clamp(1.6rem,2.6vw,2.1rem)] leading-none tracking-[-0.02em] text-accent">−41%</dt><dd className="mt-2 text-[14px] leading-6 text-fg-soft">full-price tokens on Claude, about, across three new conversations in a row. Simulated, not measured.</dd></div>
+              <div><dt className="font-mono text-[clamp(1.6rem,2.6vw,2.1rem)] leading-none tracking-[-0.02em] text-accent">−23%</dt><dd className="mt-2 text-[14px] leading-6 text-fg-soft">tokens sent per session, about. An estimate from request size.</dd></div>
+              <div><dt className="font-mono text-[clamp(1.6rem,2.6vw,2.1rem)] leading-none tracking-[-0.02em] text-accent">−43%</dt><dd className="mt-2 text-[14px] leading-6 text-fg-soft">full-price tokens on Claude, about, across three new conversations in a row. Simulated, not measured.</dd></div>
             </dl>
           </div>
           </div>

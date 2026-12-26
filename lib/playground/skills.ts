@@ -130,6 +130,23 @@ Prior: short-term reversal is real but small, and is mostly payment for providin
 5. The daily limit binds through correlated legs: the busiest moment of the book times the per-trade risk must sit well inside it.
 6. Choose the risk per trade from the table, then one step lower. State the expected number of days to the target and the losing streak to expect.
 7. Say plainly: challenge fees are a cost, most attempts fail, and passing once says little about the edge. Do not advise them to buy a challenge.`),
+  S("machine-learning", "Try machine learning honestly", "the person asks for machine learning, AI or a model, or before ml_filter or ml_strategy", `
+Three tools, all trained in the browser: ml_features (the audited feature table), ml_filter (a model skips the current strategy's weakest entries) and ml_strategy (a model trades alone). Each fit is opened as an ordinary strategy that retrains inside prepare(), so run_gauntlet, reports and the book work on it.
+1. Decide whether it is worth a look, and say so before running it.
+   - ml_filter is worth trying when the strategy already has an edge of its own (it passed, or nearly passed, the gauntlet), has a few hundred closed trades (about 300; under 100 there is nothing to learn from), is stable (you are not still changing its rules), and you can name a reason some entries should be worse than others (a regime, a cost state, a flow state) that one rule cannot express.
+   - ml_strategy is worth trying when several weak signals each passed study_signal and you want them combined. A price forecast from bar features alone has been mined flat: expect "adds nothing".
+   - Not worth it: a strategy with no edge (a filter cannot create one; it finds the lucky half of a coin), too few trades, or as a rescue after a failed gate.
+2. Register the reason first (propose_hypothesis, then the reason argument). Start with logit. If a linear model finds nothing, a forest finding something is usually noise; do not shop through models.
+3. Read the result in this order, and report in this order:
+   - verdict: one of "adds nothing", "not proven", "not trustworthy", "beats the control". It is the model against its control, never against zero.
+   - control: for ml_filter, the same number of entries removed at random; for ml_strategy, the model's own entries moved to other dates, and entering at every bar. Quote p_value_after_all_looks: every hyper-parameter setting the fit chose among is a look and is counted (seeds are a stability check, not looks). For ml_filter also quote the skip share asked for against the share realised.
+   - canaries: outcomes moved one horizon later, and training on shuffled labels. Both must show no skill. An alarm means leakage or overlap: stop and say so; the fit is void.
+   - seeds: a sign flip across seeds is not a result, and "consistently worse than chance" is a warning, never stability. by_year: skill in one year only is a regime, not a model.
+   - warnings: repeat every one. "FEW ROWS PER FEATURE" means use fewer feature families or more history.
+4. "Adds nothing" is the usual answer and an acceptable one. Say it plainly, record it with conclude or remember, and keep the strategy without the model. Do not fit a second model on the same entries without a new reason.
+5. Never present a model as an improvement unless the control says so. A higher Sharpe or expectancy with the filter is what removing trades at random also produces about half the time; the unfiltered-against-filtered table is context, the control is the test. Do not use the backtest of the new strategy as evidence either: it covers a different stretch.
+6. If it beats the control, it is a candidate, not a result: run_gauntlet on the new strategy (linear models retrain quickly on every shuffled market; tree models are slow), then edge_confidence. Tell the person the model must be retrained on the same schedule to be traded, and that a filter can only skip trades, so it lowers the trade count and the sample the next test has.
+Limits to state when they matter: a filter reads every loaded bar; a model strategy reads the most recent 6,000 bars (3,000 for tree models). Tree models first download scikit-learn (about 19 MB). Nothing leaves the browser.`),
   S("mission-loop", "Run the research loop", "in a research mission, after each experiment, to decide what to try next and when to stop", `
 After a result, classify it and take the matching step.
 - Gross expectancy at or below zero: dead. Record the lesson. Next idea must use a different source of edge.

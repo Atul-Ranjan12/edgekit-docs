@@ -1,18 +1,19 @@
 {
  "name": "diagnose",
  "say": "Find out where this strategy earns and loses, and whether any change is worth making.",
- "recordedAt": "2026-12-26T15:39:43.495Z",
+ "recordedAt": "2026-12-26T19:02:46.376Z",
  "wire": "openai-compatible",
  "lean": null,
  "tokens": {
-  "input": 327514,
-  "output": 600
+  "input": 343782,
+  "output": 600,
+  "cacheRead": 0
  },
  "turns": [
   {
    "role": "user",
    "text": "Find out where this strategy earns and loses, and whether any change is worth making.",
-   "context": "<lab_state>\nMarket: BTCUSDT 4h, 17480 development bars from 1 Jan 2018 to 25 Dec 2025. Sealed from 26 Dec 2025.\nBar columns: open, high, low, close, volume, buy_volume, sell_volume, delta, trades.\nCosts: Perp taker, 12.0 bps round trip plus 3.0 bps a day.\nTheir account for money figures: $10,000, risking 1% on each trade, so 1R = $100.\nConfigurations already counted on BTCUSDT: 22. Budget: 8 backtests per hypothesis.\nGauntlet pass marks: house rules. Only the person changes these, in Settings. If they are easier than the house rules, say so whenever you report a verdict.\nCurrent strategy: \"Moving-average cross\". Hypothesis: Go long when the 20-bar average crosses above the 100-bar average and short on the opposite cross; exit on the opposite cross..\nEditor code:\nimport numpy as np\nimport pandas as pd\nimport edgekit as ek\nfrom edgekit.core import lag\nfrom edgekit.engine import EntryIntent\nfrom edgekit.indicators import atr, donchian, ema, rsi, sma\n\n\nclass SmaCross(ek.strategy.BaseStrategy):\n    \"\"\"Go with the fast average when it crosses the slow one. Exit on the opposite cross.\"\"\"\n\n    def __init__(self, fast=20, slow=100, atr_n=20, stop_mult=2.5):\n        self.fast, self.slow, self.atr_n, self.stop_mult = fast, slow, atr_n, stop_mult\n\n    def prepare(self, bars):\n        # Runs once. lag() shifts an indicator by one bar, so bar i only sees data up to i-1.\n        o, h, l, c = (bars[k].to_numpy(float) for k in (\"open\", \"high\", \"low\", \"close\"))\n        return dict(o=o, fast=lag(sma(c, self.fast)), slow=lag(sma(c, self.slow)),\n                    atr=lag(atr(h, l, c, self.atr_n)))\n\n    def entry(self, bars, P, i):\n        f, s, a = P[\"fast\"], P[\"slow\"], P[\"atr\"][i]\n        if not a > 0:                       # also false while the indicators warm up\n            return None\n        if f[i] > s[i] and f[i - 1] <= s[i - 1]:\n            return EntryIntent(1, P[\"o\"][i], self.stop_mult * a)\n        if f[i] < s[i] and f[i - 1] >= s[i - 1]:\n            return EntryIntent(-1, P[\"o\"][i], self.stop_mult * a)\n        return None\n\n    def exit(self, bars, P, pos, i):\n        # The engine checks pos[\"stop\"] first. Return a price to close, or None to hold.\n        if (P[\"fast\"][i] - P[\"slow\"][i]) * pos[\"d\"] < 0:\n            return P[\"o\"][i]\n        return None\n\nVoice: trader.\nMemory (notes kept across conversations; the person can read and edit them in the Memory panel):\n- [c3395d] lesson: Moving-average cross (BTCUSDT 4h): needs more data. A plain average cross on one market is a weak form of trend following; judge it by the gauntlet, not the backtest.\n</lab_state>"
+   "context": "<lab_state>\nMarket: BTCUSDT 4h, 17480 development bars from 1 Jan 2018 to 25 Dec 2025. Sealed from 26 Dec 2025.\nBar columns: open, high, low, close, volume, buy_volume, sell_volume, delta, trades.\nCosts: Perp taker, 12.0 bps round trip plus 3.0 bps a day.\nTheir account for money figures: $10,000, risking 1% on each trade, so 1R = $100.\nConfigurations already counted on BTCUSDT: 22. Budget: 8 backtests per hypothesis.\nGauntlet pass marks: house rules. Only the person changes these, in Settings. If they are easier than the house rules, say so whenever you report a verdict.\nCurrent strategy: \"Moving-average cross\". Hypothesis: Go long when the 20-bar average crosses above the 100-bar average and short on the opposite cross; exit on the opposite cross..\nEditor code:\nimport numpy as np\nimport pandas as pd\nimport edgekit as ek\nfrom edgekit.core import lag\nfrom edgekit.engine import EntryIntent\nfrom edgekit.indicators import atr, donchian, ema, rsi, sma\n\n\nclass SmaCross(ek.strategy.BaseStrategy):\n    \"\"\"Go with the fast average when it crosses the slow one. Exit on the opposite cross.\"\"\"\n\n    def __init__(self, fast=20, slow=100, atr_n=20, stop_mult=2.5):\n        self.fast, self.slow, self.atr_n, self.stop_mult = fast, slow, atr_n, stop_mult\n\n    def prepare(self, bars):\n        # Runs once. lag() shifts an indicator by one bar, so bar i only sees data up to i-1.\n        o, h, l, c = (bars[k].to_numpy(float) for k in (\"open\", \"high\", \"low\", \"close\"))\n        return dict(o=o, fast=lag(sma(c, self.fast)), slow=lag(sma(c, self.slow)),\n                    atr=lag(atr(h, l, c, self.atr_n)))\n\n    def entry(self, bars, P, i):\n        f, s, a = P[\"fast\"], P[\"slow\"], P[\"atr\"][i]\n        if not a > 0:                       # also false while the indicators warm up\n            return None\n        if f[i] > s[i] and f[i - 1] <= s[i - 1]:\n            return EntryIntent(1, P[\"o\"][i], self.stop_mult * a)\n        if f[i] < s[i] and f[i - 1] >= s[i - 1]:\n            return EntryIntent(-1, P[\"o\"][i], self.stop_mult * a)\n        return None\n\n    def exit(self, bars, P, pos, i):\n        # The engine checks pos[\"stop\"] first. Return a price to close, or None to hold.\n        if (P[\"fast\"][i] - P[\"slow\"][i]) * pos[\"d\"] < 0:\n            return P[\"o\"][i]\n        return None\n\nVoice: trader.\nMemory (notes kept across conversations; the person can read and edit them in the Memory panel):\n- [ec0602] lesson: Moving-average cross (BTCUSDT 4h): needs more data. A plain average cross on one market is a weak form of trend following; judge it by the gauntlet, not the backtest.\n</lab_state>"
   },
   {
    "role": "assistant",
@@ -471,64 +472,64 @@
  ],
  "requests": [
   {
-   "len": 71537,
-   "sha": "fd681a6a38f12408535193e9"
+   "len": 75875,
+   "sha": "f4fd643eec699757ff7b33d1"
   },
   {
-   "len": 73584,
-   "sha": "d8e6ccbad15095bbcc91ab7e"
+   "len": 77922,
+   "sha": "b584e39e7a36751790e59f94"
   },
   {
-   "len": 75557,
-   "sha": "72492a6759fc41521b8ff255"
+   "len": 79895,
+   "sha": "32ad6d742c565f995ad78d11"
   },
   {
-   "len": 77819,
-   "sha": "479db06f16d8fdc2315eccc4"
+   "len": 82157,
+   "sha": "0b45fabf1845e9646815c7ba"
   },
   {
-   "len": 80490,
-   "sha": "f723fe73b718d7bcf010a2f3"
+   "len": 84828,
+   "sha": "842182c0723f9805e6f4166f"
   },
   {
-   "len": 81777,
-   "sha": "a7731e0ef2c9520fd031a44a"
+   "len": 86115,
+   "sha": "0fce218f19d405552bcf8c71"
   },
   {
-   "len": 84067,
-   "sha": "7fe806f03e8b88ca2c860d3e"
+   "len": 88405,
+   "sha": "f21602496db2cbe1e7b29082"
   },
   {
-   "len": 85812,
-   "sha": "273d749535a0618f85f13f26"
+   "len": 90150,
+   "sha": "446151c89f5df947565efcf4"
   },
   {
-   "len": 87845,
-   "sha": "19e9cc3df21b7d953be39b68"
+   "len": 92183,
+   "sha": "c9f16f8ac2312d8251bdefc5"
   },
   {
-   "len": 89287,
-   "sha": "91222625f608c668b01d018c"
+   "len": 93625,
+   "sha": "fd22fe9c19cd389b24d59f51"
   },
   {
-   "len": 91712,
-   "sha": "cf93d859453feb7cbecd2b13"
+   "len": 96050,
+   "sha": "01d1a25007d451907d4f7ee0"
   },
   {
-   "len": 93850,
-   "sha": "69b88c2e70153dc4b9597a15"
+   "len": 98188,
+   "sha": "cd06e027e15a83fe90839640"
   },
   {
-   "len": 104602,
-   "sha": "3fc9f8011171db0f42cad87a"
+   "len": 108940,
+   "sha": "dbb6c0f73651f07f06a80f7f"
   },
   {
-   "len": 105916,
-   "sha": "f3dc78d22f3c867b09a7a5f3"
+   "len": 110254,
+   "sha": "1acb9e0e20846077d47ad975"
   },
   {
-   "len": 106195,
-   "sha": "9266c927ce85eab40664c736"
+   "len": 110533,
+   "sha": "dbdee270f85bd8c6aecd38f3"
   }
  ]
 }

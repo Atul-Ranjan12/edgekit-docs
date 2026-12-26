@@ -1,822 +1,822 @@
 {
- "recordedAt": "2026-12-26T15:44:25.984Z",
+ "recordedAt": "2026-12-26T19:03:06.858Z",
  "note": "sha256 (first 24 hex) and length of every request body sent by lib/playground/llm.ts before token saving was added",
  "requests": {
   "book/claude/1": {
-   "len": 71665,
-   "sha": "8cada04b055e3a84cace9476"
+   "len": 76003,
+   "sha": "f8836e17e8535631793ff24b"
   },
   "book/claude/3": {
-   "len": 72891,
-   "sha": "41a06554942abd2b3fd05e78"
+   "len": 77229,
+   "sha": "177c77b789aba29fae661f24"
   },
   "book/claude/5": {
-   "len": 75284,
-   "sha": "60bcb9004b8f74a30fd2e12e"
+   "len": 79622,
+   "sha": "26f5fc70d1aa4654befed3ec"
   },
   "book/claude/7": {
-   "len": 78227,
-   "sha": "743a20da5d2e8d10efac82b5"
+   "len": 82565,
+   "sha": "02d8edfef54aa18a00864043"
   },
   "book/claude/9": {
-   "len": 80114,
-   "sha": "7762d80c6dae0bafd5e5acbd"
+   "len": 84443,
+   "sha": "aafe7d083410a42492ef911d"
   },
   "book/claude/11": {
-   "len": 81558,
-   "sha": "b7c159c7cbe0e9b5695b0fe6"
+   "len": 85887,
+   "sha": "f7ececff3b68a715ee6d1db7"
   },
   "book/claude/13": {
-   "len": 82132,
-   "sha": "d9319bcd27a4680cb98a2b24"
+   "len": 86461,
+   "sha": "64f9e683e887db26908a4a53"
   },
   "book/claude/15": {
-   "len": 82750,
-   "sha": "4af635710e60f7da5433fde0"
+   "len": 87079,
+   "sha": "11b21f4e834ecef3508f7a19"
   },
   "book/claude/17": {
-   "len": 83437,
-   "sha": "13f55031fb76b93baa14ce25"
+   "len": 87766,
+   "sha": "2e6f624324a26f74c103be64"
   },
   "book/claude-plain/1": {
-   "len": 71578,
-   "sha": "341a2256a1ad50966cb3f3ee"
+   "len": 75916,
+   "sha": "cb2d9360841b0ea4393fc32c"
   },
   "book/claude-plain/3": {
-   "len": 72721,
-   "sha": "832111f95dbd0759478b694d"
+   "len": 77059,
+   "sha": "4104b75c18af58fa335f1513"
   },
   "book/claude-plain/5": {
-   "len": 75031,
-   "sha": "015d71b31caf70f7e49b5042"
+   "len": 79369,
+   "sha": "59d6f7f088385df6d4788a62"
   },
   "book/claude-plain/7": {
-   "len": 77891,
-   "sha": "90d26276851d6dd408f286b8"
+   "len": 82229,
+   "sha": "59383e7cfd4a4442ffb8460d"
   },
   "book/claude-plain/9": {
-   "len": 79695,
-   "sha": "6202a3017bb38c33f1b50a95"
+   "len": 84024,
+   "sha": "c413737c380d1b1fe6ae7cc3"
   },
   "book/claude-plain/11": {
-   "len": 81056,
-   "sha": "956a2df3414c9d2f7b669c0d"
+   "len": 85385,
+   "sha": "0177dffb391bbc3fc6453c90"
   },
   "book/claude-plain/13": {
-   "len": 81545,
-   "sha": "65a14f279fd7b0d8c931452f"
+   "len": 85874,
+   "sha": "51974de1af293c8c4e9bb5b3"
   },
   "book/claude-plain/15": {
-   "len": 82078,
-   "sha": "010f00d424c8e1e00cbba750"
+   "len": 86407,
+   "sha": "c6c5e5bf79836d055ec6dc85"
   },
   "book/claude-plain/17": {
-   "len": 82680,
-   "sha": "f2bb77a8feaf07b8697febb2"
+   "len": 87009,
+   "sha": "dfa98e09d00a682e22c43c9b"
   },
   "book/openai/1": {
-   "len": 71574,
-   "sha": "f4d65443bd1535463246befe"
+   "len": 75912,
+   "sha": "a95ec84b6ae50ad9405a776f"
   },
   "book/openai/3": {
-   "len": 72712,
-   "sha": "906cd85aa6c38725788429e7"
+   "len": 77050,
+   "sha": "cd60fe626fdc3f6943774f5d"
   },
   "book/openai/5": {
-   "len": 75020,
-   "sha": "4fe4b67e3fce85ddbabb5906"
+   "len": 79358,
+   "sha": "bb59971b0e15d2095672feb9"
   },
   "book/openai/7": {
-   "len": 77866,
-   "sha": "41123b94746f1bcaa0f441d8"
+   "len": 82204,
+   "sha": "bf520544836877037b34183c"
   },
   "book/openai/9": {
-   "len": 79653,
-   "sha": "67836b616d944956047674cf"
+   "len": 83982,
+   "sha": "87daf04cab15dbda5c7da606"
   },
   "book/openai/11": {
-   "len": 81004,
-   "sha": "93948e592c131e1c9dc8e2ca"
+   "len": 85333,
+   "sha": "851e39fb6da84ccde1076896"
   },
   "book/openai/13": {
-   "len": 81495,
-   "sha": "fecf86f1016327129b6de6a2"
+   "len": 85824,
+   "sha": "5c49f6fc54290d1ee666da26"
   },
   "book/openai/15": {
-   "len": 82030,
-   "sha": "0844b9acddb81d9b5c7b7fac"
+   "len": 86359,
+   "sha": "b82741e7660ad0924d766771"
   },
   "book/openai/17": {
-   "len": 82626,
-   "sha": "880e2bec8ff8a06886d8f588"
+   "len": 86955,
+   "sha": "2c54dbff6862600305c069f8"
   },
   "book/custom/1": {
-   "len": 71575,
-   "sha": "6fdf0f2eebbcf18d27945925"
+   "len": 75913,
+   "sha": "269f74e83f91a0c2334465f8"
   },
   "book/custom/3": {
-   "len": 72713,
-   "sha": "a167300017b4bb11898f6456"
+   "len": 77051,
+   "sha": "1f5ee2802b9b8a7aad537e94"
   },
   "book/custom/5": {
-   "len": 75021,
-   "sha": "5bba95107d4403a0ed59a2fd"
+   "len": 79359,
+   "sha": "73d068149ef30dbe9861d5f6"
   },
   "book/custom/7": {
-   "len": 77867,
-   "sha": "7dd5330aca94a40a2472e092"
+   "len": 82205,
+   "sha": "244f02a5ea57135e93448dfe"
   },
   "book/custom/9": {
-   "len": 79654,
-   "sha": "32b9e6ea55d12db13f498742"
+   "len": 83983,
+   "sha": "27528bcdc67d92809e2c2949"
   },
   "book/custom/11": {
-   "len": 81005,
-   "sha": "da857cb71243ae3b5901281e"
+   "len": 85334,
+   "sha": "81b2a21b670403e461a1a544"
   },
   "book/custom/13": {
-   "len": 81496,
-   "sha": "0d0441a9f034ad0f4b997869"
+   "len": 85825,
+   "sha": "50964abb7a4bc4a834e23972"
   },
   "book/custom/15": {
-   "len": 82031,
-   "sha": "a8215a0bce7806768f0e9e96"
+   "len": 86360,
+   "sha": "9bf7835a33b5d252d676068e"
   },
   "book/custom/17": {
-   "len": 82627,
-   "sha": "729967cb4773806a315c3e95"
+   "len": 86956,
+   "sha": "e8b3b2a39de1d1861b956f4f"
   },
   "book/openrouter-claude/1": {
-   "len": 71590,
-   "sha": "4c63b4eacf893c36705decac"
+   "len": 75928,
+   "sha": "893ff1723aee225a63068689"
   },
   "book/openrouter-claude/3": {
-   "len": 72728,
-   "sha": "32ee0703e443d68cccb65f2b"
+   "len": 77066,
+   "sha": "b1e3485245222abc5576284a"
   },
   "book/openrouter-claude/5": {
-   "len": 75036,
-   "sha": "5b01fe76779ff0d70dcccc66"
+   "len": 79374,
+   "sha": "c745fed11a04798052be9781"
   },
   "book/openrouter-claude/7": {
-   "len": 77882,
-   "sha": "dc879d5eba4cedbfd5542866"
+   "len": 82220,
+   "sha": "4c62b384158e98dccfca0d5f"
   },
   "book/openrouter-claude/9": {
-   "len": 79669,
-   "sha": "da64d676c360bd018bfd3ede"
+   "len": 83998,
+   "sha": "b6bc96c4e1f0af88a7b39039"
   },
   "book/openrouter-claude/11": {
-   "len": 81020,
-   "sha": "ecf7fd24d52bfc5b1a1ae4d8"
+   "len": 85349,
+   "sha": "bb08c8af03046203134f49a7"
   },
   "book/openrouter-claude/13": {
-   "len": 81511,
-   "sha": "54849e4fd154153ce88f03a3"
+   "len": 85840,
+   "sha": "fbf8ab4173d4500b4985735f"
   },
   "book/openrouter-claude/15": {
-   "len": 82046,
-   "sha": "f8b86b0837d3f2181901e698"
+   "len": 86375,
+   "sha": "1366ffb2259f9e73324702b1"
   },
   "book/openrouter-claude/17": {
-   "len": 82642,
-   "sha": "9fe09fd63b3459d248600892"
+   "len": 86971,
+   "sha": "a528f06d8eefeb3f5b7c848e"
   },
   "book/gemini/1": {
-   "len": 69452,
-   "sha": "da1c3e5b6465e989a6718deb"
+   "len": 73697,
+   "sha": "e211c1602c0c1d1c7e2ca013"
   },
   "book/gemini/3": {
-   "len": 70607,
-   "sha": "317c4e07922a437fb386e504"
+   "len": 74852,
+   "sha": "fffa1dedf112d79fcfc354b2"
   },
   "book/gemini/5": {
-   "len": 72924,
-   "sha": "1db498ce0f6c6c18c2e088ac"
+   "len": 77169,
+   "sha": "c4abe03b8dfe74d023bdded7"
   },
   "book/gemini/7": {
-   "len": 75788,
-   "sha": "e466a1388d8e36b2b4954d74"
+   "len": 80033,
+   "sha": "d2ad1e6498409fe8abc417d1"
   },
   "book/gemini/9": {
-   "len": 77589,
-   "sha": "c9bb65a21ef35634547877fe"
+   "len": 81825,
+   "sha": "403a161f2e9d5c7fc1600f69"
   },
   "book/gemini/11": {
-   "len": 78961,
-   "sha": "b7d86d66246eacd800d8a900"
+   "len": 83197,
+   "sha": "cd829374f04afded5ab7654c"
   },
   "book/gemini/13": {
-   "len": 79464,
-   "sha": "6be3a4b0eff9306946d774f2"
+   "len": 83700,
+   "sha": "5b1443fe477f5a5f5357d2f1"
   },
   "book/gemini/15": {
-   "len": 80011,
-   "sha": "33f0094bfa2975632c932e22"
+   "len": 84247,
+   "sha": "8980456341c82843fbf52e82"
   },
   "book/gemini/17": {
-   "len": 80624,
-   "sha": "3651a2a84dac50c77d291f3f"
+   "len": 84860,
+   "sha": "ad0f4c726101871489240802"
   },
   "build/claude/1": {
-   "len": 71249,
-   "sha": "4ef2fac1ce42adc4f7670cb1"
+   "len": 75587,
+   "sha": "ea1f3b2f8ec656e708988a82"
   },
   "build/claude/3": {
-   "len": 72141,
-   "sha": "26334b729eca3a1a78481263"
+   "len": 76479,
+   "sha": "5740953ee8eed165e25b4176"
   },
   "build/claude/5": {
-   "len": 73449,
-   "sha": "dcbb2ced2a658239507d2d9b"
+   "len": 77787,
+   "sha": "6007ac1e8cf8934518592e52"
   },
   "build/claude/7": {
-   "len": 77531,
-   "sha": "81c1aa9a8a6f7f42a640b806"
+   "len": 81869,
+   "sha": "888fcf4a6db5b7caf70992a4"
   },
   "build/claude/9": {
-   "len": 78541,
-   "sha": "3c339d2aa009d65e0d81a9d8"
+   "len": 82879,
+   "sha": "3d3158bfb9c4ad87d5c6b1a1"
   },
   "build/claude/11": {
-   "len": 80124,
-   "sha": "df1ac36a6c5ea719babb91c1"
+   "len": 84462,
+   "sha": "f468aefe453d2fe0e67abc07"
   },
   "build/claude/13": {
-   "len": 82851,
-   "sha": "8dc78580840cebd60959a2df"
+   "len": 87212,
+   "sha": "8982c38d0942030dc28e47d7"
   },
   "build/claude/15": {
-   "len": 83861,
-   "sha": "4a20a9b923f66a8b91848b71"
+   "len": 88222,
+   "sha": "a6ca0c4ad335183d9e3a38f8"
   },
   "build/claude/17": {
-   "len": 84476,
-   "sha": "532f4ad9e4746d61f521f3df"
+   "len": 88837,
+   "sha": "7c1e4c17900dcfcdc1e26160"
   },
   "build/claude/19": {
-   "len": 84957,
-   "sha": "4adf62681422454e3856388d"
+   "len": 89318,
+   "sha": "f32b4f921ebc6df3918476f7"
   },
   "build/claude-plain/1": {
-   "len": 71162,
-   "sha": "28d76eef8115a38e0fcefcec"
+   "len": 75500,
+   "sha": "668ed0d9f47eaab16a6c6886"
   },
   "build/claude-plain/3": {
-   "len": 71971,
-   "sha": "2a84cffc7a07077bdd713de2"
+   "len": 76309,
+   "sha": "7da36265d41940121e0c82de"
   },
   "build/claude-plain/5": {
-   "len": 73196,
-   "sha": "be1667023a632760067aa9de"
+   "len": 77534,
+   "sha": "9ec7d84a6252e27274af7f2c"
   },
   "build/claude-plain/7": {
-   "len": 77195,
-   "sha": "70175b7ec3dba5ee40875227"
+   "len": 81533,
+   "sha": "a20fe0787cf53410c66dc62c"
   },
   "build/claude-plain/9": {
-   "len": 78122,
-   "sha": "d94bfbde5b653f14cb1d5fe3"
+   "len": 82460,
+   "sha": "8df66833b26aacb37dc3ca01"
   },
   "build/claude-plain/11": {
-   "len": 79622,
-   "sha": "0a52e0f3423c5aae6fe1c1fa"
+   "len": 83960,
+   "sha": "0760b3789c1ae7fcea216aa6"
   },
   "build/claude-plain/13": {
-   "len": 82264,
-   "sha": "ed7f1cd59aaaf7e66b91f906"
+   "len": 86625,
+   "sha": "622cf7d3b45d1ce7993149e8"
   },
   "build/claude-plain/15": {
-   "len": 83189,
-   "sha": "af5c4805460d50d4c29d8bbd"
+   "len": 87550,
+   "sha": "3a75a6c22426b1f7dbcfcaa7"
   },
   "build/claude-plain/17": {
-   "len": 83719,
-   "sha": "e6fa309ccc950eef5d08751e"
+   "len": 88080,
+   "sha": "55fb40ae2fce58ff382a3b02"
   },
   "build/claude-plain/19": {
-   "len": 84115,
-   "sha": "ab92c4e548f0eed369a16a28"
+   "len": 88476,
+   "sha": "8c7295d10cc2bd6527f26ea9"
   },
   "build/openai/1": {
-   "len": 71158,
-   "sha": "25c67824e4065d6c5f9d869d"
+   "len": 75496,
+   "sha": "4677d2cb06a5121df6c5d29d"
   },
   "build/openai/3": {
-   "len": 71977,
-   "sha": "7766915327633cd1f54fae32"
+   "len": 76315,
+   "sha": "ba14f6502588dce74e2a35fb"
   },
   "build/openai/5": {
-   "len": 73192,
-   "sha": "adfd500b61ba4ef8e8b3bed7"
+   "len": 77530,
+   "sha": "2a0881bb53d23c6f7489ce13"
   },
   "build/openai/7": {
-   "len": 77177,
-   "sha": "5937c6ff7513f9bc7df4f0b0"
+   "len": 81515,
+   "sha": "834a086e0e4e13b5ba9e6550"
   },
   "build/openai/9": {
-   "len": 78098,
-   "sha": "e3827f86f1afde873f353569"
+   "len": 82436,
+   "sha": "6ecb668cd29d98d5b64b46a2"
   },
   "build/openai/11": {
-   "len": 79584,
-   "sha": "16ffb570bcff64a735897496"
+   "len": 83922,
+   "sha": "5d4ae5bad121d9c3a8300938"
   },
   "build/openai/13": {
-   "len": 82212,
-   "sha": "9cc896de001aee8cb0e2318b"
+   "len": 86573,
+   "sha": "4a9c10b0ea8701a87bac4290"
   },
   "build/openai/15": {
-   "len": 83123,
-   "sha": "789a54d28b60b5c9b803751c"
+   "len": 87484,
+   "sha": "8ddc59242b14f86fc1222f3c"
   },
   "build/openai/17": {
-   "len": 83655,
-   "sha": "0f48eb91f92d58cdd0f31038"
+   "len": 88016,
+   "sha": "fc0b5e70c1e7ace668f2cfef"
   },
   "build/openai/19": {
-   "len": 84045,
-   "sha": "df138b883702b282c4a459ab"
+   "len": 88406,
+   "sha": "e9b1aadc0ca1ab6629cf0e6a"
   },
   "build/custom/1": {
-   "len": 71159,
-   "sha": "c497a2d1c30842c37adffaaf"
+   "len": 75497,
+   "sha": "9db3c221ab903b0413f9f93f"
   },
   "build/custom/3": {
-   "len": 71978,
-   "sha": "84dd7736ec71702cbfc699db"
+   "len": 76316,
+   "sha": "4eac893ef1f58382ebe770e0"
   },
   "build/custom/5": {
-   "len": 73193,
-   "sha": "1675f04e1e5db2df4dc6ab31"
+   "len": 77531,
+   "sha": "8688a7f5b950f98592a59117"
   },
   "build/custom/7": {
-   "len": 77178,
-   "sha": "c72556a7a396cfa874548e06"
+   "len": 81516,
+   "sha": "55c9682422ef35d119b1fdc2"
   },
   "build/custom/9": {
-   "len": 78099,
-   "sha": "23d2a1abf87eacc7746f1891"
+   "len": 82437,
+   "sha": "727cf65311eb18dfef41109f"
   },
   "build/custom/11": {
-   "len": 79585,
-   "sha": "b783c8faa8b133d351c7ccf2"
+   "len": 83923,
+   "sha": "a580ec1b8eff09014a81ef16"
   },
   "build/custom/13": {
-   "len": 82213,
-   "sha": "da8316fe050af28f46eea37e"
+   "len": 86574,
+   "sha": "da4518bb73deee7d06276f2c"
   },
   "build/custom/15": {
-   "len": 83124,
-   "sha": "d2936e192ff37ba1a86eeba4"
+   "len": 87485,
+   "sha": "f944c400b5988672080a0ecf"
   },
   "build/custom/17": {
-   "len": 83656,
-   "sha": "8d39bc4a0acec8b4a59cedfc"
+   "len": 88017,
+   "sha": "417e477b4e4763e1ed4336f8"
   },
   "build/custom/19": {
-   "len": 84046,
-   "sha": "4b22f371180f07b9a9634bca"
+   "len": 88407,
+   "sha": "c4aa7de6183d523f91e7efd9"
   },
   "build/openrouter-claude/1": {
-   "len": 71174,
-   "sha": "b30fa2be171c54da00e39f8e"
+   "len": 75512,
+   "sha": "b43376213e3b1ec705700127"
   },
   "build/openrouter-claude/3": {
-   "len": 71993,
-   "sha": "08227b0f6eabae9c99882ffc"
+   "len": 76331,
+   "sha": "7f315bcc8e1935659212e728"
   },
   "build/openrouter-claude/5": {
-   "len": 73208,
-   "sha": "e2242c5cca8735f4f3fd0aaf"
+   "len": 77546,
+   "sha": "a9ef9ce242f91f809ccaaa2c"
   },
   "build/openrouter-claude/7": {
-   "len": 77193,
-   "sha": "e403edf1860b7a447c3459be"
+   "len": 81531,
+   "sha": "c863a8742cb62420781acb73"
   },
   "build/openrouter-claude/9": {
-   "len": 78114,
-   "sha": "1824ca2d308cb24bc6b30409"
+   "len": 82452,
+   "sha": "30b3cfc89793258f5e00e9fe"
   },
   "build/openrouter-claude/11": {
-   "len": 79600,
-   "sha": "4a64329fec629e7c71cf3b69"
+   "len": 83938,
+   "sha": "445d8e21527896179c2b97f6"
   },
   "build/openrouter-claude/13": {
-   "len": 82228,
-   "sha": "a5ec16e1115666400d18b81c"
+   "len": 86589,
+   "sha": "5e002f0b61d633020db1c8e7"
   },
   "build/openrouter-claude/15": {
-   "len": 83139,
-   "sha": "46f13646d8997967b5b0a3da"
+   "len": 87500,
+   "sha": "042dc1e0315dff5074a6a282"
   },
   "build/openrouter-claude/17": {
-   "len": 83671,
-   "sha": "8c877f9e18ec4aec9581c343"
+   "len": 88032,
+   "sha": "153d6bdfa11f722fdc6b41f3"
   },
   "build/openrouter-claude/19": {
-   "len": 84061,
-   "sha": "47bb4646dbe86af65ae0bbc8"
+   "len": 88422,
+   "sha": "8fecb3f620d9742b958d8911"
   },
   "build/gemini/1": {
-   "len": 69036,
-   "sha": "292e9ef87660339784b6b323"
+   "len": 73281,
+   "sha": "1d479c23ea8f7b8afd3078b9"
   },
   "build/gemini/3": {
-   "len": 69859,
-   "sha": "773556d65ab92cc5ab79a3aa"
+   "len": 74104,
+   "sha": "9307eef0384d8e8d06cf9898"
   },
   "build/gemini/5": {
-   "len": 71092,
-   "sha": "9bfcec3a891573d974facaab"
+   "len": 75337,
+   "sha": "a881a8e124c18e76f8a8b5e2"
   },
   "build/gemini/7": {
-   "len": 75101,
-   "sha": "383ef247b5917acca555e370"
+   "len": 79346,
+   "sha": "1609fd4bf7373dc5d08ee589"
   },
   "build/gemini/9": {
-   "len": 76039,
-   "sha": "0c140600a6c8d31df8579cd2"
+   "len": 80284,
+   "sha": "bec61b22c84142f85600af8a"
   },
   "build/gemini/11": {
-   "len": 77550,
-   "sha": "a0746d30ef79d2a2373a0307"
+   "len": 81795,
+   "sha": "8ed5ebb6b1b89f3fc3550b04"
   },
   "build/gemini/13": {
-   "len": 80201,
-   "sha": "d1fe35f765afb2f2212a0599"
+   "len": 84469,
+   "sha": "62e98bf093de3fbd6c19f83d"
   },
   "build/gemini/15": {
-   "len": 81134,
-   "sha": "6ae75cdd8fedc4c296f9b085"
+   "len": 85402,
+   "sha": "ccb5b43ac27ac54802b9e6a3"
   },
   "build/gemini/17": {
-   "len": 81671,
-   "sha": "719ee58363fe98ab0bf4dd1a"
+   "len": 85939,
+   "sha": "0be8bfa6d0235d6279880246"
   },
   "build/gemini/19": {
-   "len": 82072,
-   "sha": "2d836e89d3a96631c60599d1"
+   "len": 86340,
+   "sha": "bdf4545e74ca08976b1dbbe3"
   },
   "diagnose/claude/1": {
-   "len": 71627,
-   "sha": "68d924fa613facf1f73f934f"
+   "len": 75965,
+   "sha": "0c1d0ae155747196d1b7892e"
   },
   "diagnose/claude/3": {
-   "len": 73775,
-   "sha": "0ef98e1c0e8745f2146fa00a"
+   "len": 78113,
+   "sha": "8091dbf5ebbc31eb6f77fcad"
   },
   "diagnose/claude/5": {
-   "len": 75841,
-   "sha": "2f279b76d3dc94a2c4293fb1"
+   "len": 80179,
+   "sha": "a6cb4c674875de5aab8187e3"
   },
   "diagnose/claude/7": {
-   "len": 78200,
-   "sha": "13c268a6b57e51022841d4dd"
+   "len": 82538,
+   "sha": "7b0adde4c2703335271c6324"
   },
   "diagnose/claude/9": {
-   "len": 80972,
-   "sha": "2a99530948a7bac147b0d587"
+   "len": 85310,
+   "sha": "52ba1ada67d08f2e2df68086"
   },
   "diagnose/claude/11": {
-   "len": 82348,
-   "sha": "f7b12701981a69cc535f9961"
+   "len": 86686,
+   "sha": "3c404405f4347cd64b598698"
   },
   "diagnose/claude/13": {
-   "len": 84729,
-   "sha": "a0e4bc6363bd26ec86f93911"
+   "len": 89067,
+   "sha": "ff1eb6c3d237d80f65b21da0"
   },
   "diagnose/claude/15": {
-   "len": 86569,
-   "sha": "7e7c4cb5e37e5a59fe386d67"
+   "len": 90907,
+   "sha": "c4aa096d71278ec93b27f176"
   },
   "diagnose/claude/17": {
-   "len": 88697,
-   "sha": "0e24193bebf3bfe4ee4a92a8"
+   "len": 93035,
+   "sha": "1981f88a50d01de56b2f4890"
   },
   "diagnose/claude/19": {
-   "len": 90202,
-   "sha": "5bf15be5bba9fc6ab69d0d21"
+   "len": 94540,
+   "sha": "b90dcdfb9a7c8dbc09c98649"
   },
   "diagnose/claude/21": {
-   "len": 92722,
-   "sha": "9c20ae3009593858b15a9872"
+   "len": 97060,
+   "sha": "e1bc2aab4e8ca57c4197934f"
   },
   "diagnose/claude/23": {
-   "len": 94939,
-   "sha": "2d70e1f8f1d80bcc9fbe876e"
+   "len": 99277,
+   "sha": "e306dfbf5419249e314f4316"
   },
   "diagnose/claude/25": {
-   "len": 105778,
-   "sha": "185bcbe8406322f72c78fa2f"
+   "len": 110116,
+   "sha": "16e896909925b286f2200732"
   },
   "diagnose/claude/27": {
-   "len": 107182,
-   "sha": "296fb6a7c4f7ec7051458845"
+   "len": 111520,
+   "sha": "3f5d68036b44f7181b7a4158"
   },
   "diagnose/claude/29": {
-   "len": 107560,
-   "sha": "2aaaeabba12d2b9ff34f1435"
+   "len": 111898,
+   "sha": "b8b987fc0159246e26e547a5"
   },
   "diagnose/claude-plain/1": {
-   "len": 71540,
-   "sha": "707b610b8111b20e260c1600"
+   "len": 75878,
+   "sha": "e23b25b91e48b1ee86e22ecc"
   },
   "diagnose/claude-plain/3": {
-   "len": 73605,
-   "sha": "0714fc841068117087667ad4"
+   "len": 77943,
+   "sha": "529aa9d4e37016a379c15e0f"
   },
   "diagnose/claude-plain/5": {
-   "len": 75588,
-   "sha": "a973adf24682e71ad67b1266"
+   "len": 79926,
+   "sha": "b25c89f0cbeb4a61a6da1cf2"
   },
   "diagnose/claude-plain/7": {
-   "len": 77864,
-   "sha": "d98afab796d78ca356c4a22f"
+   "len": 82202,
+   "sha": "3f985e2f243f0c6a08ac1c43"
   },
   "diagnose/claude-plain/9": {
-   "len": 80553,
-   "sha": "3d82fa7faf034fd789835c0b"
+   "len": 84891,
+   "sha": "0ef25bd87ca6bb0eb6dbd219"
   },
   "diagnose/claude-plain/11": {
-   "len": 81846,
-   "sha": "c3f98af300dde0493eb31f55"
+   "len": 86184,
+   "sha": "95817aa6dfbd0de6f391062f"
   },
   "diagnose/claude-plain/13": {
-   "len": 84142,
-   "sha": "387793ebf66eb647818d9200"
+   "len": 88480,
+   "sha": "5d5e40723f6e0749b479e003"
   },
   "diagnose/claude-plain/15": {
-   "len": 85897,
-   "sha": "f24a160dcddcb5ebb29e9242"
+   "len": 90235,
+   "sha": "8d1fd770eebb12ff261664d1"
   },
   "diagnose/claude-plain/17": {
-   "len": 87940,
-   "sha": "ccc9cfd80f62dd675543fcf6"
+   "len": 92278,
+   "sha": "9f884a7b407363cdbcb74acd"
   },
   "diagnose/claude-plain/19": {
-   "len": 89360,
-   "sha": "ebf71c12e23a36e136b98a6a"
+   "len": 93698,
+   "sha": "c19e692f34f5cbcd10160b58"
   },
   "diagnose/claude-plain/21": {
-   "len": 91795,
-   "sha": "07b198bcc0d5e1bfb65f0183"
+   "len": 96133,
+   "sha": "bd805071d13e2d630f89476d"
   },
   "diagnose/claude-plain/23": {
-   "len": 93927,
-   "sha": "6ed1b803bc1cc469a7955179"
+   "len": 98265,
+   "sha": "91b5f1413bf2c686914e67fb"
   },
   "diagnose/claude-plain/25": {
-   "len": 104681,
-   "sha": "e3011c4f599e996a1d4a73b5"
+   "len": 109019,
+   "sha": "d08dac2609b87eca350116e2"
   },
   "diagnose/claude-plain/27": {
-   "len": 106000,
-   "sha": "32ce27e09f977cd58bbb20d2"
+   "len": 110338,
+   "sha": "c1865d4bcc349be2e5e96379"
   },
   "diagnose/claude-plain/29": {
-   "len": 106293,
-   "sha": "3542d25e31804f147b0dcee4"
+   "len": 110631,
+   "sha": "5e625ee03f59448d86e76a29"
   },
   "diagnose/openai/1": {
-   "len": 71536,
-   "sha": "8e52769a70f98d09f1f0ce4e"
+   "len": 75874,
+   "sha": "da936f8541c0fb228b178ddb"
   },
   "diagnose/openai/3": {
-   "len": 73583,
-   "sha": "bf6328b64ff7c6d59da55ad1"
+   "len": 77921,
+   "sha": "47621dfc50537edd76d03e56"
   },
   "diagnose/openai/5": {
-   "len": 75556,
-   "sha": "d1ce369695675744bd7685a9"
+   "len": 79894,
+   "sha": "7a46e72bfcc59ded8b9fc3cf"
   },
   "diagnose/openai/7": {
-   "len": 77818,
-   "sha": "d8b82ec9737a2cf49c24d699"
+   "len": 82156,
+   "sha": "f83cf1b462d77ba53cce2558"
   },
   "diagnose/openai/9": {
-   "len": 80489,
-   "sha": "33e2f63bba1b6ab0f95f869d"
+   "len": 84827,
+   "sha": "d4a92b5ac763badf29130434"
   },
   "diagnose/openai/11": {
-   "len": 81776,
-   "sha": "6052c98787bd5ae442998334"
+   "len": 86114,
+   "sha": "128c27f699598dbdf0992882"
   },
   "diagnose/openai/13": {
-   "len": 84066,
-   "sha": "9e756e9270a7179e8199fc19"
+   "len": 88404,
+   "sha": "63b76f08e11bba31f751b621"
   },
   "diagnose/openai/15": {
-   "len": 85811,
-   "sha": "0f4082d58872eeaf8175a8ea"
+   "len": 90149,
+   "sha": "f2a9c8fabff3df32a096575d"
   },
   "diagnose/openai/17": {
-   "len": 87844,
-   "sha": "8b066eba4e82641d48d231f8"
+   "len": 92182,
+   "sha": "46bf4fa1b2936ad5c7730bf8"
   },
   "diagnose/openai/19": {
-   "len": 89286,
-   "sha": "6fefc2b18e72f3eed855f667"
+   "len": 93624,
+   "sha": "61b1d618d659a9601547ba09"
   },
   "diagnose/openai/21": {
-   "len": 91711,
-   "sha": "93635cebd867796688a3b52b"
+   "len": 96049,
+   "sha": "252a024ba97b43f71127b6bd"
   },
   "diagnose/openai/23": {
-   "len": 93849,
-   "sha": "f718ee3c20f88d7a5088037b"
+   "len": 98187,
+   "sha": "087c0c9066b35908168d775f"
   },
   "diagnose/openai/25": {
-   "len": 104601,
-   "sha": "29247f2043b31b93cc825b4f"
+   "len": 108939,
+   "sha": "e54a5a0206f826e3205da0a2"
   },
   "diagnose/openai/27": {
-   "len": 105915,
-   "sha": "13a4431dbb811d489069e36b"
+   "len": 110253,
+   "sha": "cac543bb43a56d584c837c93"
   },
   "diagnose/openai/29": {
-   "len": 106194,
-   "sha": "04bfc60b4dd023e6e0cf27f1"
+   "len": 110532,
+   "sha": "702022ae6931f7e0991d01ea"
   },
   "diagnose/custom/1": {
-   "len": 71537,
-   "sha": "fd681a6a38f12408535193e9"
+   "len": 75875,
+   "sha": "f4fd643eec699757ff7b33d1"
   },
   "diagnose/custom/3": {
-   "len": 73584,
-   "sha": "d8e6ccbad15095bbcc91ab7e"
+   "len": 77922,
+   "sha": "b584e39e7a36751790e59f94"
   },
   "diagnose/custom/5": {
-   "len": 75557,
-   "sha": "72492a6759fc41521b8ff255"
+   "len": 79895,
+   "sha": "32ad6d742c565f995ad78d11"
   },
   "diagnose/custom/7": {
-   "len": 77819,
-   "sha": "479db06f16d8fdc2315eccc4"
+   "len": 82157,
+   "sha": "0b45fabf1845e9646815c7ba"
   },
   "diagnose/custom/9": {
-   "len": 80490,
-   "sha": "f723fe73b718d7bcf010a2f3"
+   "len": 84828,
+   "sha": "842182c0723f9805e6f4166f"
   },
   "diagnose/custom/11": {
-   "len": 81777,
-   "sha": "a7731e0ef2c9520fd031a44a"
+   "len": 86115,
+   "sha": "0fce218f19d405552bcf8c71"
   },
   "diagnose/custom/13": {
-   "len": 84067,
-   "sha": "7fe806f03e8b88ca2c860d3e"
+   "len": 88405,
+   "sha": "f21602496db2cbe1e7b29082"
   },
   "diagnose/custom/15": {
-   "len": 85812,
-   "sha": "273d749535a0618f85f13f26"
+   "len": 90150,
+   "sha": "446151c89f5df947565efcf4"
   },
   "diagnose/custom/17": {
-   "len": 87845,
-   "sha": "19e9cc3df21b7d953be39b68"
+   "len": 92183,
+   "sha": "c9f16f8ac2312d8251bdefc5"
   },
   "diagnose/custom/19": {
-   "len": 89287,
-   "sha": "91222625f608c668b01d018c"
+   "len": 93625,
+   "sha": "fd22fe9c19cd389b24d59f51"
   },
   "diagnose/custom/21": {
-   "len": 91712,
-   "sha": "cf93d859453feb7cbecd2b13"
+   "len": 96050,
+   "sha": "01d1a25007d451907d4f7ee0"
   },
   "diagnose/custom/23": {
-   "len": 93850,
-   "sha": "69b88c2e70153dc4b9597a15"
+   "len": 98188,
+   "sha": "cd06e027e15a83fe90839640"
   },
   "diagnose/custom/25": {
-   "len": 104602,
-   "sha": "3fc9f8011171db0f42cad87a"
+   "len": 108940,
+   "sha": "dbb6c0f73651f07f06a80f7f"
   },
   "diagnose/custom/27": {
-   "len": 105916,
-   "sha": "f3dc78d22f3c867b09a7a5f3"
+   "len": 110254,
+   "sha": "1acb9e0e20846077d47ad975"
   },
   "diagnose/custom/29": {
-   "len": 106195,
-   "sha": "9266c927ce85eab40664c736"
+   "len": 110533,
+   "sha": "dbdee270f85bd8c6aecd38f3"
   },
   "diagnose/openrouter-claude/1": {
-   "len": 71552,
-   "sha": "0042f1c8d74b3c4511d1769d"
+   "len": 75890,
+   "sha": "96904bc08d74bafd75f82f11"
   },
   "diagnose/openrouter-claude/3": {
-   "len": 73599,
-   "sha": "017c7ba812acdcfb6434dec3"
+   "len": 77937,
+   "sha": "91da6fa4c79fe4415df99f18"
   },
   "diagnose/openrouter-claude/5": {
-   "len": 75572,
-   "sha": "89801230835900e3d00824d3"
+   "len": 79910,
+   "sha": "456d06ffae01c66d8d16770a"
   },
   "diagnose/openrouter-claude/7": {
-   "len": 77834,
-   "sha": "5cfe36a4a2c707dcc1dfe1e8"
+   "len": 82172,
+   "sha": "05e946b118f4b3630f62157f"
   },
   "diagnose/openrouter-claude/9": {
-   "len": 80505,
-   "sha": "78345ab4ac245a39853bb21e"
+   "len": 84843,
+   "sha": "ef0b86edfbc92e34cbe3b5fd"
   },
   "diagnose/openrouter-claude/11": {
-   "len": 81792,
-   "sha": "68af7e7186308c1d30778de0"
+   "len": 86130,
+   "sha": "2b08e1f48f74a3dd4e90b99d"
   },
   "diagnose/openrouter-claude/13": {
-   "len": 84082,
-   "sha": "d7bc3a009f349695a9c72ae4"
+   "len": 88420,
+   "sha": "2d8fa0ca8fa5b9539b411253"
   },
   "diagnose/openrouter-claude/15": {
-   "len": 85827,
-   "sha": "f5db68390f233c2bdcc0c400"
+   "len": 90165,
+   "sha": "1b27f302131fc4fbb8ca460d"
   },
   "diagnose/openrouter-claude/17": {
-   "len": 87860,
-   "sha": "593e70da9c676a1856aeb3f2"
+   "len": 92198,
+   "sha": "946357e455b1acb848ebab1d"
   },
   "diagnose/openrouter-claude/19": {
-   "len": 89302,
-   "sha": "a7a175f95284450acb233958"
+   "len": 93640,
+   "sha": "f0e66b07ac183157f6277f6d"
   },
   "diagnose/openrouter-claude/21": {
-   "len": 91727,
-   "sha": "dbc911d864e9c5d257ead44b"
+   "len": 96065,
+   "sha": "5406b28f25d8de3ac57db763"
   },
   "diagnose/openrouter-claude/23": {
-   "len": 93865,
-   "sha": "669622334bffc253af0bc1a5"
+   "len": 98203,
+   "sha": "9582453dfb755714fc290175"
   },
   "diagnose/openrouter-claude/25": {
-   "len": 104617,
-   "sha": "40a7df272abd616a47546922"
+   "len": 108955,
+   "sha": "fae8a910c8e2bd2ca0ce6342"
   },
   "diagnose/openrouter-claude/27": {
-   "len": 105931,
-   "sha": "26d6c63d558b1b76858bb33d"
+   "len": 110269,
+   "sha": "f29d3e285d68a8865d998993"
   },
   "diagnose/openrouter-claude/29": {
-   "len": 106210,
-   "sha": "b774fcb9a0d8e905688933e3"
+   "len": 110548,
+   "sha": "efe6e080bf3f06c8dda59b99"
   },
   "diagnose/gemini/1": {
-   "len": 69414,
-   "sha": "e5901186053bda149c3373cb"
+   "len": 73659,
+   "sha": "6d62329eab7548a1c1cd8952"
   },
   "diagnose/gemini/3": {
-   "len": 71479,
-   "sha": "e64de08c2bac1b4d7a4e79f1"
+   "len": 75724,
+   "sha": "67d97297b26836f5dc628a99"
   },
   "diagnose/gemini/5": {
-   "len": 73467,
-   "sha": "cc30d90300ee561cc0cc3b74"
+   "len": 77712,
+   "sha": "c45e5f2f8e9256e4d28b64f4"
   },
   "diagnose/gemini/7": {
-   "len": 75752,
-   "sha": "21c762f6335c0c505e889f1d"
+   "len": 79997,
+   "sha": "17f0f4e200ff7a0eb9a6fb88"
   },
   "diagnose/gemini/9": {
-   "len": 78440,
-   "sha": "65a5569c375ea2b7711bc8c4"
+   "len": 82685,
+   "sha": "d41948bff3b7998b507a5b3a"
   },
   "diagnose/gemini/11": {
-   "len": 79740,
-   "sha": "0c56815003ca9a0565633823"
+   "len": 83985,
+   "sha": "d97ad7fa2dd8da423e05a6c0"
   },
   "diagnose/gemini/13": {
-   "len": 82045,
-   "sha": "edff0bd657457745fd854da5"
+   "len": 86290,
+   "sha": "cfb056a5cee50901e5fbed20"
   },
   "diagnose/gemini/15": {
-   "len": 83810,
-   "sha": "0b26ddd828a64b06d1c3b2c5"
+   "len": 88055,
+   "sha": "a677020a4551bdcb3bceb257"
   },
   "diagnose/gemini/17": {
-   "len": 85868,
-   "sha": "e967c26c93980748814e194c"
+   "len": 90113,
+   "sha": "68f3a2d907797cf61bf0868b"
   },
   "diagnose/gemini/19": {
-   "len": 87300,
-   "sha": "d09b6b78b442cfdab515072d"
+   "len": 91545,
+   "sha": "e82dacec6a43d82678d10962"
   },
   "diagnose/gemini/21": {
-   "len": 89744,
-   "sha": "8e6e6a89812332d5b7d33710"
+   "len": 93989,
+   "sha": "4208c2961d01bfa9e8c172d0"
   },
   "diagnose/gemini/23": {
-   "len": 91889,
-   "sha": "ad2f8a1cf81bdad5a7ebdc81"
+   "len": 96134,
+   "sha": "10ce8c7861cd4165575c5743"
   },
   "diagnose/gemini/25": {
-   "len": 102654,
-   "sha": "2c8664baa666ffea4e9b6bde"
+   "len": 106899,
+   "sha": "70ced28bb8ddfc682e2e8d8d"
   },
   "diagnose/gemini/27": {
-   "len": 103976,
-   "sha": "020ee3b842f537f85e37b0be"
+   "len": 108221,
+   "sha": "84fbe1d4ee14f8bffb44edb2"
   },
   "diagnose/gemini/29": {
-   "len": 104277,
-   "sha": "28fceb75c80a01be1d45ea4a"
+   "len": 108522,
+   "sha": "7554147d853e09a606800159"
   }
  }
 }

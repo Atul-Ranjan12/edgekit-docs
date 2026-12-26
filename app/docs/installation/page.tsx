@@ -103,12 +103,12 @@ pip install -e ".[viz,ml]"       # combine groups with a comma`}
       <CodeBlock
         lang="bash"
         code={`python -c "import edgekit as ek; print(ek.__version__)"
-# 0.1.0`}
+# 0.5.1`}
       />
 
       <P>
         If you installed <Code>[dev]</Code> (or <Code>[all]</Code>), run the suite from the repo root. All
-        99 tests should pass — the load-bearing ones are the causality property tests (perturb a future
+        473 tests should pass — the load-bearing ones are the causality property tests (perturb a future
         bar, assert the past doesn&apos;t move), the statistical-validity checks (a no-edge strategy must not
         score significant), and the tree-export round-trip (cloud-safe inference matches scikit-learn to 1e-6).
       </P>

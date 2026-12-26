@@ -20,7 +20,7 @@ import { TEMPLATES } from "./templates";
 import { monteCarlo } from "./mc";
 import { account, gateName, moneyLine, usd, verdictLine } from "./plain";
 import { excursion } from "./ta";
-import type { Backtest, BookFile, Cost, Dataset, Experiment, Gate, Holdout, Indicator, IndResult, Market, Mission, Params, Run, Strategy, ToolCall, Trade, Turn, Version } from "./types";
+import type { Backtest, BookFile, Cost, Dataset, Experiment, Gate, Holdout, Indicator, IndResult, Market, Mission, MlFeatures, MlModel, MlOpts, MlResult, Params, Run, Strategy, ToolCall, Trade, Turn, Version } from "./types";
 import { errText, fmt, hash, isAbort, uid } from "./util";
 
 export const COSTS: Record<string, { label: string; cost: Cost; note: string }> = {
@@ -51,10 +51,43 @@ export const SERVICES: Services = { crossref: true, openalex: true, wiki: true, 
 /** tokens: what the provider counted over the conversation. lean: set when a conversation starts with token saving on, and never changed after. */
 type Chat = { id: string; at: number; title: string; turns: Turn[]; tokens: Usage; lean?: LeanPin };
 type GridPoint = { daily: number[]; sharpe: number; ev: number; total: number; n: number; error?: string };
-type Busy = { kind: "backtest" | "gauntlet" | "holdout" | "sweep"; label: string } | null;
+type Busy = { kind: "backtest" | "gauntlet" | "holdout" | "sweep" | "ml"; label: string } | null;
+export const ML_MODELS: Record<MlModel, string> = { logit: "Logistic", ridge: "Ridge", rf: "Random forest", hgb: "Gradient boosting" };
+/** The feature families a browser market can supply, with the prefix their columns carry. */
+export const ML_FAMILIES: { id: string; name: string; prefix: string; what: string }[] = [
+  { id: "returns", name: "Returns", prefix: "ret_", what: "past returns over 1 to 72 bars, in units of recent volatility" },
+  { id: "volatility", name: "Volatility", prefix: "vol_", what: "recent against longer volatility, the bar's range, the volatility regime" },
+  { id: "trend", name: "Trend", prefix: "trend_", what: "distance from moving averages, place in the recent range, how straight the move was" },
+  { id: "volume", name: "Volume", prefix: "volu_", what: "volume against its own recent level" },
+  { id: "flow", name: "Order flow", prefix: "flow_", what: "buying against selling volume and trade counts, where the market has them" },
+  { id: "calendar", name: "Calendar", prefix: "cal_", what: "hour of day and day of week" },
+];
+/** The machine-learning panel: the last fit, what it was run with, and the audited feature table of the loaded market. */
+export type MlState = {
+  note: string | null; error: string; result: MlResult | null; opts: MlOpts | null; base: { id: string; name: string } | null;
+  market: string; ms: number; opened?: string; features: MlFeatures | null; featKey: string; unavailable: string;
+};
+const ML_SHARES = { meta: [0.1, 0.3, 0.5], signal: [0.1, 0.2, 0.3] };
+/** A fit as the assistant is sent it. The headline carries the verdict, the control and the canaries, so shortening an old result cannot drop them. */
+function mlBrief(r: MlResult) {
+  const c = r.control ?? {}, p = c.p_value, adj = c.p_value_after_all_looks, can = r.canaries?.status ?? "not run", r3 = (x?: number | null) => (x == null ? null : Number(x.toFixed(3)));
+  return {
+    headline: `${r.verdict.replace(/\.$/, "")}. Control p-value ${p == null ? "not measurable" : p.toFixed(3)}${adj == null ? "" : `, ${adj.toFixed(3)} after ${r.looks} look${r.looks === 1 ? "" : "s"}`}${c.requested_skip_share != null && c.realised_skip_share != null ? `. Asked to skip ${(c.requested_skip_share * 100).toFixed(0)}%, skipped ${(c.realised_skip_share * 100).toFixed(1)}%` : ""}. Leakage canaries: ${can}${r.canaries?.alarm ? " (" + [r.canaries.alarm].flat().join("; ") + ")" : ""}`,
+    verdict: r.verdict, model: r.model, mode: r.mode === "meta" ? "filter on the strategy's own entries" : "standalone model strategy",
+    control: c, canaries: r.canaries ?? null,
+    warnings: [...(r.warnings ?? []), ...(r.seeds?.all_below_no_skill && !(r.warnings ?? []).some((w) => /below|worse than chance/i.test(w)) ? ["CONSISTENTLY WORSE THAN CHANCE: every seed scores below no skill. That is not stability and not a signal to invert."] : []),
+      ...(c.stored_run_agrees === false && !(r.warnings ?? []).some((w) => /agree|stored run/i.test(w)) ? ["The stored run of the generated strategy is not the set of trades the control scored."] : [])],
+    ...(c.requested_skip_share != null ? { skip_share: { requested: c.requested_skip_share, realised: c.realised_skip_share ?? null } } : {}),
+    looks_counted: r.looks ?? null,
+    ...(r.unfiltered ? { unfiltered: { ...r.unfiltered, max_drawdown_r: r3(r.drawdown_r?.unfiltered) } } : {}),
+    ...(r.with_model ? { with_model: { ...r.with_model, max_drawdown_r: r3(r.drawdown_r?.with_model) } } : {}),
+    model_score_out_of_sample: r.score ?? null, seeds: r.seeds ?? null, by_year: r.by_year ?? null, most_important_features: r.important ?? [],
+    bars_used: r.bars, capped_to_recent_bars: r.capped_to_recent_bars ?? false, refits: r.refits ?? 0, seconds: r.seconds,
+  };
+}
 
 // ---- the workspace: ten panels in up to four groups, two per column ---------
-export type PanelId = "chart" | "chat" | "code" | "results" | "trades" | "gauntlet" | "montecarlo" | "params" | "plan" | "compare" | "notebook" | "research" | "simulate" | "memory" | "log" | "flow" | "book" | "indicators" | "mission";
+export type PanelId = "chart" | "chat" | "code" | "results" | "trades" | "gauntlet" | "montecarlo" | "params" | "plan" | "compare" | "notebook" | "research" | "simulate" | "memory" | "log" | "flow" | "book" | "indicators" | "mission" | "ml";
 export type Slot = "a" | "b" | "c" | "d"; // a over b on the left, c over d on the right
 export type Layout = { slots: Record<Slot, PanelId[]>; active: Record<Slot, PanelId | null>; max: Slot | null };
 export const PANELS: Record<PanelId, { title: string; home: Slot }> = {
@@ -64,7 +97,10 @@ export const PANELS: Record<PanelId, { title: string; home: Slot }> = {
   research: { title: "Research", home: "c" }, simulate: { title: "Account sim", home: "b" }, memory: { title: "Memory", home: "b" }, log: { title: "Activity log", home: "b" },
   flow: { title: "Order flow", home: "b" }, book: { title: "Book", home: "b" },
   indicators: { title: "Indicators", home: "c" }, mission: { title: "Research plan", home: "c" },
+  ml: { title: "Machine learning", home: "b" },
 };
+/** Panels that start closed: opened from Panels, from a group's + menu, or by the assistant when it uses them. */
+const CLOSED: PanelId[] = ["ml"];
 const LAYOUT = "playground-layout-v3", KNOWN = "playground-panels-known";
 export const PINNED: PanelId[] = ["chart", "chat"];
 const FIRST: PanelId[] = ["chart", "chat", "code", "results", "trades", "gauntlet", "montecarlo", "params", "plan", "compare", "notebook"];
@@ -82,7 +118,7 @@ function readLayout(): Layout {
     // panels added since this layout was saved appear in their home group; ones the person closed stay closed
     let known: string[] = FIRST;
     try { known = JSON.parse(localStorage.getItem(KNOWN) ?? "") as string[]; } catch { /* first visit since they were added */ }
-    for (const p of Object.keys(PANELS) as PanelId[]) if (!known.includes(p) && !seen.has(p)) { l.slots[PANELS[p].home].push(p); l.active[PANELS[p].home] ??= p; }
+    for (const p of Object.keys(PANELS) as PanelId[]) if (!known.includes(p) && !seen.has(p) && !CLOSED.includes(p)) { l.slots[PANELS[p].home].push(p); l.active[PANELS[p].home] ??= p; }
     localStorage.setItem(KNOWN, JSON.stringify(Object.keys(PANELS)));
     // the chart and the chat are the product: a layout saved without them gets them back
     for (const p of PINNED) if (!l.slots.a.concat(l.slots.b, l.slots.c, l.slots.d).includes(p)) { l.slots[PANELS[p].home].unshift(p); l.active[PANELS[p].home] = p; }
@@ -114,6 +150,7 @@ export type State = {
   buried: { symbol: string; key: string; sharpe: number }[]; // configurations tried by strategies since deleted
   /** A file waiting in the import dialog: how it will be read, and how far the reading has got. */
   importing: { file: File; plan: Plan | null; progress: number | null; error: string } | null;
+  ml: MlState;
 };
 
 const newChat = (): Chat => ({ id: uid(), at: Date.now(), title: "", turns: [], tokens: { input: 0, output: 0 } });
@@ -152,6 +189,7 @@ export class Lab {
     conn: null, models: [], focus: null, sel: null, replayAsk: 0, reportFor: null, layout: defaultLayout(), sweeps: [],
     fast: null, fastModels: [], dataKeys: {}, memory: [], log: [], research: [], practice: [], ask: null, researching: null, researchError: "", hub: null, usage: {}, shown: { id: "chat", n: 0 },
     indicators: [], indOut: {}, books: [], bookView: null, missions: [], skills: [], buried: [], importing: null,
+    ml: { note: null, error: "", result: null, opts: null, base: null, market: "", ms: 0, features: null, featKey: "", unavailable: "" },
   };
   private raw: Dataset | null = null; // the market as loaded, before imported order-book columns are laid onto it
   private bookFiles = new Map<string, BookFile>();
@@ -186,7 +224,7 @@ export class Lab {
   async start() {
     if (this.started) return;
     this.started = true;
-    this.engine = new Engine((engine) => this.set({ engine }));
+    this.engine = new Engine((engine) => this.set({ engine }), (note, failed) => this.set({ ml: { ...this.state.ml, note, ...(failed ? { unavailable: failed } : {}) } }));
     this.engine.warm(1);
     navigator.storage?.persist?.().catch(() => {}); // ask the browser not to evict the notebook
     const [saved, strategies, versions, runs, chats] = await Promise.all([
@@ -440,6 +478,66 @@ export class Lab {
     this.set({ versions: [...this.state.versions, v] });
     void db.put("versions", v);
     return v;
+  }
+
+  // ---- machine learning ------------------------------------------------------
+  /** The audited feature table of the loaded market. Nothing is fitted. */
+  async mlFeatures(families?: string[] | null): Promise<MlFeatures> {
+    const { dev } = this.state;
+    if (!dev) throw new Error("No market is loaded.");
+    const f = await this.engine.call<MlFeatures>("ml_features", { families: families?.length ? families : null }, dev);
+    if (!families?.length) this.set({ ml: { ...this.state.ml, features: f, featKey: dev.key } });
+    return f;
+  }
+
+  /**
+   * Fit a model in the browser: a filter on the current strategy's own entries (meta), or a standalone model strategy
+   * (signal). The library judges it against its control; the result is kept for the Machine learning panel. A filter
+   * reads every loaded bar, since it trains on the strategy's trades and is quick; a model strategy trains on every
+   * bar and keeps the library's cap for a browser (the most recent 6,000 bars, 3,000 for tree models).
+   */
+  async mlRun(o: MlOpts, by: "you" | "agent" = "you"): Promise<MlResult> {
+    const { dev, current } = this.state;
+    if (!dev || !current) throw new Error("Load a market first.");
+    if (this.state.busy) throw new Error("Another test is running. Wait for it to finish.");
+    this.flush();
+    const stop = (message: string) => { this.set({ ml: { ...this.state.ml, error: message, result: null } }); return new Error(message); };
+    if (o.mode === "meta" && /\(\s*MetaLabel\s*,/.test(this.state.code)) throw stop("This strategy already has a model filter on it, and a filter cannot be stacked on a filter. Open the strategy it was built from and filter that one.");
+    const meta = o.mode === "meta", code = this.state.code, cost = this.cost, t0 = Date.now();
+    const share = ML_SHARES[o.mode].reduce((a, b) => (Math.abs(b - o.share) < Math.abs(a - o.share) ? b : a));
+    const opts: MlOpts = { ...o, share, families: o.families?.length ? o.families : null };
+    const what = meta ? `${ML_MODELS[o.model]} filter on ${current.name}` : `${ML_MODELS[o.model]} model strategy`;
+    this.set({ busy: { kind: "ml", label: "Training the model" }, ml: { ...this.state.ml, error: "", result: null, opened: undefined, opts, base: { id: current.id, name: current.name }, market: `${dev.ds.symbol} ${dev.ds.tf}` } });
+    try {
+      const common = { cost, model: o.model, families: opts.families };
+      const res = await this.engine.call<MlResult>(meta ? "ml_meta" : "ml_signal", meta ? { ...common, code, skip_share: share, max_bars: dev.ds.t.length }
+        : { ...common, enter_share: share, hold: o.hold ?? 24, stop_atr: o.stopAtr ?? 2, sides: o.sides ?? "both" }, dev);
+      if (res.from != null && res.equity) { // drawdown is not in the library's summary: measure both curves from the first bar the model traded
+        const dd = (e: { t: number[]; r: number[] }) => { let peak = -Infinity, worst = 0, any = false; e.t.forEach((t, i) => { if (t < res.from!) return; any = true; peak = Math.max(peak, e.r[i]); worst = Math.max(worst, peak - e.r[i]); }); return any ? worst : null; };
+        let plain: number | null = null;
+        if (meta) { try { plain = dd((await this.engine.call<Backtest>("backtest", { code, cost }, dev)).equity); } catch { /* the table shows a dash */ } }
+        res.drawdown_r = { with_model: dd(res.equity), unfiltered: plain };
+      }
+      this.set({ busy: null, ml: { ...this.state.ml, result: res, note: null, ms: Date.now() - t0 } });
+      this.logIt({ kind: "test", by, ok: true, ms: Date.now() - t0, strategy: current.name, title: "Machine learning: " + what, detail: `${dev.ds.symbol} ${dev.ds.tf}. ${res.verdict}` });
+      return res;
+    } catch (e) {
+      this.set({ busy: null, ml: { ...this.state.ml, note: null, error: isAbort(e) ? "" : errText(e) } });
+      throw e;
+    }
+  }
+
+  /** Load the strategy file the last fit wrote as a new strategy and backtest it, so it is a run like any other. */
+  async mlOpen(by: "you" | "agent" = "you", note?: string): Promise<Run | null> {
+    const { result: res, base, opts } = this.state.ml;
+    if (!res?.code || !opts || this.state.busy) return null;
+    const from = this.state.strategies.find((s) => s.id === base?.id), label = ML_MODELS[opts.model];
+    const s = await this.newStrategy("blank", (res.mode === "meta" ? `${base?.name ?? "Strategy"} + ${label} filter` : `${label} model strategy`).slice(0, 80), res.code);
+    if (from?.hypothesis && (by === "agent" || res.mode === "meta")) this.putStrategy({ ...s, hypothesis: from.hypothesis }); // the same idea, with a model on top
+    if (by === "agent") this.agentSaw = hash(res.code.trim());
+    const r = await this.backtest(by, note ?? `Written by the Machine learning panel. Against its control the model ${res.verdict}`);
+    if (r) this.set({ ml: { ...this.state.ml, opened: r.id } });
+    return r;
   }
 
   // ---- the ledger ----------------------------------------------------------
@@ -1724,6 +1822,30 @@ export class Lab {
         const code = saved?.code ?? (want.includes("def indicator") ? want : "");
         if (!code) throw new Error(`There is no saved indicator called "${want.slice(0, 60)}". Saved: ${this.state.indicators.map((x) => x.name).join(", ") || "none"}. Pass a full indicator file, or write_indicator first.`);
         return JSON.stringify(await this.engine.call("signal", { code, cost: this.cost }, this.state.dev));
+      }
+      case "ml_features": {
+        const fams = String(a.families ?? "").split(/[,\s]+/).filter(Boolean);
+        const f = await this.mlFeatures(fams);
+        this.reveal("ml");
+        return JSON.stringify({ audit: f.audit, bars: f.bars, features: f.features, refused_by_the_audit: f.refused, drifting: f.non_stationary_hints, redundant_pairs: f.redundant_pairs,
+          reading: "Every feature is built from closed bars and moved one bar later; the audit rebuilds the table with the future removed and refuses any column that changes. Nothing was fitted, so nothing is counted." });
+      }
+      case "ml_filter": case "ml_strategy": {
+        needHypothesis();
+        withinBudget();
+        const meta = call.name === "ml_filter", num = (x: string | undefined, d: number) => (Number.isFinite(Number(x)) && String(x ?? "").trim() ? Number(x) : d);
+        const model = (["logit", "ridge", "rf", "hgb"] as MlModel[]).find((m) => m === String(a.model ?? "logit").trim().toLowerCase());
+        if (!model) throw new Error("model is one of logit, ridge, rf, hgb.");
+        const fams = String(a.families ?? "").split(/[,\s]+/).filter(Boolean), share = num(meta ? a.skip_share : a.enter_share, meta ? 0.3 : 0.2);
+        this.reveal("ml");
+        const res = await this.mlRun({ mode: meta ? "meta" : "signal", model, share: share > 1 ? share / 100 : share, families: fams.length ? fams : null,
+          hold: Math.round(Math.min(500, Math.max(2, num(a.hold, 24)))), stopAtr: Math.min(10, Math.max(0.5, num(a.stop_atr, 2))), sides: /long/i.test(a.sides ?? "") ? "long" : /short/i.test(a.sides ?? "") ? "short" : "both" }, "agent");
+        if (!res.code) return JSON.stringify({ headline: res.verdict + ". Nothing was fitted, so there is no control and no canary to report.", verdict: res.verdict, bars_used: res.bars, warnings: ["No model was trained. " + (meta ? "The strategy closes too few trades on this market for a filter: about 300 are needed for one worth reading." : "Load more history.")] });
+        const r = await this.mlOpen("agent", "Machine learning (" + ML_MODELS[model] + "): " + a.reason);
+        return JSON.stringify({ ...mlBrief(res), reason_given: a.reason,
+          ...(r ? { opened_as: `"${r.strategyName}" is now the current strategy, backtested${meta ? "; the strategy without the model is still saved under its own name" : ""}. run_gauntlet, reports and the book work on it like any other.`, backtest_of_the_new_strategy: brief(r) }
+            : { opened_as: "The new strategy could not be backtested: " + lastError().message }),
+          reading: "The verdict is the model against its control, not against zero: for a filter, the same number of entries removed at random; for a model strategy, its own entries moved to other dates. Quote the control p-value after all looks. looks_counted is the number of model settings chosen among; seeds are a stability check and are not looks. with_model and unfiltered cover only the bars after the first model was trained; the new strategy stands aside until then. For a filter its backtest should show the same trades as with_model (control.stored_run_agrees says whether it does); for a model strategy the backtest covers every loaded bar while the fit read only the most recent ones, so the two differ. Neither is evidence the model helps: only the control is. Adds nothing is the usual answer and a finding: record it and do not fit a second model on the same entries without a new reason." });
       }
       case "simulate_account": {
         const run = this.state.run;

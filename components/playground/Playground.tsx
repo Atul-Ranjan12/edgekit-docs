@@ -22,6 +22,7 @@ import { Editor } from "./Editor";
 import { ImportDialog } from "./ImportDialog";
 import { HubDialog, LogView, MemoryView, ResearchView, SimulatorView } from "./Hub";
 import { MonteCarloView, ParamsView } from "./Labs";
+import { MlView } from "./Ml";
 import { AccountFields, PlanView } from "./Plan";
 import { GauntletView, NotebookView, Reports, ResultsView, TradesView } from "./Results";
 
@@ -51,7 +52,7 @@ const VIEWS: Record<PanelId, () => React.ReactNode> = {
   chart: () => <Chart />, chat: () => <Agent />, code: () => <CodePane />, results: () => <ResultsView />, trades: () => <TradesView />,
   gauntlet: () => <GauntletView />, montecarlo: () => <MonteCarloView />, params: () => <ParamsView />, plan: () => <PlanView />, compare: () => <CompareView />, notebook: () => <NotebookView />,
   research: () => <ResearchView />, simulate: () => <SimulatorView />, memory: () => <MemoryView />, log: () => <LogView />, flow: () => <FlowView />, book: () => <BookView />,
-  indicators: () => <IndicatorsView />, mission: () => <MissionView />,
+  indicators: () => <IndicatorsView />, mission: () => <MissionView />, ml: () => <MlView />,
 };
 const FILL: PanelId[] = ["chart", "chat", "code", "research", "indicators"]; // these manage their own scrolling
 const SLOT_NAME: Record<Slot, string> = { a: "top left", b: "bottom left", c: "top right", d: "bottom right" };
@@ -210,8 +211,8 @@ function Narrow() {
         )}
       </div>
       <nav role="tablist" aria-label="Panels" className="grid shrink-0 border-t border-border bg-bg pb-[env(safe-area-inset-bottom)]" style={{ gridTemplateColumns: `repeat(${bar.length + 1}, minmax(0, 1fr))` }}>
-        {bar.map((id) => <button key={id} role="tab" aria-selected={cur === id && !more} onClick={() => go(id)} className={`${tab} ${cur === id && !more ? "font-medium text-accent" : "text-muted"}`}><span aria-hidden className={`h-0.5 w-5 rounded-full ${cur === id && !more ? "bg-accent" : "bg-transparent"}`} /><span className="truncate py-1">{PANELS[id].title}</span></button>)}
-        <button role="tab" aria-selected={more || rest.includes(cur)} aria-haspopup="menu" onClick={() => setMore(!more)} className={`${tab} ${more || rest.includes(cur) ? "font-medium text-accent" : "text-muted"}`}><span aria-hidden className={`h-0.5 w-5 rounded-full ${more || rest.includes(cur) ? "bg-accent" : "bg-transparent"}`} /><span className="truncate py-1">{rest.includes(cur) ? PANELS[cur].title : "More"}</span></button>
+        {bar.map((id) => <button key={id} role="tab" aria-selected={cur === id && !more} onClick={() => go(id)} className={`${tab} ${cur === id && !more ? "font-medium text-accent" : "text-muted"}`}><span aria-hidden className={`h-0.5 w-5 rounded-full ${cur === id && !more ? "bg-accent" : "bg-transparent"}`} /><span className="max-w-full truncate py-1">{PANELS[id].title}</span></button>)}
+        <button role="tab" aria-selected={more || rest.includes(cur)} aria-haspopup="menu" onClick={() => setMore(!more)} className={`${tab} ${more || rest.includes(cur) ? "font-medium text-accent" : "text-muted"}`}><span aria-hidden className={`h-0.5 w-5 rounded-full ${more || rest.includes(cur) ? "bg-accent" : "bg-transparent"}`} /><span className="max-w-full truncate py-1">{rest.includes(cur) ? PANELS[cur].title : "More"}</span></button>
       </nav>
     </div>
   );

@@ -1,18 +1,19 @@
 {
  "name": "book",
  "say": "Run a short research mission, and put this strategy on a book of two coins.",
- "recordedAt": "2026-12-26T15:39:48.085Z",
+ "recordedAt": "2026-12-26T19:02:50.996Z",
  "wire": "openai-compatible",
  "lean": null,
  "tokens": {
-  "input": 175998,
-  "output": 360
+  "input": 185747,
+  "output": 360,
+  "cacheRead": 0
  },
  "turns": [
   {
    "role": "user",
    "text": "Run a short research mission, and put this strategy on a book of two coins.",
-   "context": "<lab_state>\nMarket: BTCUSDT 4h, 17480 development bars from 1 Jan 2018 to 25 Dec 2025. Sealed from 26 Dec 2025.\nBar columns: open, high, low, close, volume, buy_volume, sell_volume, delta, trades.\nCosts: Perp taker, 12.0 bps round trip plus 3.0 bps a day.\nTheir account for money figures: $10,000, risking 1% on each trade, so 1R = $100.\nConfigurations already counted on BTCUSDT: 38. Budget: 8 backtests per hypothesis.\nGauntlet pass marks: house rules. Only the person changes these, in Settings. If they are easier than the house rules, say so whenever you report a verdict.\nCurrent strategy: \"Moving-average cross\". Hypothesis: Go long when the 20-bar average crosses above the 100-bar average and short on the opposite cross; exit on the opposite cross..\nEditor code:\nimport numpy as np\nimport pandas as pd\nimport edgekit as ek\nfrom edgekit.core import lag\nfrom edgekit.engine import EntryIntent\nfrom edgekit.indicators import atr, donchian, ema, rsi, sma\n\n\nclass SmaCross(ek.strategy.BaseStrategy):\n    \"\"\"Go with the fast average when it crosses the slow one. Exit on the opposite cross.\"\"\"\n\n    def __init__(self, fast=20, slow=100, atr_n=20, stop_mult=2.5):\n        self.fast, self.slow, self.atr_n, self.stop_mult = fast, slow, atr_n, stop_mult\n\n    def prepare(self, bars):\n        # Runs once. lag() shifts an indicator by one bar, so bar i only sees data up to i-1.\n        o, h, l, c = (bars[k].to_numpy(float) for k in (\"open\", \"high\", \"low\", \"close\"))\n        return dict(o=o, fast=lag(sma(c, self.fast)), slow=lag(sma(c, self.slow)),\n                    atr=lag(atr(h, l, c, self.atr_n)))\n\n    def entry(self, bars, P, i):\n        f, s, a = P[\"fast\"], P[\"slow\"], P[\"atr\"][i]\n        if not a > 0:                       # also false while the indicators warm up\n            return None\n        if f[i] > s[i] and f[i - 1] <= s[i - 1]:\n            return EntryIntent(1, P[\"o\"][i], self.stop_mult * a)\n        if f[i] < s[i] and f[i - 1] >= s[i - 1]:\n            return EntryIntent(-1, P[\"o\"][i], self.stop_mult * a)\n        return None\n\n    def exit(self, bars, P, pos, i):\n        # The engine checks pos[\"stop\"] first. Return a price to close, or None to hold.\n        if (P[\"fast\"][i] - P[\"slow\"][i]) * pos[\"d\"] < 0:\n            return P[\"o\"][i]\n        return None\n\nCustom indicators (1 on the chart): Trend gap.\nVoice: trader.\nMemory (notes kept across conversations; the person can read and edit them in the Memory panel):\n- [c3395d] lesson: Moving-average cross (BTCUSDT 4h): needs more data. A plain average cross on one market is a weak form of trend following; judge it by the gauntlet, not the backtest.\n</lab_state>"
+   "context": "<lab_state>\nMarket: BTCUSDT 4h, 17480 development bars from 1 Jan 2018 to 25 Dec 2025. Sealed from 26 Dec 2025.\nBar columns: open, high, low, close, volume, buy_volume, sell_volume, delta, trades.\nCosts: Perp taker, 12.0 bps round trip plus 3.0 bps a day.\nTheir account for money figures: $10,000, risking 1% on each trade, so 1R = $100.\nConfigurations already counted on BTCUSDT: 38. Budget: 8 backtests per hypothesis.\nGauntlet pass marks: house rules. Only the person changes these, in Settings. If they are easier than the house rules, say so whenever you report a verdict.\nCurrent strategy: \"Moving-average cross\". Hypothesis: Go long when the 20-bar average crosses above the 100-bar average and short on the opposite cross; exit on the opposite cross..\nEditor code:\nimport numpy as np\nimport pandas as pd\nimport edgekit as ek\nfrom edgekit.core import lag\nfrom edgekit.engine import EntryIntent\nfrom edgekit.indicators import atr, donchian, ema, rsi, sma\n\n\nclass SmaCross(ek.strategy.BaseStrategy):\n    \"\"\"Go with the fast average when it crosses the slow one. Exit on the opposite cross.\"\"\"\n\n    def __init__(self, fast=20, slow=100, atr_n=20, stop_mult=2.5):\n        self.fast, self.slow, self.atr_n, self.stop_mult = fast, slow, atr_n, stop_mult\n\n    def prepare(self, bars):\n        # Runs once. lag() shifts an indicator by one bar, so bar i only sees data up to i-1.\n        o, h, l, c = (bars[k].to_numpy(float) for k in (\"open\", \"high\", \"low\", \"close\"))\n        return dict(o=o, fast=lag(sma(c, self.fast)), slow=lag(sma(c, self.slow)),\n                    atr=lag(atr(h, l, c, self.atr_n)))\n\n    def entry(self, bars, P, i):\n        f, s, a = P[\"fast\"], P[\"slow\"], P[\"atr\"][i]\n        if not a > 0:                       # also false while the indicators warm up\n            return None\n        if f[i] > s[i] and f[i - 1] <= s[i - 1]:\n            return EntryIntent(1, P[\"o\"][i], self.stop_mult * a)\n        if f[i] < s[i] and f[i - 1] >= s[i - 1]:\n            return EntryIntent(-1, P[\"o\"][i], self.stop_mult * a)\n        return None\n\n    def exit(self, bars, P, pos, i):\n        # The engine checks pos[\"stop\"] first. Return a price to close, or None to hold.\n        if (P[\"fast\"][i] - P[\"slow\"][i]) * pos[\"d\"] < 0:\n            return P[\"o\"][i]\n        return None\n\nCustom indicators (1 on the chart): Trend gap.\nVoice: trader.\nMemory (notes kept across conversations; the person can read and edit them in the Memory panel):\n- [ec0602] lesson: Moving-average cross (BTCUSDT 4h): needs more data. A plain average cross on one market is a weak form of trend following; judge it by the gauntlet, not the backtest.\n</lab_state>"
   },
   {
    "role": "assistant",
@@ -148,7 +149,7 @@
     {
      "id": "call_032",
      "name": "order_flow",
-     "content": "{\"bar_flow\":{\"bars\":200,\"buy_share\":0.4812,\"cvd\":-21114.26,\"price_change\":0.0309,\"highs_without_buying\":11,\"lows_without_selling\":1,\"last_10_deltas\":[106.3,-185.37,-63.18,-26.73,-14.41,-32.4,72.87,-57.89,-313.22,30.38],\"trades_per_bar\":776640},\"live_book_now\":{\"mid\":49373.994999999995,\"spread_bps\":0.002,\"microprice\":49373.991532127264,\"imbalance_top_10\":-0.8099,\"imbalance_top_100\":-0.4311,\"within_5_bps\":{\"bid_size\":19.0938,\"ask_size\":22.1713,\"imbalance\":-0.0746},\"within_20_bps\":{\"bid_size\":101.7725,\"ask_size\":80.5727,\"imbalance\":0.1163},\"book_reaches_bps\":53.8512,\"buy_walls\":[{\"price\":49288.55,\"size\":7.55168},{\"price\":49175.92,\"size\":7.34639},{\"price\":49157.73,\"size\":6.45983}],\"sell_walls\":[{\"price\":49499.7,\"size\":13.17421},{\"price\":49507.87,\"size\":7.15595},{\"price\":49558.36,\"size\":5.80705}],\"market_buy_cost_bps\":{\"10k\":0,\"100k\":0,\"1m\":1.0893}},\"imported_book_columns\":{\"unavailable\":\"No order book file has been imported for this market. Historical order books are not free anywhere, so they come from a file the person recorded or bought (market menu, Load a file).\"},\"note\":\"bar_flow is in every bar of the test data and can be backtested. live_book_now is a single moment and cannot. imported_book_columns can be backtested, but only on the bars that have a value: the rest are NaN.\"}",
+     "content": "{\"bar_flow\":{\"bars\":200,\"buy_share\":0.4812,\"cvd\":-21114.26,\"price_change\":0.0309,\"highs_without_buying\":11,\"lows_without_selling\":1,\"last_10_deltas\":[106.3,-185.37,-63.18,-26.73,-14.41,-32.4,72.87,-57.89,-313.22,30.38],\"trades_per_bar\":776640},\"live_book_now\":{\"mid\":49578.205,\"spread_bps\":0.002,\"microprice\":49578.20450285318,\"imbalance_top_10\":-0.082,\"imbalance_top_100\":-0.2382,\"within_5_bps\":{\"bid_size\":39.6321,\"ask_size\":39.7349,\"imbalance\":-0.0013},\"within_20_bps\":{\"bid_size\":197.6249,\"ask_size\":129.5793,\"imbalance\":0.208},\"book_reaches_bps\":50.7612,\"buy_walls\":[{\"price\":49502.71,\"size\":13.15775},{\"price\":49484.82,\"size\":11.20458},{\"price\":49466.93,\"size\":10.27269}],\"sell_walls\":[{\"price\":49813.76,\"size\":13.2421},{\"price\":49741.76,\"size\":7.16272},{\"price\":49578.21,\"size\":7.10653}],\"market_buy_cost_bps\":{\"10k\":0,\"100k\":0,\"1m\":1.071}},\"imported_book_columns\":{\"unavailable\":\"No order book file has been imported for this market. Historical order books are not free anywhere, so they come from a file the person recorded or bought (market menu, Load a file).\"},\"note\":\"bar_flow is in every bar of the test data and can be backtested. live_book_now is a single moment and cannot. imported_book_columns can be backtested, but only on the bars that have a value: the rest are NaN.\"}",
      "isError": false
     }
    ]
@@ -289,40 +290,40 @@
  ],
  "requests": [
   {
-   "len": 71575,
-   "sha": "6fdf0f2eebbcf18d27945925"
+   "len": 75913,
+   "sha": "269f74e83f91a0c2334465f8"
   },
   {
-   "len": 72713,
-   "sha": "a167300017b4bb11898f6456"
+   "len": 77051,
+   "sha": "1f5ee2802b9b8a7aad537e94"
   },
   {
-   "len": 75021,
-   "sha": "5bba95107d4403a0ed59a2fd"
+   "len": 79359,
+   "sha": "73d068149ef30dbe9861d5f6"
   },
   {
-   "len": 77867,
-   "sha": "7dd5330aca94a40a2472e092"
+   "len": 82205,
+   "sha": "244f02a5ea57135e93448dfe"
   },
   {
-   "len": 79654,
-   "sha": "32b9e6ea55d12db13f498742"
+   "len": 83983,
+   "sha": "27528bcdc67d92809e2c2949"
   },
   {
-   "len": 81005,
-   "sha": "da857cb71243ae3b5901281e"
+   "len": 85334,
+   "sha": "81b2a21b670403e461a1a544"
   },
   {
-   "len": 81496,
-   "sha": "0d0441a9f034ad0f4b997869"
+   "len": 85825,
+   "sha": "50964abb7a4bc4a834e23972"
   },
   {
-   "len": 82031,
-   "sha": "a8215a0bce7806768f0e9e96"
+   "len": 86360,
+   "sha": "9bf7835a33b5d252d676068e"
   },
   {
-   "len": 82627,
-   "sha": "729967cb4773806a315c3e95"
+   "len": 86956,
+   "sha": "e8b3b2a39de1d1861b956f4f"
   }
  ]
 }

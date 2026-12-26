@@ -62,6 +62,10 @@ def _run(fn, key, a):
     if fn == "book":        return pg.book_weights(a["columns"], a.get("labels"), a.get("ppy", 365.0))
     if fn == "voltarget":   return pg.vol_target_report(a["daily"], a.get("ppy", 365.0))
     if fn == "signal":      return pg.signal_study(code, b, p, cost=_cost(a))
+    if fn == "ml_features": return pg.ml_features(b, a.get("families"))
+    if fn == "ml_meta":     return pg.ml_meta(code, b, p, _cost(a), a.get("model") or "logit", a.get("skip_share", 0.3), a.get("families"), a.get("max_bars"))
+    if fn == "ml_signal":   return pg.ml_signal(b, _cost(a), a.get("model") or "logit", int(a.get("hold", 24)), float(a.get("stop_atr", 2.0)),
+                                                a.get("enter_share", 0.2), a.get("sides") or "both", a.get("families"), a.get("max_bars"))
     raise ValueError(fn)
 
 def _explain(e):
@@ -99,7 +103,9 @@ function lockDown() {
   }
 }
 
-async function init(base) {
+// extra: packages a tree model needs (scikit-learn). They are fetched here, before lockDown() takes the network away, so
+// a worker either has them from the start or never does. A failed download leaves a working worker without them.
+async function init(base, extra = []) {
   const step = (msg) => postMessage({ type: "status", msg });
   step("Downloading Python");
   const { loadPyodide } = await import(PYODIDE + "pyodide.mjs");
@@ -110,6 +116,13 @@ async function init(base) {
   const py = await loadPyodide({ indexURL: PYODIDE });
   step("Loading numpy and pandas");
   await py.loadPackage(["numpy", "pandas"], { messageCallback: () => {} });
+  if (extra.length) {
+    postMessage({ type: "note", msg: "Downloading " + extra.join(", ") + " for tree models (about 19 MB, kept by the browser after the first time)" });
+    try {
+      await py.loadPackage(extra, { messageCallback: () => {}, errorCallback: () => {} });
+      py.runPython("import sklearn.ensemble");
+    } catch (e) { postMessage({ type: "note", msg: "", failed: "scikit-learn could not be loaded in this browser (" + String(e?.message ?? e).slice(0, 160) + "). Logistic and Ridge still work." }); }
+  }
   step("Loading edgekit");
   py.unpackArchive(await zip, "zip", { extractDir: "/home/pyodide" });
   py.runPython(BRIDGE);
@@ -121,7 +134,7 @@ async function init(base) {
 self.onmessage = async ({ data: m }) => {
   try {
     if (m.type === "init") {
-      await init(m.base);
+      await init(m.base, m.packages ?? []);
       postMessage({ type: "ready" });
     } else if (m.type === "bars") {
       setBars(m.key, m.t, m.o, m.h, m.l, m.c, m.v, m.bv ?? undefined, m.n ?? undefined, m.xn ?? undefined, m.xv ?? undefined);

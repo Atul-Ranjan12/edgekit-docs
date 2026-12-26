@@ -1,12 +1,13 @@
 {
  "name": "build",
  "say": "Explain the strategy in the editor in plain words, test it properly, and tell me if it is worth trading.",
- "recordedAt": "2026-12-26T15:39:38.195Z",
+ "recordedAt": "2026-12-26T19:02:41.043Z",
  "wire": "openai-compatible",
  "lean": null,
  "tokens": {
-  "input": 196059,
-  "output": 400
+  "input": 206926,
+  "output": 400,
+  "cacheRead": 0
  },
  "turns": [
   {
@@ -74,7 +75,7 @@
      "name": "run_backtest",
      "content": "{\"causality\":\"passed\",\"trades\":149,\"trades_per_year\":19,\"expectancy_net_r\":0.74,\"expectancy_gross_r\":0.868,\"profit_factor\":2.23,\"win_rate\":0.3,\"avg_win_r\":4.55,\"avg_loss_r\":-0.85,\"sharpe\":0.98,\"total_r\":110.3,\"r_per_year\":14,\"max_drawdown_r_marked_to_market\":14.9,\"return_over_drawdown\":0.94,\"time_in_market\":0.6,\"avg_bars_held\":68.5,\"longs\":\"76 trades, EV 1.254R, total 95.3R\",\"shorts\":\"73 trades, EV 0.206R, total 15R\",\"unfilled_orders\":0,\"by_year\":[\"2018: 14.4R in 18\",\"2019: 1.7R in 17\",\"2020: 49.2R in 23\",\"2021: 29.7R in 16\",\"2022: 4.3R in 16\",\"2023: 12.4R in 19\",\"2024: 0.1R in 17\",\"2025: -1.5R in 23\"],\"buy_and_hold_sharpe\":0.49,\"reading\":[],\"trials_counted_on_market\":1,\"in_money\":\"Risking 1.0% of a $10,000 account on each trade ($100): +$11,031 (+110%) over 7.9 years, about +$1,399 a year. Worst drop on the way −$1,486 (−15%). Longest losing streak 10 trades. Not compounded.\",\"backtests_left\":7}",
      "isError": false,
-     "runId": "a79fad52-49a5-48ef-919c-c384fa6a14bd"
+     "runId": "6985afab-e933-4aa7-ba1b-d78f72e660d5"
     }
    ]
   },
@@ -184,9 +185,9 @@
     {
      "id": "call_006",
      "name": "run_gauntlet",
-     "content": "{\"verdict\":\"unproven\",\"headline\":\"Unproven: Deflated Sharpe\",\"in_plain_words\":{\"title\":\"Promising, not proven\",\"body\":\"Nothing broke it, but the evidence is thin on: still good after every version you tried. If you trade it, trade it small.\"},\"gates\":[{\"gate\":\"Causality\",\"asks\":\"No peeking at the future\",\"status\":\"pass\",\"result\":\"24 trades replayed with the future removed, and every indicator rebuilt at 6 cut points. Nothing changed.\"},{\"gate\":\"Sample size\",\"asks\":\"Enough trades to judge\",\"status\":\"pass\",\"result\":\"149 trades over 7.9 years\"},{\"gate\":\"Cost stress\",\"asks\":\"Survives higher fees\",\"status\":\"pass\",\"result\":\"Expectancy +0.740R at 1x cost, +0.613R at 2x, +0.485R at 3x.\"},{\"gate\":\"Walk-forward blocks\",\"asks\":\"Works in different years\",\"status\":\"pass\",\"result\":\"5 of 6 time blocks made money; +47.4R remains without the best block, +52.6R without the top 2% of trades.\"},{\"gate\":\"Alpha, not beta\",\"asks\":\"More than riding the market\",\"status\":\"pass\",\"result\":\"After removing market exposure, alpha is +13.6R a year (t = 2.56). Correlation with holding the coin: +0.05.\"},{\"gate\":\"Parameter plateau\",\"asks\":\"Does not depend on exact settings\",\"status\":\"pass\",\"result\":\"100% of 16 neighbouring settings stay profitable; their median Sharpe is 1.02 against 0.98 at the chosen point.\"},{\"gate\":\"Transfer to other coins\",\"asks\":\"Works on other coins too\",\"status\":\"pass\",\"result\":\"Profitable without retuning on 4 of 4 other markets.\"},{\"gate\":\"Random-entry control\",\"asks\":\"Beats random entries\",\"status\":\"pass\",\"result\":\"p = 0.010. The real entries earn +0.740R a trade; random entries with the same exits earn +0.092R (median of 100). The entry adds timing.\"},{\"gate\":\"Permutation test\",\"asks\":\"Better than luck\",\"status\":\"pass\",\"result\":\"p = 0.005. 0 of 200 shuffled markets matched the real +110.3R (shuffled median -20.7R).\"},{\"gate\":\"Deflated Sharpe\",\"asks\":\"Still good after every version you tried\",\"status\":\"warn\",\"result\":\"81% probability the Sharpe is real after 22 configurations tried on this market.\"}],\"trials_counted\":22,\"honest_forward\":{\"backtest_r_per_year\":14,\"plan_around_r_per_year\":8.9,\"why\":\"Edge decay x0.85 (permutation-validated), then x0.75 for sizing to a deeper drawdown than the backtest showed.\"}}",
+     "content": "{\"verdict\":\"unproven\",\"headline\":\"Unproven: Deflated Sharpe\",\"in_plain_words\":{\"title\":\"Promising, not proven\",\"body\":\"Nothing broke it, but the evidence is thin on: still good after every version you tried. If you trade it, trade it small.\"},\"gates\":[{\"gate\":\"Causality\",\"asks\":\"No peeking at the future\",\"status\":\"pass\",\"result\":\"24 trades replayed with the future removed, and every indicator rebuilt at 6 cut points. Nothing changed.\"},{\"gate\":\"Sample size\",\"asks\":\"Enough trades to judge\",\"status\":\"pass\",\"result\":\"149 trades over 7.9 years\"},{\"gate\":\"Cost stress\",\"asks\":\"Survives higher fees\",\"status\":\"pass\",\"result\":\"Expectancy +0.740R at 1x cost, +0.613R at 2x, +0.485R at 3x.\"},{\"gate\":\"Walk-forward blocks\",\"asks\":\"Works in different years\",\"status\":\"pass\",\"result\":\"5 of 6 time blocks made money; +47.4R remains without the best block, +52.6R without the top 2% of trades.\"},{\"gate\":\"Alpha, not beta\",\"asks\":\"More than riding the market\",\"status\":\"pass\",\"result\":\"After removing market exposure, alpha is +13.6R a year (t = 2.56). Correlation with holding the coin: +0.05.\"},{\"gate\":\"Parameter plateau\",\"asks\":\"Does not depend on exact settings\",\"status\":\"pass\",\"result\":\"100% of 16 neighbouring settings stay profitable; their median Sharpe is 1.02 against 0.98 at the chosen point.\"},{\"gate\":\"Transfer to other coins\",\"asks\":\"Works on other coins too\",\"status\":\"pass\",\"result\":\"Holds up without retuning (Sharpe of 0.25 or more) on 4 of 4 other markets.\"},{\"gate\":\"Random-entry control\",\"asks\":\"Beats random entries\",\"status\":\"pass\",\"result\":\"p = 0.010. The real entries earn +0.740R a trade; random entries with the same exits earn +0.092R (median of 100). The entry adds timing.\"},{\"gate\":\"Permutation test\",\"asks\":\"Better than luck\",\"status\":\"pass\",\"result\":\"p = 0.005. 0 of 200 shuffled markets matched the real +110.3R (shuffled median -20.7R).\"},{\"gate\":\"Deflated Sharpe\",\"asks\":\"Still good after every version you tried\",\"status\":\"warn\",\"result\":\"81% probability the Sharpe is real after 22 configurations tried on this market.\"}],\"trials_counted\":22,\"honest_forward\":{\"backtest_r_per_year\":14,\"plan_around_r_per_year\":8.9,\"why\":\"Edge decay x0.85 (permutation-validated), then x0.75 for sizing to a deeper drawdown than the backtest showed.\"}}",
      "isError": false,
-     "runId": "6f52a1fa-1844-48ad-ad4a-35973fee0480"
+     "runId": "c11ceae7-7439-4b95-834d-eddaa979b758"
     }
    ]
   },
@@ -292,44 +293,44 @@
  ],
  "requests": [
   {
-   "len": 71159,
-   "sha": "c497a2d1c30842c37adffaaf"
+   "len": 75497,
+   "sha": "9db3c221ab903b0413f9f93f"
   },
   {
-   "len": 71978,
-   "sha": "84dd7736ec71702cbfc699db"
+   "len": 76316,
+   "sha": "4eac893ef1f58382ebe770e0"
   },
   {
-   "len": 73193,
-   "sha": "1675f04e1e5db2df4dc6ab31"
+   "len": 77531,
+   "sha": "8688a7f5b950f98592a59117"
   },
   {
-   "len": 77178,
-   "sha": "c72556a7a396cfa874548e06"
+   "len": 81516,
+   "sha": "55c9682422ef35d119b1fdc2"
   },
   {
-   "len": 78099,
-   "sha": "23d2a1abf87eacc7746f1891"
+   "len": 82437,
+   "sha": "727cf65311eb18dfef41109f"
   },
   {
-   "len": 79585,
-   "sha": "b783c8faa8b133d351c7ccf2"
+   "len": 83923,
+   "sha": "a580ec1b8eff09014a81ef16"
   },
   {
-   "len": 82213,
-   "sha": "da8316fe050af28f46eea37e"
+   "len": 86574,
+   "sha": "da4518bb73deee7d06276f2c"
   },
   {
-   "len": 83124,
-   "sha": "d2936e192ff37ba1a86eeba4"
+   "len": 87485,
+   "sha": "f944c400b5988672080a0ecf"
   },
   {
-   "len": 83656,
-   "sha": "8d39bc4a0acec8b4a59cedfc"
+   "len": 88017,
+   "sha": "417e477b4e4763e1ed4336f8"
   },
   {
-   "len": 84046,
-   "sha": "4b22f371180f07b9a9634bca"
+   "len": 88407,
+   "sha": "c4aa7de6183d523f91e7efd9"
   }
  ]
 }

@@ -68,7 +68,7 @@ if (flag("record-baseline")) {
     const turns = shaped(w, s.turns);
     for (const n of points(turns)) { const r = await capture(w, prompt.SYSTEM, prompt.TOOLS, turns.slice(0, n)); out.requests[s.name + "/" + name + "/" + n] = { len: r.body.length, sha: sha(r.body) }; }
     // the browser recording itself: what the page really sent to the mocked endpoint
-    if (name === "custom" && s.requests) { const pts = points(turns); s.requests.forEach((b, i) => { const k = s.name + "/custom/" + pts[i]; if (out.requests[k].sha !== sha(b)) throw new Error("node and the browser disagree on " + k + " (" + out.requests[k].len + " vs " + b.length + ")"); }); }
+    if (name === "custom" && s.requests) { const pts = points(turns); s.requests.forEach((b, i) => { const k = s.name + "/custom/" + pts[i]; const fp = typeof b === "string" ? { len: b.length, sha: sha(b) } : b; /* fixtures keep a fingerprint, older ones the body */ if (out.requests[k].sha !== fp.sha) throw new Error("node and the browser disagree on " + k + " (" + out.requests[k].len + " vs " + fp.len + ")"); }); }
   }
   writeFileSync(BASELINE, JSON.stringify(out, null, 1));
   console.log("baseline:", Object.keys(out.requests).length, "requests recorded; node output matches the browser recording byte for byte");

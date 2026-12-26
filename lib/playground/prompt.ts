@@ -1,5 +1,5 @@
 import type { ToolDef } from "./llm";
-import { KNOWLEDGE, SKILL_INDEX } from "./skills";
+import { KNOWLEDGE, SKILL_INDEX, SKILLS } from "./skills";
 
 // The research method, written down. It is a fixed string: conversations are append-only and
 // the prefix stays cacheable, so anything that changes goes into the user turn instead.
@@ -354,6 +354,24 @@ export const TOOLS: ToolDef[] = [
     verdict: { type: "string", enum: ["dead", "promising", "needs more data"], description: "Your judgement." },
     lesson: str("What this taught you, in one or two sentences, written for whoever tries next."),
   }),
+  def("ml_features", "Machine learning, step 0: the feature table a model would be given on the current market, audited. Lists every feature (all built from closed bars and moved one bar later), any the audit refused because its value changed when the future was removed, features that drift, and pairs that say the same thing. Nothing is fitted and nothing is counted.", {
+    families: str("Optional. Comma separated, from: returns, volatility, trend, volume, flow, calendar. Default: every family the market supplies."),
+  }, []),
+  def("ml_filter", "Machine learning on the current strategy (meta-labelling): a model trained walk-forward, in the browser, on the strategy's own closed trades skips the entries it ranks lowest. Returns the verdict against the right control (the same number of entries removed at random, with its p-value and the p-value after every look is counted), the strategy with and without the filter over the same bars, the model's out-of-sample score, stability across seeds, results by year, the leakage canaries and any warnings. The filtered strategy is then opened as a new strategy and backtested, so the gauntlet and the reports work on it. The usual answer is that the model adds nothing; report that as a finding. Load the machine-learning skill before the first use. Needs a few hundred closed trades. Counts as one configuration.", {
+    reason: str("Why some of this strategy's entries should be worse than others in a way one rule cannot say, stated before the result is seen."),
+    model: { type: "string", enum: ["logit", "ridge", "rf", "hgb"], description: "logit (default) or ridge: quick, no download. rf (random forest) or hgb (gradient boosting): first downloads scikit-learn, about 19 MB, and trains far slower. Start with logit: if a linear model finds nothing, a forest finding something is usually noise." },
+    skip_share: str("Share of entries to skip: 0.1, 0.3 (default) or 0.5."),
+    families: str("Optional. Feature families, comma separated: returns, volatility, trend, volume, flow, calendar. Fewer families when trades are few."),
+  }, ["reason"]),
+  def("ml_strategy", "Machine learning as a strategy of its own: a model trained walk-forward, in the browser, predicts what entering at each bar would pay under a fixed exit (a stop some ATRs away and a time exit), and enters when its prediction is in the top share. Returns the verdict against its controls (its own entries moved to other dates; entering at every bar), the run, the model's out-of-sample score, seeds, years, the leakage canaries and warnings. The model strategy is then opened as a new strategy and backtested, so the gauntlet and the reports work on it. Price forecasts from bar features have been mined flat: expect that it adds nothing, and report that as a finding. Load the machine-learning skill before the first use. Reads the most recent 6,000 bars (3,000 for tree models). Counts as one configuration.", {
+    reason: str("What the model is expected to find and why it should exist, stated before the result is seen."),
+    model: { type: "string", enum: ["logit", "ridge", "rf", "hgb"], description: "logit (default) or ridge: quick, no download. rf or hgb: first downloads scikit-learn, about 19 MB, and trains far slower." },
+    hold: str("Bars to hold before the time exit. Default 24."),
+    stop_atr: str("Stop distance in ATRs. Default 2."),
+    enter_share: str("Share of bars to enter on, by the model's prediction: 0.1, 0.2 (default) or 0.3."),
+    sides: { type: "string", enum: ["both", "long", "short"], description: "Default both." },
+    families: str("Optional. Feature families, comma separated: returns, volatility, trend, volume, flow, calendar."),
+  }, ["reason"]),
 ];
 
 // ---- Token saving ----------------------------------------------------------------------------------------------
@@ -397,6 +415,9 @@ export const RARE: Record<string, string> = {
   save_skill: "save a procedure as a skill",
   optimise_book: "weigh the legs of the book",
   volatility_target: "size the open run or the book by its recent volatility",
+  ml_features: "the audited feature table a model would be given",
+  ml_filter: "a model that skips the current strategy's weakest entries, judged against skipping as many at random",
+  ml_strategy: "a standalone model-driven strategy, judged against its own entries moved to other dates",
 };
 
 const NOTES = `# Compact results and more tools
@@ -495,11 +516,12 @@ const tight = (t: ToolDef): ToolDef => {
 };
 /** The tools a token-saving conversation is sent. */
 export const LEAN_TOOLS: ToolDef[] = [...TOOLS.filter((t) => !(t.name in RARE)).map(tight), ...LEAN_ONLY];
+const ML_PAGE = SKILLS.find((s) => s.id === "machine-learning"); // the three machine-learning tools come with their rules
 /** What more_tools returns for one rare tool: its description, its arguments, and the page that goes with it. */
 export function describeRare(name: string): string | null {
   const t = name in RARE ? TOOLS.find((x) => x.name === name) : undefined;
   if (!t) return null;
-  const page = name === "write_indicator" || name === "study_signal" ? PAGES.find((p) => p.id === "indicators") : name === "order_flow" ? PAGES.find((p) => p.id === "order-flow-data") : undefined;
+  const page = name === "write_indicator" || name === "study_signal" ? PAGES.find((p) => p.id === "indicators") : name === "order_flow" ? PAGES.find((p) => p.id === "order-flow-data") : name.startsWith("ml_") ? ML_PAGE : undefined;
   const args = Object.keys(t.schema.properties).length ? "Arguments, as a JSON object in args (required: " + (t.schema.required.join(", ") || "none") + "):\n" + JSON.stringify(t.schema.properties) : "It takes no arguments.";
   return t.name + ": " + t.description + "\n" + args + (page ? "\n\n" + page.body : "");
 }

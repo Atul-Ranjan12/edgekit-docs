@@ -96,6 +96,39 @@ export type Mission = {
   experiments: Experiment[]; rounds: number; summary?: string; outcome?: string; endedAt?: number; note?: string;
 };
 
+// ---- machine learning (edgekit.ml.research through playground.ml_meta / ml_signal) ----
+export type MlModel = "logit" | "ridge" | "rf" | "hgb";
+export type MlOpts = { mode: "meta" | "signal"; model: MlModel; share: number; families: string[] | null; hold?: number; stopAtr?: number; sides?: "both" | "long" | "short" };
+export type MlSide = { trades: number; expectancy_r: number | null; total_r: number; win_rate: number | null; sharpe: number | null };
+export type MlFeatures = {
+  bars: number; audit: "pass" | "fail"; refused: Record<string, string>; non_stationary_hints: string[];
+  features: { feature: string; missing_share: number; autocorrelation_lag1: number | null; hint?: string }[];
+  redundant_pairs: { a: string; b: string; rank_correlation: number }[]; families: string[]; models: string[];
+};
+/** What the library returns. When no model could be trained only mode, verdict, bars and seconds are present. */
+export type MlResult = {
+  mode: "meta" | "signal"; model?: MlModel; verdict: string; bars: number; seconds: number;
+  control?: {
+    p_value?: number; p_value_after_all_looks?: number | null; note?: string;
+    /** A filter: the share asked for against the share skipped, and whether the generated strategy's own run is the set the control scored. */
+    requested_skip_share?: number; realised_skip_share?: number; entries_decided?: number; entries_skipped?: number;
+    decisions_overruled_by_the_count?: number; how_the_share_is_kept?: string; stored_run_agrees?: boolean;
+    kept?: number; of?: number; removed?: number; expectancy_r_all?: number; expectancy_r_kept?: number; expectancy_r_removed?: number;
+    random_filters?: { draws: number; expectancy_r_median: number; expectancy_r_95th: number };
+    entries?: number; expectancy_r_of_the_models_entries?: number; long_entries?: number; short_entries?: number;
+    always_in?: { expectancy_r: number }; moved_entries?: { draws: number; expectancy_r_median: number; expectancy_r_95th: number };
+  };
+  from?: number; unfiltered?: MlSide | null; with_model?: MlSide;
+  score?: { metric: string; score: number; interval_90pct: [number, number] | null; rows: number; p_value_after_all_looks: number | null; best_single_feature: number | null };
+  seeds?: { scores: number[]; spread: number; sign_flips: boolean; all_below_no_skill?: boolean; status: string };
+  by_year?: { year: number; score: number | null; rows: number; mean_r: number | null }[] | null;
+  canaries?: { status?: string; alarm?: string | string[] };
+  important?: string[]; warnings?: string[]; looks?: number; equity?: { t: number[]; r: number[] };
+  code?: string; capped_to_recent_bars?: boolean; refits?: number;
+  /** Added by the lab: the deepest fall of each curve, in R, measured from the first bar the model traded. */
+  drawdown_r?: { with_model: number | null; unfiltered: number | null };
+};
+
 export type ToolCall = { id: string; name: string; input: Record<string, unknown> };
 export type Turn =
   | { role: "user"; text: string; context?: string; auto?: boolean } // auto: written by the lab to keep a research mission going

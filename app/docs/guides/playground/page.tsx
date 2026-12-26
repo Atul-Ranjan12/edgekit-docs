@@ -214,6 +214,33 @@ export default function PlaygroundGuide() {
       </Ul>
       <P>These tools show how much to trust a result. They do not make one better, and none of them opens the sealed data. The <A href="/whitepaper">white paper</A> gives the formulas and sources.</P>
 
+      <H2 id="machine-learning">Machine learning</H2>
+      <P>
+        Open <Strong>Machine learning</Strong> from the <Strong>Panels</Strong> menu (or the + beside any group of tabs). It trains a model in your
+        browser and then asks whether the model did anything a coin could not. Nothing is uploaded: the model is fitted by the same
+        Python worker that runs the backtests. It does two things.
+      </P>
+      <Ul>
+        <Li><Strong>Filter this strategy.</Strong> A model learns from the finished trades of the strategy in the editor and skips the entries it ranks lowest: the weakest 10%, 30% or 50%. This is known as meta-labelling.</Li>
+        <Li><Strong>Model strategy.</Strong> A model predicts what entering at each bar would pay under a fixed exit (a stop some ATRs away and a time limit) and trades the bars it is most confident about.</Li>
+      </Ul>
+      <P>
+        You choose the model (Logistic or Ridge, which need nothing extra, or a Random forest or Gradient boosting, which first download
+        scikit-learn, about 19 MB), and which families of features it may look at: returns, volatility, trend, volume, order flow where the
+        market has it, and the calendar. The assistant has the same three tools (<Code>ml_features</Code>, <Code>ml_filter</Code>,{" "}
+        <Code>ml_strategy</Code>) and a skill that tells it when a model is worth trying.
+      </P>
+      <P><Strong>The control.</Strong> A filter that skips a third of the trades changes every number on the page, whether or not it knows anything. So the verdict never compares the model with zero, or with the unfiltered strategy. A filter is compared with removing the same number of entries at random, five thousand times. A model strategy is compared with its own entries moved together to other dates, and with entering at every bar. You get a p-value, and a second one after every model setting the fit chose among has been counted as a look (random seeds are a stability check and are not counted). For a filter the panel also shows the share of entries you asked it to skip beside the share it did skip. The second one is the one to read.</P>
+      <P><Strong>The canaries.</Strong> Two models that must fail are fitted alongside the real one: one trained on shuffled answers, and one scored against outcomes moved a step later. If either shows skill, the model has seen the answer somewhere, and the fit is marked as not to be trusted. Before any of that, every feature is rebuilt with the future removed, and any column that changes is refused.</P>
+      <P><Strong>What you see.</Strong> The verdict in plain words first, then the strategy with and without the model over the same dates (trades, average result, Sharpe ratio, deepest fall), the control, whether the result holds across five random seeds (a model that is worse than a coin flip on every seed is flagged as a warning), a table by year, the canaries, the features the model leaned on, and every warning. <Strong>Open as a strategy</Strong> loads the generated code as a new strategy and backtests it. That strategy retrains its model inside the backtest, walking forward, so the chart, the trade list, the gauntlet and the reports all work on it.</P>
+      <P><Strong>Limits.</Strong> A filter learns from trades, so it needs a strategy that closes a few hundred of them; with fewer than about 40 finished trades no model is trained at all, and under 10 trades for each feature the panel warns you. A filter reads every loaded bar. A model strategy reads the most recent 6,000 bars (3,000 for tree models), to keep training to seconds in a browser. Linear models train in about a second for a filter and about ten for a model strategy; tree models are slower, and feature importance is not computed for them. Years with fewer than 20 predictions are left out of the yearly table. A filter cannot be stacked on a strategy that already has one.</P>
+      <Callout title="Honest expectations">
+        Expect &ldquo;the model adds nothing&rdquo;. That is the usual answer, especially for a model fed only price bars, and it is a
+        useful one: it stops you trading a filter that only looked clever. A filter cannot give an edge to a strategy that has none.
+        When a model does beat its control it is a candidate, not a result: run the gauntlet on it like any other strategy. None of
+        this is a forecast or a promise of profit.
+      </Callout>
+
       <H2>Research missions</H2>
       <P>Open <Strong>Research plan</Strong>, give the assistant a goal and a maximum number of experiments, and it works on its own: it writes a plan of different ideas, tests them one at a time, tries to break the ones that look good, and records what each taught it. It stops when one survives the gauntlet, the plan is spent, it stops making progress, or you press Stop. Every configuration it tries is counted, so a long search needs a stronger result to pass. It uses your own AI key, with dozens of requests for each experiment.</P>
 
@@ -258,8 +285,8 @@ export default function PlaygroundGuide() {
       </P>
       <P>
         <span className="text-[13px] leading-5 text-muted">
-          Measured with the site&apos;s <Code>scripts/token-bench.mjs</Code> on three scripted sessions: about 20% fewer tokens
-          sent per session, estimated from request size. On Claude, about 41% fewer full-price tokens across three new
+          Measured with the site&apos;s <Code>scripts/token-bench.mjs</Code> on three scripted sessions: about 23% fewer tokens
+          sent per session, estimated from request size. On Claude, about 43% fewer full-price tokens across three new
           conversations in a row, simulated from the documented cache rules and not measured with a live key. Savings on
           the length of the assistant&apos;s replies and real cache hits were not measured. With the setting off, the
           playground sends exactly what it sent before. The library&apos;s MCP server has the same idea for{" "}

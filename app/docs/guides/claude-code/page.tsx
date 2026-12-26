@@ -4,7 +4,7 @@ import { H1, H2, H3, P, Lead, Ul, Li, A, Strong, Callout, Table } from "@/compon
 
 export const metadata: Metadata = {
   title: "Use it from Claude Code",
-  description: "edgekit ships an MCP server with 54 tools, so Claude Code or any MCP client can run the whole research loop on your own machine, with fewer tokens per session.",
+  description: "edgekit ships an MCP server with 58 tools, so Claude Code or any MCP client can run the whole research loop on your own machine, with fewer tokens per session.",
 };
 
 const INSTALL = `pip install "edgekit[mcp] @ git+https://github.com/Atul-Ranjan12/edgekit.git"
@@ -20,7 +20,7 @@ Read the journal and tell me what this workspace has already tried, and what eac
 Size the survivor in a book with a 10% total drawdown and a 4% daily loss limit, then read the sealed year once.
 Write the report, and export what survived for the browser playground.`;
 
-const SHELL = `edgekit-mcp tools                                             # the 54 tools, one line each (--json for full schemas)
+const SHELL = `edgekit-mcp tools                                             # the 58 tools, one line each (--json for full schemas)
 edgekit-mcp call guide                                        # how to work with it: start here
 edgekit-mcp call data_fetch '{"symbol": "BTCUSDT", "timeframe": "4h"}'
 edgekit-mcp call strategy_save '{"name": "trend", "path": "trend.py"}'
@@ -222,13 +222,13 @@ export default function ClaudeCodeGuide() {
       <H3>In the browser playground</H3>
       <P>
         The playground&apos;s assistant has the same idea as a setting, <Strong>Token saving</Strong>, with{" "}
-        <Strong>Short answers</Strong> beside it. Measured on three scripted sessions, it sends about 20% fewer tokens per
-        session. On Claude, across three new conversations in a row, about 41% fewer full-price tokens are billed, because
+        <Strong>Short answers</Strong> beside it. Measured on three scripted sessions, it sends about 23% fewer tokens per
+        session. On Claude, across three new conversations in a row, about 43% fewer full-price tokens are billed, because
         the manual and the tools are read from the provider&apos;s cache.
       </P>
       <P>
         <span className="text-[13px] leading-5 text-muted">
-          The 20% is an estimate from request size. The 41% is simulated from the provider&apos;s documented cache rules,
+          The 23% is an estimate from request size. The 43% is simulated from the provider&apos;s documented cache rules,
           not measured with a live key. With the setting off, the playground sends exactly what it sent before. See{" "}
           <A href="/docs/guides/playground#token-saving">the playground guide</A>.
         </span>
