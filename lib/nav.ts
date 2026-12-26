@@ -247,6 +247,7 @@ export const DOCS_NAV: NavSection[] = [
     title: "Guides",
     items: [
       { title: "The browser playground", href: "/docs/guides/playground" },
+      { title: "Use it from Claude Code", href: "/docs/guides/claude-code", badge: "new" },
       { title: "Your first backtest", href: "/docs/guides/first-backtest" },
       { title: "Proving an edge", href: "/docs/guides/proving-an-edge" },
       { title: "Prop-firm sizing", href: "/docs/guides/prop-firm" },

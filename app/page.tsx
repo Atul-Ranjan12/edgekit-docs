@@ -5,10 +5,11 @@ import { Reveal } from "@/components/home/Reveal";
 import { Showcase, type Show } from "@/components/home/Showcase";
 import { CommunityTeaser } from "@/components/home/CommunityTeaser";
 import { FreeData } from "@/components/home/FreeData";
+import { ClaudeCode } from "@/components/home/ClaudeCode";
 import { MODULES, PROBSTATS_PARTS, TUTORIAL_PARTS } from "@/lib/nav";
 
 const GITHUB = "https://github.com/Atul-Ranjan12/edgekit";
-const TESTS = 379;
+const TESTS = 438;
 
 const CODE = `import edgekit as ek
 
@@ -49,10 +50,11 @@ const FAQ = [
   ["Where does my strategy go?", "Nowhere, unless you send it. It runs in your browser and is stored there. Your chat goes to the AI provider you chose, and research sends search terms to public indexes. The Privacy tab lists every service the page talks to, with a switch beside each. Two things are optional and need a free account: sharing a report to the community, which makes that report public, and a backup of your lab, which is off until you switch it on and never includes your API keys."],
   ["Is there a community?", "Yes. A public feed where traders and quants post analysis, charts and reports straight from the playground. Anyone can read it. A free account, just a username and a password, lets you post, comment, follow people and tag them."],
   ["Can I use more than one AI?", "Yes. Add a key for each provider you like, then pick a main model for the thinking and a fast, cheap one for reading sources and quick questions."],
+  ["Can I use it from Claude Code?", "Yes. The library ships an MCP server, edgekit-mcp, with 54 tools, so Claude Code or any MCP client can run the whole research loop on your own machine. Everything stays on disk in a workspace folder and every call is logged. Its output is lean by default, so a session costs fewer tokens; the docs guide has the measured table and its caveats."],
   ["Will it tell me what to trade?", "No. It tests your rules and tells you what the history says. It is not investment advice, and a backtest is never a promise."],
 ];
 const FACTS = ["No coding", "Results in dollars", "Crypto, stocks and forex", "Research with sources", "Bar-by-bar replay", "10 honesty checks", "A year of prices held back", "$100k account simulator",
-  "Position sizing", "Live order book and tape", "Delta and CVD", "Reports you can keep", "Several AIs at once", "Memory you can edit", "Runs 100% on your machine", "No account needed", "A community to share results", "Free and open source"];
+  "Position sizing", "Live order book and tape", "Delta and CVD", "Reports you can keep", "Several AIs at once", "Works in Claude Code", "Token saving", "Memory you can edit", "Runs 100% on your machine", "No account needed", "A community to share results", "Free and open source"];
 
 function Shot({ id, label }: { id: string; label: string }) {
   return (
@@ -187,6 +189,8 @@ export default function Home() {
         </ul>
       </section>
 
+      <ClaudeCode />
+
       {/* questions a trader asks first */}
       <section className="border-t border-border">
         <div className={`${wrap} grid gap-x-16 gap-y-8 py-24 lg:grid-cols-[1fr_1.6fr]`}>
@@ -236,7 +240,7 @@ export default function Home() {
           <footer className="mt-28 grid gap-10 border-t border-border pt-8 text-[14px] sm:grid-cols-[1.4fr_1fr_1fr_1fr]">
             <div><p className="text-[22px] font-semibold tracking-[-0.03em]">edgekit</p><p className="eyebrow mt-3 max-w-[28ch] normal-case tracking-normal">『Assume every edge is fake until proven otherwise.』</p></div>
             {[
-              ["Product", [["Playground", "/playground"], ["Community", "/community"], ["Playground guide", "/docs/guides/playground"], ["Quickstart", "/docs/quickstart"]]],
+              ["Product", [["Playground", "/playground"], ["Community", "/community"], ["Playground guide", "/docs/guides/playground"], ["Claude Code guide", "/docs/guides/claude-code"], ["Quickstart", "/docs/quickstart"]]],
               ["Reference", [["Docs", "/docs"], ["API", "/docs/api"], ["The gauntlet", "/docs/concepts/gauntlet"], ["White paper", "/whitepaper"], ["Gallery", "/docs/gallery"]]],
               ["Learn", [["Tutorials", "/tutorials"], ["Prob & Stats", "/probstats"], ["GitHub ↗", GITHUB]]],
             ].map(([h, links]) => (

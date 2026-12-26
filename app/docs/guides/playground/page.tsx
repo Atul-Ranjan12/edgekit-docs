@@ -246,6 +246,27 @@ export default function PlaygroundGuide() {
         The activity log shows how many calls and tokens each model used in the session.
       </P>
 
+      <H2 id="token-saving">Token saving</H2>
+      <P>
+        Every message to a model carries the assistant&apos;s manual, its tool definitions and the results of the tools it has
+        called, and you pay your provider for all of it. Under <Strong>AI &amp; keys</Strong> the <Strong>Token saving</Strong>{" "}
+        setting sends a shorter copy of the same manual, fewer tool definitions (the rare ones load when asked for), compact
+        tool results, and marks the fixed part of the request so the provider can cache it. <Strong>Short answers</Strong>,
+        beside it, asks the assistant for the verdict, the numbers that decide it and what was not checked. Warnings and
+        failed tests are always kept, and the lab still stores every result in full. The setting applies to new
+        conversations, and the chat shows a running count of tokens sent and received.
+      </P>
+      <P>
+        <span className="text-[13px] leading-5 text-muted">
+          Measured with the site&apos;s <Code>scripts/token-bench.mjs</Code> on three scripted sessions: about 20% fewer tokens
+          sent per session, estimated from request size. On Claude, about 41% fewer full-price tokens across three new
+          conversations in a row, simulated from the documented cache rules and not measured with a live key. Savings on
+          the length of the assistant&apos;s replies and real cache hits were not measured. With the setting off, the
+          playground sends exactly what it sent before. The library&apos;s MCP server has the same idea for{" "}
+          <A href="/docs/guides/claude-code#fewer-tokens">Claude Code</A>.
+        </span>
+      </P>
+
       <H2>Memory and the activity log</H2>
       <Ul>
         <Li><Strong>Memory.</Strong> Short notes the agent reads at the start of every conversation: how you trade, lessons from earlier tests, ideas that are already dead. The agent adds a note when you tell it something durable and when it reaches a verdict. You can add, edit, switch off or delete any note, or turn memory off.</Li>

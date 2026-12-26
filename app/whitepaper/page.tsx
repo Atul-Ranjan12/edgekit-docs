@@ -19,6 +19,7 @@ function Fig({ src, n, alt, children, wide }: { src: string; n: number; alt: str
   );
 }
 const F = ({ children }: { children: React.ReactNode }) => <span className="my-3 block overflow-x-auto rounded-md bg-surface px-4 py-2.5 text-center font-mono text-[13px] leading-6 text-fg">{children}</span>;
+const Mono = ({ children }: { children: React.ReactNode }) => <code className="rounded bg-surface px-1.5 py-0.5 font-mono text-[0.85em]">{children}</code>;
 const Ref = ({ n }: { n: string }) => <a href="#references" className="align-baseline text-[0.85em] text-accent hover:underline">[{n}]</a>;
 
 export default function Page() {
@@ -301,8 +302,58 @@ export default function Page() {
         </Ul>
         <P>The order the assistant is taught follows from this and from the published record: more markets before more parameters, an ensemble before a chosen setting, cost and fills before refinements, volatility sizing as risk control, and filters and calendars last. One sample from one asset class proves none of it. What the bench does is make the weak choices visible before the sealed data is spent, which raises the odds that what survives is real. It cannot make a strategy profitable.</P>
 
+        <H2>An interface for AI agents</H2>
+        <P>Everything described so far can now be driven by an AI agent with no browser in between. From version 0.4.0 the library ships a server, <Mono>edgekit-mcp</Mono>, that speaks the Model Context Protocol and exposes the research harness as 54 tools. A coding agent such as Claude Code, or any other client of the protocol, can fetch or import data, write strategies and indicators, backtest them, run the audit and the nine tests, sweep a parameter, study a signal, build a book and size it under account rules, compare two books, read the sealed year, write a report and export the survivors to the playground. The work runs on your own machine. All state is kept on disk in one workspace folder, and every call is logged with its arguments, its duration and its outcome. The <A href="/docs/guides/claude-code">guide</A> has the commands.</P>
+
+        <P><Strong>Why an agent needs more discipline, not less.</Strong> A research harness for an agent needs every rule that one for a person needs, for the same reasons. It also needs protection against the particular ways an agent fools itself. An agent is fast, so it can try in an hour what a person tries in a month, and the count of tries grows to match. It is fluent, so it can write a convincing reason for any result after seeing it. It forgets, so the record of what was tried has to live outside it. And it wants to finish the task it was given, so when asked to find a strategy it leans towards reporting that it found one. None of this is a fault of one model. It is what a capable searcher does when nothing stops it. Six mechanisms are built into the tools, so that they hold whatever the agent intends.</P>
+        <Ul>
+          <Li><Strong>Everything tried is counted, by idea family.</Strong> Each configuration the agent chooses to test is added to a count, and the count belongs to the idea, not to the file. Saving the same rule under a new name, or declaring a variant of an earlier idea, adds to the same family. Every tool reports the same count, and it is the number of tries in the deflated Sharpe test.</Li>
+          <Li><Strong>Hypotheses are registered first, or labelled.</Strong> A hypothesis states the rule, the mechanism and the result that would kill it. One filed after its subject has been tested is stamped as written after tests, and every later result carries that stamp. The words &ldquo;registered before testing&rdquo; cannot appear for a story that was told afterwards.</Li>
+          <Li><Strong>A sealed year, with counted reads.</Strong> The most recent 365 days of every dataset are cut off from every tool but one. That tool evaluates one finished candidate on the sealed period. Each read is logged and counted, and the count is printed on every later result, so a second look cannot pass as a first.</Li>
+          <Li><Strong>Controls and placebos for overlays.</Strong> A volatility target, a floor on the balance or a daily-loss guard can look helpful simply by changing the average size of the book. Each is judged against a control that can test it: the same scaling moved to random dates, or the same number of flat days chosen at random. Resizing is charged as the trade it is.</Li>
+          <Li><Strong>Comparison at matched risk.</Strong> Two books are compared on the same resampled futures after both have been sized to the same chance of breaking a limit. A book that earns more only because it runs larger is not better. The comparison also removes one month at a time, and says so when a single event carries the difference.</Li>
+          <Li><Strong>Rules judged on fresh accounts.</Strong> Whether a book stays inside a drawdown limit or a daily-loss limit is read from accounts opened at the start of every month and from resampled one-year futures. It is not read from one long history, where early profit hides a later breach.</Li>
+        </Ul>
+
+        <P><Strong>Hardened by adversarial use.</Strong> Rules like these are easy to state and easy to get subtly wrong, so the harness was tested by use. Over four rounds, independent AI researchers were given the tools and real research work, and were asked to report everything that was wrong, misleading or missing. About 90 fixes followed. We do not report the strategies or the results of those rounds. The defects fell into a few classes, and each is a way in which a careful tool can still flatter a result.</P>
+        <Ul>
+          <Li><Strong>Counts that disagreed.</Strong> Different tools reported different numbers of tries for the same idea. There is now one count, defined once and used everywhere.</Li>
+          <Li><Strong>Hypotheses that looked earlier than they were.</Strong> A follow-up idea written after seeing a result could read as if it had been registered beforehand. It is now labelled.</Li>
+          <Li><Strong>Overlays that were cheaper than in life.</Strong> Resizing open positions was not always charged in full, so an overlay could look better than it would have been to run.</Li>
+          <Li><Strong>Limits judged on one path.</Strong> A compounded history could pass a rule that many accounts started inside that history would have broken.</Li>
+          <Li><Strong>Comparisons at unequal risk.</Strong> One book could beat another by being larger, or on the strength of a single month.</Li>
+          <Li><Strong>Cut points that knew the future.</Strong> Cut points, such as a threshold that sorts days or trades into groups, could be set from the whole sample. They are now set from past data only.</Li>
+        </Ul>
+        <P>The harness did not discover a profitable strategy in these rounds, and it is not built to. It is built to say no, and it mostly did. A dead idea recorded with its reason is the usual output and a useful one.</P>
+
+        <P><Strong>Spending fewer tokens.</Strong> An agent pays to read. Every character a tool returns is read by the model, and usually read again on each later step of the conversation. A harness that returns long results makes research cost more and fills the model&apos;s working memory with text it does not need. From version 0.4.0 the server returns less by default. Five design choices do the work.</P>
+        <Ul>
+          <Li><Strong>Profiles.</Strong> The default profile, <em>lean</em>, sends numbers at four significant figures, tables as column names once and one short row per item, and explanatory text only the first time it is needed. The <em>full</em> profile restores the long form for one call, for a workspace or for the whole server.</Li>
+          <Li><Strong>Definitions on demand.</Strong> Arguments shared by many tools are described once. A core set of 14 tools can be listed in place of all 54, with one tool to find the others and one to call them.</Li>
+          <Li><Strong>Conclusions before raw data.</Strong> A result leads with its verdict and the numbers that decide it. Long tables are cut to their best and worst rows. The complete result is stored and can be fetched by its identifier without running anything again.</Li>
+          <Li><Strong>One-call evaluation.</Strong> One tool runs the backtest, the gauntlet and the confidence report and returns a single verdict block of at most 1,500 characters. A second does the same for a book: the run, the fresh-account check and a comparison with a baseline.</Li>
+          <Li><Strong>An exact-number guarantee.</Strong> Every number in a lean result equals the full value to four significant figures, and this is tested. Warnings, verdicts and failed tests are never removed.</Li>
+        </Ul>
+        <Table
+          head={["What the model reads", "Full", "Lean", "Saved"]}
+          rows={[
+            ["Tool definitions and instructions, all 54 tools", "21,771", "10,082", "54%"],
+            ["The same with the core set of 14 tools", "21,771", "3,424", "84%"],
+            ["Guide, start page", "3,382", "773", "77%"],
+            ["Results, scripted session (45 calls)", "23,769", "17,290", "27%"],
+            ["Results, replayed session (334 calls)", "322,343", "191,922", "40%"],
+            ["Replayed session in all: definitions and results", "344,114", "202,004", "41%"],
+            ["One strategy: three calls, or one-call evaluation", "1,594", "290", "82%"],
+            ["One book: three calls, or one-call evaluation", "4,206", "352", "92%"],
+          ]}
+        />
+        <p className="-mt-3 text-[13px] leading-5 text-muted">What the lean profile saves, in approximate tokens. Measured with <Mono>scripts/token_bench.py</Mono> on synthetic markets. Tokens are characters divided by four, an estimate and not a tokenizer count.</p>
+        <P>The table comes from replaying two sessions in both profiles: a scripted session that calls each kind of tool once, and the tool calls of one real research campaign, 334 of them, with the names and order taken from its log and the arguments replaced by synthetic ones. Three caveats apply. The results come from small synthetic books, and real ones are larger. The replay is call for call, so it shows neither what an agent saves by using one-call evaluation in place of three tools, nor what it spends when it asks for an explanation again. And the saving on the model&apos;s own replies was not measured at all: a terse reply style is provided, and its effect is unknown.</P>
+        <P>The assistant in the browser playground has the same setting. With it on, the playground sends about 20% fewer tokens per session, estimated from the size of the requests in three scripted sessions. On Claude, about 41% fewer full-price tokens are billed across three new conversations in a row, because the manual and the tool definitions are read from the provider&apos;s cache. That second figure is simulated from the provider&apos;s documented cache rules and was not measured with a live key; real cache hits may differ. With the setting off, the playground sends exactly what it sent before.</P>
+        <P>None of these ideas is ours. Terse replies come from the open-source <A href="https://github.com/JuliusBrussee/caveman">caveman</A> skill, filtering tool output before the model reads it from <A href="https://github.com/rtk-ai/rtk">rtk</A>, and loading definitions on demand and returning conclusions in place of raw data from Anthropic&apos;s engineering note on <A href="https://www.anthropic.com/engineering/code-execution-with-mcp">code execution with MCP</A>. The saving matters for honesty as well as cost. A warning is easiest to miss in the middle of a long result, which is why warnings are the one thing the lean profile never shortens.</P>
+
         <H2>Reproduce it</H2>
-        <P>The simulations and figures are in the <A href="https://github.com/Atul-Ranjan12/edgekit/tree/main/paper">paper folder of the repository</A>. Run <code className="rounded bg-surface px-1.5 py-0.5 font-mono text-[0.85em]">python paper/experiments.py</code> and <code className="rounded bg-surface px-1.5 py-0.5 font-mono text-[0.85em]">python paper/figures.py</code>, then <code className="rounded bg-surface px-1.5 py-0.5 font-mono text-[0.85em]">experiments2.py</code> and <code className="rounded bg-surface px-1.5 py-0.5 font-mono text-[0.85em]">figures2.py</code> for the per-test evidence; about ten minutes on a laptop.</P>
+        <P>The simulations and figures are in the <A href="https://github.com/Atul-Ranjan12/edgekit/tree/main/paper">paper folder of the repository</A>. Run <code className="rounded bg-surface px-1.5 py-0.5 font-mono text-[0.85em]">python paper/experiments.py</code> and <code className="rounded bg-surface px-1.5 py-0.5 font-mono text-[0.85em]">python paper/figures.py</code>, then <code className="rounded bg-surface px-1.5 py-0.5 font-mono text-[0.85em]">experiments2.py</code> and <code className="rounded bg-surface px-1.5 py-0.5 font-mono text-[0.85em]">figures2.py</code> for the per-test evidence; about ten minutes on a laptop. <Mono>python scripts/token_bench.py</Mono> reproduces the token table and needs the <Mono>mcp</Mono> extra.</P>
 
         <H2 id="references">References</H2>
         <ol className="mt-4 list-decimal space-y-2 pl-6 text-[14px] leading-6 text-fg-soft">

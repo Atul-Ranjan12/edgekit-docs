@@ -48,6 +48,10 @@ const META: Record<string, { keywords: string; description: string }> = {
     keywords: "playground browser pyodide api key claude gemini openai ollama agent crypto binance csv chart notebook sealed holdout chat replay monte carlo parameters sweep panels trades random entry research papers sources memory activity log account simulator position sizing drawdown prop 100k stocks forex etf twelve data privacy keys multiple models scorecard sharpe risk reward",
     description: "Write, test and try to kill a crypto strategy without leaving the browser.",
   },
+  "/docs/guides/claude-code": {
+    keywords: "claude code mcp server edgekit-mcp model context protocol agent tools plugin mission terse skill workspace journal hypothesis sealed year seal_read evaluate evaluate_book token saving fewer tokens lean profile full core find_tools caveman rtk cursor install github",
+    description: "Run the whole research loop from Claude Code with the MCP server, using fewer tokens.",
+  },
   "/docs/guides/first-backtest": {
     keywords: "first backtest trade frame trade_stats gap-aware fills cost run_bar_loop columns",
     description: "Load, backtest, and read the trade frame and its statistics.",
