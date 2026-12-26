@@ -5,6 +5,7 @@ import { Reveal } from "@/components/home/Reveal";
 import { Showcase, type Show } from "@/components/home/Showcase";
 import { CommunityTeaser } from "@/components/home/CommunityTeaser";
 import { FreeData } from "@/components/home/FreeData";
+import { Walkthrough } from "@/components/home/Walkthrough";
 import { ClaudeCode } from "@/components/home/ClaudeCode";
 import { MODULES, PROBSTATS_PARTS, TUTORIAL_PARTS } from "@/lib/nav";
 
@@ -153,7 +154,9 @@ export default function Home() {
         </div>
       </section>
 
-      <FreeData />
+      <Walkthrough />
+
+      <div className="border-t border-border"><FreeData /></div>
 
       <div className="border-t border-border"><CommunityTeaser /></div>
 
