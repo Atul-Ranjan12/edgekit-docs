@@ -12,11 +12,12 @@ export function Settings() {
   const [name, setName] = useState(""), [bio, setBio] = useState(""), [interests, setInterests] = useState<string[]>([]), [avatar, setAvatar] = useState<string | null>(null);
   const [busy, setBusy] = useState(""), [said, setSaid] = useState<{ ok: boolean; text: string } | null>(null), [welcome, setWelcome] = useState(false);
   const [cur, setCur] = useState(""), [next, setNext] = useState(""), [pwSaid, setPwSaid] = useState<{ ok: boolean; text: string } | null>(null);
+  const [mail, setMail] = useState(""), [mailPw, setMailPw] = useState(""), [mailSaid, setMailSaid] = useState<{ ok: boolean; text: string } | null>(null);
   const [del, setDel] = useState(false), [delPw, setDelPw] = useState(""), [delErr, setDelErr] = useState("");
   const [lab, setLab] = useState<{ at: number; size: number } | null | undefined>(undefined);
   const file = useRef<HTMLInputElement>(null), seeded = useRef(false);
   useEffect(() => { setWelcome(new URLSearchParams(location.search).has("welcome")); }, []);
-  useEffect(() => { if (me && !seeded.current) { seeded.current = true; setName(me.name); setBio(me.bio); setInterests(me.interests); setAvatar(me.avatar); api<{ lab: { at: number; size: number } | null }>("lab/info").then((r) => setLab(r.lab)).catch(() => setLab(null)); } }, [me]);
+  useEffect(() => { if (me && !seeded.current) { seeded.current = true; setName(me.name); setBio(me.bio); setInterests(me.interests); setAvatar(me.avatar); setMail(me.email ?? ""); api<{ lab: { at: number; size: number } | null }>("lab/info").then((r) => setLab(r.lab)).catch(() => setLab(null)); } }, [me]);
   if (loaded && !me) return <div className={card + " p-8 text-center text-sm"}><Link href="/community/signin?next=/community/settings" className="text-accent hover:underline">Sign in</Link> to change your settings.</div>;
   if (!me) return <div className={card + " h-64 animate-pulse bg-surface"} />;
   const save = async (patch: Record<string, unknown>, done = "Saved.") => {
@@ -57,6 +58,15 @@ export function Settings() {
         <p className="text-[13px] text-muted" suppressHydrationWarning>{lab === undefined ? "" : lab ? "Last backup " + new Date(lab.at).toLocaleString() + ", " + Math.max(1, Math.round(lab.size / 1024)) + " KB." : "No backup stored."}
           {lab && <> <button className="cursor-pointer underline hover:text-danger" onClick={async () => { await api("lab", { method: "DELETE" }).catch(() => {}); setLab(null); }}>Delete the stored copy</button></>}</p>
         <p className="text-[13px] text-muted">Restore it from the playground: Account, then Restore.</p>
+      </Section>
+
+      <Section title="Email">
+        <p className="text-sm leading-6 text-fg-soft">Used only to send you a link when you forget your password. It is never shown to anyone and never used for anything else. {me.email ? "" : "You have not added one, so a lost password cannot be reset."}</p>
+        <form className="space-y-3" onSubmit={async (e) => { e.preventDefault(); setMailSaid(null); try { const r = await api<{ me: Me }>("email", { json: { email: mail.trim(), password: mailPw } }); setMe({ ...r.me, unread: me.unread }); setMailPw(""); setMailSaid({ ok: true, text: mail.trim() ? "Email saved." : "Email removed." }); } catch (e2) { setMailSaid({ ok: false, text: (e2 as Error).message }); } }}>
+          <input className={field} type="email" placeholder="you@example.com (leave empty to remove)" autoComplete="email" maxLength={254} value={mail} onChange={(e) => setMail(e.target.value)} />
+          <input className={field} type="password" placeholder="Your password, to confirm" autoComplete="current-password" value={mailPw} onChange={(e) => setMailPw(e.target.value)} required />
+          <div className="flex items-center gap-3"><button className={btn}>Save email</button>{mailSaid && <Note tone={mailSaid.ok ? "ok" : "danger"}>{mailSaid.text}</Note>}</div>
+        </form>
       </Section>
 
       <Section title="Password">

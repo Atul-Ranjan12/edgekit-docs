@@ -37,7 +37,7 @@ function Rail() {
           <div className="mt-3 space-y-3">{d.people.map((u) => <PersonRow key={u.id} user={u} right={<FollowButton small username={u.username} following={false} />} />)}</div>
         </div>
       )}
-      <p className="px-1 text-[11px] leading-4 text-muted">Posts are opinions and tests on past prices, not investment advice. <Link href="/community/guidelines" className="underline">Guidelines</Link></p>
+      <p className="px-1 text-[11px] leading-4 text-muted">Posts are opinions and tests on past prices, not investment advice. <Link href="/community/guidelines" className="underline">Guidelines</Link> · <Link href="/community/terms" className="underline">Terms</Link> · <Link href="/community/privacy" className="underline">Privacy</Link></p>
     </aside>
   );
 }

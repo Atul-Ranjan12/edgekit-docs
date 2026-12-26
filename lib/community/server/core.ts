@@ -107,3 +107,12 @@ export async function limit(what: string, who: string, max: number, seconds: num
 export const newestFirstId = (at = Date.now()) => (9_000_000_000_000 - at).toString(36).padStart(9, "0") + randomBytes(5).toString("hex");
 export const oldestFirstId = (at = Date.now()) => at.toString(36).padStart(9, "0") + randomBytes(5).toString("hex");
 export const newId = () => randomBytes(10).toString("hex");
+
+// ---- mail --------------------------------------------------------------------
+export const mailReady = () => !!(env("EDGEKIT_RESEND_KEY") && env("EDGEKIT_MAIL_FROM"));
+export async function sendMail(to: string, subject: string, text: string) {
+  const r = await fetch("https://api.resend.com/emails", { method: "POST", headers: { authorization: "Bearer " + env("EDGEKIT_RESEND_KEY"), "content-type": "application/json" }, body: JSON.stringify({ from: env("EDGEKIT_MAIL_FROM"), to: [to], subject, text }) });
+  if (!r.ok) throw new Error("mail " + r.status);
+}
+/** Not keyed: the same address or link must give the same name on every server. */
+export const plainHash = (s: string) => createHash("sha256").update("edgekit|" + s).digest("hex").slice(0, 40);

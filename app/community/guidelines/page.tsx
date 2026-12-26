@@ -27,7 +27,7 @@ export default function Page() {
       <H2>What is public, and what we keep</H2>
       <Ul>
         <Li><Strong>Public:</Strong> your username, display name, picture, bio, interests, posts, comments, like counts and who follows whom. Anyone can read them without an account, and search engines can list them.</Li>
-        <Li><Strong>Private:</Strong> your password is stored only as a salted hash, which cannot be turned back into the password. There is no email on your account, so a lost password cannot be reset.</Li>
+        <Li><Strong>Private:</Strong> your password is stored only as a salted hash, which cannot be turned back into the password. Your email, if you add one, is never shown and is used only to send a password reset link. Without one, a lost password cannot be reset.</Li>
         <Li><Strong>Pictures</Strong> are redrawn in your browser before upload, which removes hidden details such as location.</Li>
         <Li><Strong>Playground backup</Strong> is off until you switch it on. It holds your conversations as text, strategies, notes and recent runs. It never holds API keys. You can delete it in Settings.</Li>
         <Li><Strong>Sharing a report</Strong> posts its numbers, parameters and trade list. Your code is only included if you tick the box.</Li>

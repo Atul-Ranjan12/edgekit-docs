@@ -1,7 +1,8 @@
 // Shapes and text rules shared by the community's server and its pages.
 export type Author = { id: string; username: string; name: string; avatar: string | null };
 export type PublicUser = Author & { bio: string; interests: string[]; createdAt: number; followers: number; following: number; posts: number; isFollowing?: boolean; isMe?: boolean; followsYou?: boolean };
-export type Me = PublicUser & { unread: number; admin: boolean; sync: "on" | "off" | "ask" };
+export type Me = PublicUser & { unread: number; admin: boolean; sync: "on" | "off" | "ask"; email: string | null };
+export const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,24}$/;
 
 export type RunCard = {
   kind: "run"; title: string; market: string; tf: string; from: number; to: number; costName: string;

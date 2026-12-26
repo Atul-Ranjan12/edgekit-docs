@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { ApiError, COOKIE, configured, cookieLine, makeSession, readSession } from "@/lib/community/server/core";
+import { ApiError, COOKIE, configured, cookieLine, mailReady, makeSession, readSession } from "@/lib/community/server/core";
 import * as S from "@/lib/community/server/store";
 
 export const runtime = "nodejs";
@@ -37,7 +37,10 @@ async function handle(req: NextRequest, ctx: Ctx): Promise<Response> {
   const on = (b: Record<string, unknown>) => b.on !== false;
 
   switch (route) {
-    case "GET me": return json({ me: viewer ? S.meOf(viewer) : null, ready: true });
+    case "GET me": return json({ me: viewer ? S.meOf(viewer) : null, ready: true, mail: mailReady() });
+    case "POST forgot": await S.forgotPassword(await body(req), ipOf(req), req.nextUrl.origin); return json({ ok: true });
+    case "POST reset": { const s = await S.resetPassword(await body(req), ipOf(req)); const v = await S.viewerOf(s); return json({ me: v ? S.meOf(v) : null }, { cookie: cookieLine(makeSession(s.uid, s.version)) }); }
+    case "POST email": return json({ me: await S.setEmail(me(), await body(req)) });
     case "POST signup": { const b = await body(req), s = await S.signUp(b as never, ipOf(req)); const v = await S.viewerOf(s); return json({ me: v ? S.meOf(v) : null }, { cookie: cookieLine(makeSession(s.uid, s.version)) }); }
     case "POST signin": { const b = await body(req), s = await S.signIn(b as never, ipOf(req)); const v = await S.viewerOf(s); return json({ me: v ? S.meOf(v) : null }, { cookie: cookieLine(makeSession(s.uid, s.version)) }); }
     case "POST signout": return json({ ok: true }, { cookie: cookieLine(null) });
