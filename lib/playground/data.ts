@@ -1,5 +1,6 @@
 import { db } from "./db";
-import type { Dataset, Market } from "./types";
+import { describe, joinBook, MIN_IMPORT_BARS, type Imported } from "./importer";
+import type { BookFile, Dataset, Market } from "./types";
 import { hash } from "./util";
 
 const H = 3_600_000;
@@ -140,50 +141,45 @@ export function slice(d: Dataset, a: number, b: number): Dataset {
   // A later start is a different set of bars, so it needs its own fingerprint: the engine caches bars by it, and
   // two windows of equal length would otherwise be served each other's results.
   const id = a > 0 && a < d.t.length ? { hash: hash(d.hash + "|" + d.t[a]) } : {};
-  return { ...d, ...id, t: f(d.t), o: f(d.o), h: f(d.h), l: f(d.l), c: f(d.c), v: f(d.v), ...(d.bv && d.n ? { bv: f(d.bv), n: f(d.n) } : {}) };
+  return { ...d, ...id, t: f(d.t), o: f(d.o), h: f(d.h), l: f(d.l), c: f(d.c), v: f(d.v), ...(d.bv ? { bv: f(d.bv) } : {}), ...(d.n ? { n: f(d.n) } : {}),
+    ...(d.x ? { x: Object.fromEntries(Object.entries(d.x).map(([k, q]) => [k, f(q)])) } : {}) };
 }
 
-/** Parse an OHLC(V) CSV: header names or Binance's headerless export; epoch s/ms/us or dates (UTC). */
-export function parseCsv(text: string, name: string): Dataset {
-  const body = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
-  const lines = body.split(/\r?\n/).filter((x) => x.trim());
-  if (lines.length < 3) throw new Error("That file has no rows.");
-  const sep = [",", ";", "\t"].reduce((a, b) => (lines[0].split(b).length > lines[0].split(a).length ? b : a));
-  const split = (x: string) => x.split(sep).map((y) => y.trim().replace(/^"|"$/g, ""));
-  const head = split(lines[0]).map((x) => x.toLowerCase());
-  const headerless = head.every((x) => x !== "" && Number.isFinite(Number(x)));
-  const find = (...names: string[]) => head.findIndex((x) => names.some((n) => x === n || x.replace(/[^a-z]/g, "") === n));
-  const ix = headerless ? [0, 1, 2, 3, 4, 5]
-    : [find("time", "timestamp", "date", "datetime", "opentime", "unix", "timeutc"), find("open", "o"), find("high", "h"),
-       find("low", "l"), find("close", "c"), find("volume", "vol", "v", "tickvolume")];
-  if (ix.slice(0, 5).some((i) => i < 0)) throw new Error("The CSV needs time, open, high, low and close columns.");
-  const clock = headerless ? -1 : head.indexOf("time");
-  const joined = clock >= 0 && head.includes("date") ? [head.indexOf("date"), clock] : null;
-  const when = (row: string[]) => {
-    const s = (joined ? `${row[joined[0]]} ${row[joined[1]]}` : row[ix[0]]) ?? "";
-    const n = Number(s);
-    if (s !== "" && Number.isFinite(n) && n > 1e8) return n > 1e14 ? n / 1000 : n > 1e11 ? n : n * 1000;
-    const iso = s.replace(/^(\d{4})[./](\d\d)[./](\d\d)/, "$1-$2-$3").replace(" ", "T");
-    return Date.parse(iso.length <= 10 || /[zZ]|[+-]\d\d:?\d\d$/.test(iso.slice(10)) ? iso : iso + "Z");
+/** A finished import as a market the lab can test on. */
+export function datasetFromImport(imp: Imported, fileName: string): Dataset {
+  const b = imp.bars;
+  if (!b) throw new Error("That file has no prices of its own. Add it to a market that is already loaded.");
+  if (b.t.length < MIN_IMPORT_BARS) throw new Error(`Only ${b.t.length} bars of ${imp.tf}. At least ${MIN_IMPORT_BARS} are needed: choose a shorter timeframe, or a file that covers more time.`);
+  return {
+    key: `csv:${imp.symbol}:${imp.tf}`, source: "csv", symbol: imp.symbol, tf: imp.tf, stepMs: imp.stepMs, ...b, requestedFrom: b.t[0], fetchedAt: Date.now(), gaps: imp.report.gaps,
+    file: fileName, note: describe(imp),
+    hash: hash(`${b.t.length}|${b.t[0]}|${b.t[b.t.length - 1]}|${Array.from(b.c.filter((_, i) => i % 97 === 0)).join()}|${b.bv ? b.bv[b.bv.length >> 1] : ""}|${Object.keys(b.x ?? {}).join()}`),
   };
-  // order flow, when the file has it: a buy-volume column, or Binance's own kline export (taker-buy volume is column 10)
-  const width = split(lines[0]).length;
-  const buyIx = headerless ? (width >= 10 ? 9 : -1) : find("buyvolume", "takerbuyvolume", "takerbuybasevolume", "takerbuybaseassetvolume", "bidvolume", "buyvol");
-  const cntIx = headerless ? (width >= 10 ? 8 : -1) : find("trades", "numberoftrades", "numtrades", "count", "tickcount");
-  const cols: number[][] = buyIx >= 0 && ix[5] >= 0 ? [[], [], [], [], [], [], [], []] : [[], [], [], [], [], []];
-  for (const line of headerless ? lines : lines.slice(1)) {
-    const row = split(line);
-    const vals = [when(row), ...ix.slice(1).map((i) => (i < 0 ? 0 : Number(row[i])))];
-    if (cols.length === 8) vals.push(Number(row[buyIx]), cntIx >= 0 ? Number(row[cntIx]) : 0);
-    if (vals.slice(0, 5).every(Number.isFinite)) vals.forEach((x, j) => cols[j].push(Number.isFinite(x) ? x : 0));
-  }
-  if (cols[0].length < 300) throw new Error(`Only ${cols[0].length} readable rows. At least 300 bars are needed.`);
-  const t = [...cols[0]].sort((a, b) => a - b);
-  const steps = t.slice(1).map((x, i) => x - t[i]).filter((x) => x > 0).sort((a, b) => a - b);
-  const step = steps[steps.length >> 1];
-  const tf = Object.entries(TIMEFRAMES).find(([, ms]) => ms === step)?.[0] ?? `${Math.round(step / 60_000)}m`;
-  const symbol = name.replace(/\.[^.]+$/, "").slice(0, 40);
-  return finish({ source: "csv", symbol, tf, stepMs: step, requestedFrom: t[0] }, cols);
+}
+
+/** The order-book part of an import, ready to be kept and laid onto bars. */
+export function bookFromImport(imp: Imported, symbol: string, fileName: string): BookFile | null {
+  const b = imp.book;
+  if (!b) return null;
+  return { key: `book:${symbol}`, kind: "book", symbol, file: fileName, at: Date.now(), from: imp.report.bookFrom, to: imp.report.bookTo, ...b,
+    hash: hash(`${fileName}|${b.t.length}|${b.t[0]}|${b.names.join()}|${Array.from(b.sum[0].filter((_, i) => i % 53 === 0)).join()}`) };
+}
+
+/** Lay imported order-book readings onto a market's bars. Bars the file does not cover get empty cells. */
+export function withBook(d: Dataset, book: BookFile | undefined): Dataset {
+  if (!book) return d;
+  const j = joinBook(book, d.t, d.stepMs);
+  if (!j.covered) return d;
+  return { ...d, x: { ...d.x, ...j.x }, hash: hash(d.hash + "|" + book.hash) };
+}
+
+/** Which bars have a reading in a column, and what it averages. */
+export function coverage(d: Dataset, name: string) {
+  const a = d.x?.[name];
+  if (!a) return null;
+  let n = 0, sum = 0, from = 0, to = 0;
+  for (let i = 0; i < a.length; i++) if (a[i] === a[i]) { if (!n) from = d.t[i]; to = d.t[i]; n++; sum += a[i]; }
+  return n ? { n, mean: sum / n, from, to } : null;
 }
 
 /**

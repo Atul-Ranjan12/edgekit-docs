@@ -2,7 +2,11 @@
 
 import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { barFlow, feed, imbalance, microprice, nice, slippage, walls, type FlowState, type FpBar, type Level } from "@/lib/playground/flow";
-import { useLab } from "@/lib/playground/lab";
+import { coverage } from "@/lib/playground/data";
+import { pickFile } from "@/lib/playground/import";
+import { BOOK_COLUMNS } from "@/lib/playground/importer";
+import { lab, useLab } from "@/lib/playground/lab";
+import type { Dataset } from "@/lib/playground/types";
 import { download, fmt } from "@/lib/playground/util";
 
 const eyebrow = "font-mono text-[10.5px] uppercase tracking-[0.08em] text-muted";
@@ -18,7 +22,7 @@ const signed = (x: number, d = 2) => (x >= 0 ? "+" : "−") + Math.abs(x).toFixe
 
 /** Live order flow and order book for the loaded market. It runs only while this panel is open. */
 export function FlowView() {
-  const { dev, settings } = useLab();
+  const { dev, data, settings } = useLab();
   const s = useSyncExternalStore(feed.subscribe, feed.get, feed.get);
   const m = settings.market, live = m.source === "binance";
   useEffect(() => {
@@ -30,10 +34,11 @@ export function FlowView() {
 
   if (!live) {
     return (
-      <div className="mx-auto max-w-lg px-4 py-10 text-center">
-        <p className="text-sm font-medium text-fg">No live order book for this market</p>
-        <p className="mt-1.5 text-xs leading-5 text-muted">
-          The live book and tape come from Binance&rsquo;s free public feed, so they work for crypto markets. {hist ? "This file does carry buy volume, so Delta and CVD are on the chart and strategies can use them." : "For a CSV, add a buy_volume column (and optionally trades) and the chart, strategies and the agent get delta and CVD."}
+      <div className="p-4">
+        <p className={eyebrow}>(Order flow) · {m.symbol} · {m.source === "csv" ? "from your file" : "no live feed"}</p>
+        {dev && data && <FileFlow dev={dev.ds} all={data} hist={hist} />}
+        <p className="mt-4 text-[11px] leading-4 text-muted">
+          There is no live order book for this market: the live book and tape come from Binance&rsquo;s free public feed, so they work for crypto only. What is shown here comes from the bars and files loaded in this browser. Nothing was uploaded.
         </p>
       </div>
     );
@@ -93,13 +98,7 @@ export function FlowView() {
         <Footprint bars={shown} tick={s.tick} />
       </div>
 
-      {hist && dev && (
-        <p className="mt-4 rounded-md border border-border bg-surface px-3 py-2 text-xs leading-5 text-fg-soft">
-          On the loaded {dev.ds.tf} bars (last {hist.bars}): {(hist.buy_share * 100).toFixed(1)}% of volume was bought at the ask, CVD moved {signed(hist.cvd, 0)} while price moved {signed(hist.price_change * 100, 1)}%.
-          {" "}Every bar back to the start of the data carries this, so strategies and the agent can use <code className="font-mono text-[11px]">bars[&quot;delta&quot;]</code>, <code className="font-mono text-[11px]">bars[&quot;buy_volume&quot;]</code> and <code className="font-mono text-[11px]">ek.orderflow.cvd(bars)</code>. Turn on Delta and CVD in the chart toolbar to see them.{" "}
-          <button className="text-accent underline-offset-2 hover:underline" onClick={() => exportFlow(dev.ds)}>Download these bars with order flow (CSV)</button>
-        </p>
-      )}
+      {dev && data && <FileFlow dev={dev.ds} all={data} hist={hist} />}
       <p className="mt-3 text-[11px] leading-4 text-muted">
         Straight from Binance&rsquo;s public feed to this browser. Nothing here passes through an edgekit server, and it stops when you leave this panel. The live book cannot be backtested: no free source keeps its full history. Bar-level delta can, for the whole history.
       </p>
@@ -107,16 +106,102 @@ export function FlowView() {
   );
 }
 
-/** The loaded bars with their order flow, as a file that edgekit, pandas or a spreadsheet can read. */
-function exportFlow(d: { symbol: string; tf: string; t: Float64Array; o: Float64Array; h: Float64Array; l: Float64Array; c: Float64Array; v: Float64Array; bv?: Float64Array; n?: Float64Array }) {
-  if (!d.bv) return;
-  const rows = ["time_utc,open,high,low,close,volume,buy_volume,sell_volume,delta,cvd,trades"];
+/** The loaded bars with their order flow and order-book columns, as a file that edgekit, pandas or a spreadsheet can read, and that loads back in here. */
+function exportFlow(d: Dataset) {
+  const extra = Object.keys(d.x ?? {}), bv = d.bv;
+  const rows = [["time_utc,open,high,low,close,volume", ...(bv ? ["buy_volume,sell_volume,delta,cvd"] : []), ...(d.n ? ["trades"] : []), ...extra].join(",")];
   for (let i = 0, cvd = 0; i < d.t.length; i++) {
-    const dl = 2 * d.bv[i] - d.v[i];
-    cvd += dl;
-    rows.push([new Date(d.t[i]).toISOString().slice(0, 19).replace("T", " "), d.o[i], d.h[i], d.l[i], d.c[i], d.v[i], d.bv[i], +(d.v[i] - d.bv[i]).toFixed(8), +dl.toFixed(8), +cvd.toFixed(8), d.n ? d.n[i] : ""].join(","));
+    const row: (string | number)[] = [new Date(d.t[i]).toISOString().slice(0, 19).replace("T", " "), d.o[i], d.h[i], d.l[i], d.c[i], d.v[i]];
+    if (bv) { const dl = 2 * bv[i] - d.v[i]; cvd += dl; row.push(bv[i], +(d.v[i] - bv[i]).toFixed(8), +dl.toFixed(8), +cvd.toFixed(8)); }
+    if (d.n) row.push(d.n[i]);
+    for (const k of extra) { const q = d.x![k][i]; row.push(q === q ? +q.toPrecision(10) : ""); }
+    rows.push(row.join(","));
   }
-  download(`${d.symbol}-${d.tf}-orderflow.csv`, rows.join("\n") + "\n", "text/csv");
+  download(`${d.symbol.replace(/[^A-Za-z0-9._-]/g, "_")}-${d.tf}-orderflow.csv`, rows.join("\n") + "\n", "text/csv");
+}
+
+const code = "font-mono text-[11px] text-fg";
+const short = (x: number) => (Math.abs(x) >= 1000 ? fmt.int(x) : Math.abs(x) >= 10 ? x.toFixed(1) : Math.abs(x) >= 0.1 ? x.toFixed(2) : x.toPrecision(2));
+
+/** Order flow and order-book readings that sit in the bars themselves: what is there, for which dates, and what it cannot do. */
+function FileFlow({ dev, all, hist }: { dev: Dataset; all: Dataset; hist: ReturnType<typeof barFlow> }) {
+  const cols = useMemo(() => Object.keys(all.x ?? {}).map((name) => ({ name, all: coverage(all, name), dev: coverage(dev, name) })).filter((c) => c.all), [all, dev]);
+  const lead = cols.find((c) => c.name !== "book_snapshots") ?? cols[0];
+  const link = "cursor-pointer text-accent underline-offset-2 hover:underline";
+  return (
+    <div className="mt-3 space-y-3 text-xs leading-5 text-fg-soft">
+      {all.note && all.note.length > 0 && (
+        <div className="rounded-md border border-border bg-surface px-3 py-2">
+          <p className="font-medium text-fg">What {all.file ?? "this file"} gave</p>
+          <ul className="mt-0.5 list-disc pl-4">{all.note.map((n) => <li key={n}>{n}</li>)}</ul>
+        </div>
+      )}
+      {hist ? (
+        <p className="rounded-md border border-border bg-surface px-3 py-2">
+          On the loaded {dev.tf} bars (last {hist.bars}): {(hist.buy_share * 100).toFixed(1)}% of volume was bought at the ask, CVD moved {signed(hist.cvd, 0)} while price moved {signed(hist.price_change * 100, 1)}%.
+          {" "}Every bar carries this, so strategies and the agent can use <code className={code}>bars[&quot;delta&quot;]</code>, <code className={code}>bars[&quot;buy_volume&quot;]</code> and <code className={code}>ek.orderflow.cvd(bars)</code>. Turn on Delta and CVD in the chart toolbar to see them.
+        </p>
+      ) : (
+        <p className="rounded-md border border-border bg-surface px-3 py-2">
+          These bars do not say how much of the volume was buying, so there is no delta or CVD here. A file of trades with a side (buy or sell), or bars with a <code className={code}>buy_volume</code> column, brings them.
+        </p>
+      )}
+      {lead?.all ? (
+        <div className="rounded-md border border-border px-3 py-2.5">
+          <p className="font-medium text-fg">Order book columns from your file</p>
+          <p>
+            {fmt.int(lead.all.n)} of {fmt.int(all.t.length)} bars have a reading, from {fmt.day(lead.all.from)} to {fmt.day(lead.all.to)}. Bars outside those dates are empty, so a rule that uses these columns can only trade inside them.
+            {lead.dev ? (lead.dev.n < lead.all.n ? ` ${fmt.int(lead.dev.n)} of them are in the part you test on. The rest are in the sealed stretch kept for the final check.` : "")
+              : " All of them fall in the sealed stretch kept for the final check, so everyday tests cannot see them. To develop on this file, load it as its own market: it then seals only its last fifth."}
+          </p>
+          <div className="mt-2 grid grid-cols-2 overflow-hidden rounded-md sm:grid-cols-3 xl:grid-cols-6">
+            {cols.map((c) => (
+              <div key={c.name} title={BOOK_COLUMNS[c.name] ?? "A column from your file"} className="px-3 py-2 shadow-[0_0_0_0.5px_var(--border)]">
+                <p className="font-mono text-[13px] font-semibold text-fg">{short(c.all!.mean)}</p>
+                <p className="mt-0.5 break-all font-mono text-[10.5px] leading-4 text-muted">{c.name}</p>
+              </div>
+            ))}
+          </div>
+          <p className="mt-1.5 text-[11px] text-muted">The figures are averages over the bars that have a reading. Hover a name for what it measures. In a strategy or indicator: <code className={code}>bars[&quot;{lead.name}&quot;]</code>.</p>
+          <BookLine d={all} name={lead.name} />
+        </div>
+      ) : (
+        <p className="rounded-md border border-border px-3 py-2">
+          No order book file is loaded for this market. Past order books are not published free anywhere, so they have to come from a file you recorded or bought: snapshots of the book, or best bid and ask. Loading one adds spread, imbalance and depth as bar columns, for the dates the file covers and no others.
+        </p>
+      )}
+      <p className="flex flex-wrap gap-x-4 gap-y-1">
+        <button type="button" className={link} onClick={() => pickFile((f) => void lab.loadCsv(f))}>Load a trade or order book file</button>
+        {(dev.bv || cols.length > 0) && <button type="button" className={link} onClick={() => exportFlow(dev)}>Download these bars with their columns (CSV)</button>}
+        {lab.hasBookFile() && <button type="button" className="cursor-pointer text-muted underline-offset-2 hover:text-danger hover:underline" onClick={() => void lab.removeBookFile()}>Remove the order book columns</button>}
+      </p>
+    </div>
+  );
+}
+
+/** One imported column over the bars that have it. */
+function BookLine({ d, name }: { d: Dataset; name: string }) {
+  const pts = useMemo(() => {
+    const a = d.x?.[name], out: number[] = [];
+    if (a) for (let i = 0; i < a.length; i++) if (a[i] === a[i]) out.push(a[i]);
+    const step = Math.max(1, Math.ceil(out.length / 600));
+    return out.filter((_, i) => i % step === 0);
+  }, [d, name]);
+  const ref = useCanvas((g, w, h) => {
+    if (pts.length < 2) return;
+    let lo = Infinity, hi = -Infinity;
+    for (const p of pts) { if (p < lo) lo = p; if (p > hi) hi = p; }
+    if (hi === lo) { hi += 1; lo -= 1; }
+    g.strokeStyle = css("--accent"); g.lineWidth = 1.2; g.beginPath();
+    pts.forEach((p, i) => { const x = (i / (pts.length - 1)) * w, y = h - 12 - ((p - lo) / (hi - lo)) * (h - 20); if (i) g.lineTo(x, y); else g.moveTo(x, y); });
+    g.stroke();
+    g.font = "10px ui-monospace, monospace"; g.fillStyle = css("--muted");
+    g.fillText(name + ", bar by bar where the file has it", 4, 10);
+    const top = short(hi), low = short(lo);
+    g.fillText(top, w - g.measureText(top).width - 4, 10); g.fillText(low, w - g.measureText(low).width - 4, h - 2);
+  }, [pts, name]);
+  if (pts.length < 2) return null;
+  return <canvas ref={ref} role="img" aria-label={"The column " + name + " through time"} className="mt-2 h-20 w-full rounded-md border border-border bg-bg" />;
 }
 
 function Ladder({ s, mid }: { s: FlowState; mid: number }) {

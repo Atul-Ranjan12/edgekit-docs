@@ -4,6 +4,7 @@ import { HeroVideo } from "@/components/home/HeroVideo";
 import { Reveal } from "@/components/home/Reveal";
 import { Showcase, type Show } from "@/components/home/Showcase";
 import { CommunityTeaser } from "@/components/home/CommunityTeaser";
+import { FreeData } from "@/components/home/FreeData";
 import { MODULES, PROBSTATS_PARTS, TUTORIAL_PARTS } from "@/lib/nav";
 
 const GITHUB = "https://github.com/Atul-Ranjan12/edgekit";
@@ -42,7 +43,7 @@ const PANELS: Show[] = [
 const FAQ = [
   ["Do I need to code?", "No. You describe the strategy and the AI writes the code. You can read and edit it if you want to."],
   ["What does it cost?", "edgekit is free and open source. The AI chat runs on your own API key, which you get from Anthropic, OpenAI or Google and pay them for by use. A ChatGPT or Claude chat subscription does not include a key. Google has a free tier."],
-  ["Which markets?", "Twenty major crypto pairs with no key at all, from 15-minute to daily bars, back to 2018. Stocks, ETFs, forex and gold through a free Twelve Data key that stays in your browser. Anything else as a CSV file."],
+  ["Which markets?", "Twenty major crypto pairs with no key at all, from 1-minute to daily bars. Stocks, ETFs, forex and gold through a free Twelve Data key that stays in your browser. Anything else as a file of your own: bars, trades or an order book recording."],
   ["Does it really run on my computer?", "Yes. The backtests, the ten checks, the simulations and the charts are all computed in your browser, on your processor. The site only hands over the page and the open-source library; there is no edgekit server doing the work, and no account is needed. Once the page and a market have loaded, you can switch the network off and keep testing."],
   ["Is there order flow?", "Yes, free. Crypto bars carry buy and sell volume, so delta and CVD are on the chart and usable in strategies for the whole history. The Order flow panel shows the live order book, tape, footprint and depth heatmap, streamed from Binance's public feed straight to your browser. The library can download months of trade-by-trade history to your disk."],
   ["Where does my strategy go?", "Nowhere, unless you send it. It runs in your browser and is stored there. Your chat goes to the AI provider you chose, and research sends search terms to public indexes. The Privacy tab lists every service the page talks to, with a switch beside each. Two things are optional and need a free account: sharing a report to the community, which makes that report public, and a backup of your lab, which is off until you switch it on and never includes your API keys."],
@@ -149,6 +150,8 @@ export default function Home() {
           <div className="mt-12" data-reveal><Showcase variant="panels" items={PANELS} /></div>
         </div>
       </section>
+
+      <FreeData />
 
       <CommunityTeaser />
 

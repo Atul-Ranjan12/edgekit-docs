@@ -11,9 +11,15 @@ from edgekit.costs import CostModel
 
 BARS = {}
 
-def set_bars(key, t, o, h, l, c, v, bv=None, n=None):
+def set_bars(key, t, o, h, l, c, v, bv=None, n=None, xn=None, xv=None):
     flow = [None if x is None else np.array(x.to_py()) for x in (bv, n)]
-    BARS[key] = pg.make_bars(*(np.array(x.to_py()) for x in (t, o, h, l, c, v)), *flow)
+    df = pg.make_bars(*(np.array(x.to_py()) for x in (t, o, h, l, c, v)), *flow)
+    if xn is not None:  # extra columns from an imported file (order-book readings); NaN where the file has none
+        for i in range(xn.length):
+            name = str(xn[i])
+            if name not in df.columns:
+                df[name] = np.array(xv[i].to_py(), float)
+    BARS[key] = df
 
 def _cost(a):
     c = a.get("cost")
@@ -118,7 +124,7 @@ self.onmessage = async ({ data: m }) => {
       await init(m.base);
       postMessage({ type: "ready" });
     } else if (m.type === "bars") {
-      setBars(m.key, m.t, m.o, m.h, m.l, m.c, m.v, m.bv ?? undefined, m.n ?? undefined);
+      setBars(m.key, m.t, m.o, m.h, m.l, m.c, m.v, m.bv ?? undefined, m.n ?? undefined, m.xn ?? undefined, m.xv ?? undefined);
     } else if (m.type === "call") {
       postMessage({ type: "done", json: dispatch(m.fn, m.key ?? "", JSON.stringify(m.args ?? {})) });
     }

@@ -42,7 +42,7 @@ export default function PlaygroundGuide() {
 
       <H2>Your first run</H2>
       <Ul>
-        <Li>Pick a market, a timeframe and the dates to test on. The end date can be anything before the sealed year. Prices come from Binance&apos;s public data and are kept in your browser for next time. You can also load a CSV.</Li>
+        <Li>Pick a market, a timeframe and the dates to test on. The end date can be anything before the sealed year. Prices come from Binance&apos;s public data and are kept in your browser for next time. You can also <A href="#your-own-files">load a file of your own</A>: bars, trades or an order book recording.</Li>
         <Li>Choose a starting point under <Strong>New</Strong>, or write your own. The interface is the same <A href="/docs/guides/custom-strategy">BaseStrategy</A> you would use in Python.</Li>
         <Li>Press <Strong>Run</Strong>, or Ctrl or Cmd + Enter. You get trades on the chart, results after costs, and a check for look-ahead.</Li>
         <Li>Press <Strong>Gauntlet</Strong> to try to break it.</Li>
@@ -256,8 +256,49 @@ export default function PlaygroundGuide() {
       <P>
         Crypto needs no key. For other markets the playground uses <A href="https://twelvedata.com">Twelve Data</A> with your own free key, added under
         <Strong> AI &amp; keys, Data keys</Strong>. Pick a symbol from the market menu or type any other: <Code>AAPL</Code>, <Code>SPY</Code>, <Code>EUR/USD</Code>, <Code>XAU/USD</Code>.
-        Costs switch to a stock or forex preset when you do. The free plan allows eight requests a minute, so the &ldquo;other markets&rdquo; test of the gauntlet is skipped for these symbols. Any market at all can still be loaded as a CSV.
+        Costs switch to a stock or forex preset when you do. The free plan allows eight requests a minute, so the &ldquo;other markets&rdquo; test of the gauntlet is skipped for these symbols. Any market at all can still be loaded as a file.
       </P>
+
+      <H2 id="your-own-files">Your own files</H2>
+      <P>
+        In the market menu choose <Strong>Load a file</Strong>. The file is read in your browser, on your computer, and is not
+        uploaded anywhere. A clean file of bars goes straight in. When something is unclear (the layout, whether dates are
+        day first or month first, what a column holds) a short dialog shows the first rows and how they will be read, and
+        lets you correct the columns, the time zone, the bar size and the name before anything is imported.
+      </P>
+      <Table
+        head={["Kind of file", "What is read", "What you get"]}
+        rows={[
+          ["Price bars", "MetaTrader 4 and 5, cTrader, TradingView, NinjaTrader, Yahoo, Dukascopy, Stooq, Investing.com, Kraken and Binance exports, and any table with time, open, high, low and close. Commas, semicolons, tabs or pipes; decimal points or commas; dates in any common form or as epoch seconds, milliseconds, microseconds or nanoseconds.", "A market to test on. The bar size control can join small bars into larger ones."],
+          ["Trades and ticks", "Binance trades and aggTrades, Kraken, NinjaTrader ticks, and any table with time, price and size, with or without a side.", "Bars of the size you choose. With a side column (buy or sell, or Binance's is_buyer_maker) each bar also gets buy volume, so delta and CVD work."],
+          ["Best bid and ask", "Binance bookTicker, MetaTrader tick exports, and any table with time, bid and ask, with or without sizes.", <>Bars built from the mid price, with <Code>spread_bps</Code>; with sizes also <Code>book_imbalance_top</Code> and <Code>micro_minus_mid_bps</Code>.</>],
+          ["Order book snapshots", "One row a snapshot with a column for each level (the layout of edgekit's record_depth and of Tardis book_snapshot files), or one row a level with time, side, price and size.", <>All of the above plus <Code>book_imbalance</Code>, <Code>book_bid_depth</Code> and <Code>book_ask_depth</Code>.</>],
+          ["Order book updates", "A table with time, side, price, size and a snapshot flag (the Tardis incremental_book_L2 layout). The book is rebuilt and read once a second.", "The same columns. Without a full snapshot at the start, the early readings are less reliable, and the import says so."],
+          ["Binance bookDepth", "The free futures files of resting size within 1% to 5% of the price.", <><Code>depth_bid_1pct</Code>, <Code>depth_ask_1pct</Code>, <Code>depth_imbalance_1pct</Code> and the same for 5%. These files have no prices, so they are added to a market that is already open.</>],
+        ]}
+      />
+      <P>
+        Files may be plain text, <Code>.gz</Code>, or a <Code>.zip</Code> holding one file, which is how Binance publishes its history. Large files are
+        read in pieces on a separate thread, so the page stays usable while a file of hundreds of megabytes loads. A market keeps at
+        most 300,000 bars and needs at least 300.
+      </P>
+      <Ul>
+        <Li><Strong>What is put right while reading.</Strong> Newest-first files are turned around, rows out of order are sorted, repeated times are dropped (the first is kept), and rows that cannot be read are left out and counted. Gaps such as weekends are kept as gaps: nothing is filled in. The count of everything left out is shown in the Order flow panel and the activity log.</Li>
+        <Li><Strong>Time zones.</Strong> Times are taken as UTC unless you say otherwise. The dialog offers common zones, including the server time most MetaTrader brokers use. Times that carry their own zone, and dates with no time, are never shifted.</Li>
+        <Li><Strong>Order book columns.</Strong> Each is the average of the readings that fell inside the bar. <Code>spread_bps</Code>: best ask minus best bid, in hundredths of a percent of the mid price. <Code>book_imbalance</Code>: (bid size − ask size) ÷ (bid size + ask size) over the best ten prices a side, from −1 to 1; <Code>book_imbalance_top</Code> is the same at the best bid and ask only. <Code>book_bid_depth</Code> and <Code>book_ask_depth</Code>: the size resting within 10 bps of the mid. <Code>micro_minus_mid_bps</Code>: the size-weighted mid minus the plain mid. <Code>book_snapshots</Code>: how many readings the bar had.</Li>
+        <Li><Strong>Using them.</Strong> In a strategy or an indicator, read a column by name, for example <Code>bars[&quot;spread_bps&quot;]</Code>, and <Code>lag()</Code> it like any indicator. The Order flow panel shows each column&rsquo;s average, a small chart, and how many bars have a reading.</Li>
+        <Li><Strong>A new market, or columns on the open one.</Strong> A book file can become its own market, with bars built from the mid price, or it can add its columns to the market already open, for the dates the two share.</Li>
+        <Li><Strong>The round trip.</Strong> <Strong>Download these bars with their columns</Strong> in the Order flow panel writes a CSV that loads straight back in, order flow and book columns included.</Li>
+      </Ul>
+      <Callout kind="warn" title="What an imported file cannot do">
+        <P>
+          Order book columns exist only for the dates in the file. Every other bar is empty, so a rule that uses them can
+          only trade inside those dates, and a recording of a few days is a small sample however good the result looks. Nobody
+          publishes past order books for free, so there is no way to fill in the rest. When a recording is added to a live
+          market and all of it falls in the sealed year, everyday tests cannot see it: load the file as its own market instead.
+          The gauntlet&rsquo;s &ldquo;other markets&rdquo; check cannot fetch a file&rsquo;s columns for other symbols either.
+        </P>
+      </Callout>
 
       <H2>Where things are kept</H2>
       <Ul>
@@ -280,13 +321,14 @@ export default function PlaygroundGuide() {
         <Li><Strong>In a strategy.</Strong> <Code>bars[&quot;delta&quot;]</Code>, <Code>bars[&quot;buy_volume&quot;]</Code>, <Code>bars[&quot;sell_volume&quot;]</Code> and <Code>bars[&quot;trades&quot;]</Code>, plus the helpers in <A href="/docs/api/orderflow">edgekit.orderflow</A>. Start from the template <Code>Breakout with order flow</Code>, or just ask the agent for an order-flow idea.</Li>
         <Li><Strong>The Order flow panel.</Strong> The live order book, the tape of trades, a footprint (sold at the bid × bought at the ask at each price), the depth curve and a heatmap of resting orders, streamed from Binance&rsquo;s public feed straight to your browser. It runs only while the panel is open.</Li>
         <Li><Strong>1-minute and 5-minute bars</Strong> are available for crypto when you want to look closely. They reach back a few months.</Li>
-        <Li><Strong>Your own file.</Strong> A CSV with a <Code>buy_volume</Code> column (and optionally <Code>trades</Code>) gets the same treatment. The library&rsquo;s <Code>edgekit-orderflow</Code> command downloads months of it for free.</Li>
+        <Li><Strong>Your own file.</Strong> A file of trades that say which side was buying, or bars with a <Code>buy_volume</Code> column, gets the same treatment. The library&rsquo;s <Code>edgekit-orderflow</Code> command downloads months of it for free. An order book recording adds spread, imbalance and depth columns: see <A href="#your-own-files">Your own files</A>.</Li>
       </Ul>
       <Callout kind="warn" title="What can and cannot be tested">
         <P>
           Delta and CVD are in every historical bar, so strategies built on them go through the same ten checks as
           anything else. The live order book is one moment in time: no free source keeps its full history, so it is
-          context for your judgement, not something a backtest can prove.
+          context for your judgement, not something a backtest can prove. Order book columns from a file you imported
+          can be tested, but only on the dates the file covers.
         </P>
       </Callout>
 

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { STOCK_IDEAS, STOCK_TFS, SYMBOLS, TIMEFRAMES } from "@/lib/playground/data";
 import { cleanRules, RULE_FIELDS } from "@/lib/playground/gauntlet";
+import { FILE_TYPES } from "@/lib/playground/import";
 import { COSTS, lab, PANELS, PINNED, useLab, type PanelId, type Slot } from "@/lib/playground/lab";
 import { TEMPLATES } from "@/lib/playground/templates";
 import { fmt } from "@/lib/playground/util";
@@ -18,6 +19,7 @@ import { MissionView } from "./Mission";
 import { CompareView } from "./Compare";
 import { Dialog } from "./Dialog";
 import { Editor } from "./Editor";
+import { ImportDialog } from "./ImportDialog";
 import { HubDialog, LogView, MemoryView, ResearchView, SimulatorView } from "./Hub";
 import { MonteCarloView, ParamsView } from "./Labs";
 import { AccountFields, PlanView } from "./Plan";
@@ -308,9 +310,9 @@ function Toolbar() {
           {STOCK_IDEAS.map((s) => <option key={s} value={"s:" + s}>{s}</option>)}
           {!dataKeys.twelvedata && <option value="+key">Add a data key…</option>}
         </optgroup>
-        <optgroup label="More"><option value="+other">Another symbol…</option><option value="+csv">Load a CSV…</option></optgroup>
+        <optgroup label="More"><option value="+other">Another symbol…</option><option value="+csv">Load a file (bars, trades, order book)…</option></optgroup>
       </select>
-      <input ref={file} type="file" accept=".csv,text/csv,text/plain" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void lab.loadCsv(f); }} />
+      <input ref={file} type="file" accept={FILE_TYPES} aria-label="Market data file" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void lab.loadCsv(f); }} />
       <select aria-label="Timeframe" className={sel} value={m.tf} disabled={locked || csv} onChange={(e) => void lab.setMarket({ tf: e.target.value })}>
         {!TIMEFRAMES[m.tf] && <option value={m.tf}>{m.tf}</option>}{(stocks ? STOCK_TFS : Object.keys(TIMEFRAMES)).map((t) => <option key={t}>{t}</option>)}
       </select>
@@ -345,6 +347,7 @@ function Toolbar() {
         )}
       </div>
       {conf && <SettingsDialog onClose={() => setConf(false)} />}
+      <ImportDialog />
     </div>
   );
 }

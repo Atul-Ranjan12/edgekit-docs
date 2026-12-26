@@ -42,7 +42,17 @@ export type Dataset = {
   t: Float64Array; o: Float64Array; h: Float64Array; l: Float64Array; c: Float64Array; v: Float64Array;
   /** Order flow, when the source has it: buy-aggressor volume and the number of trades in each bar. */
   bv?: Float64Array; n?: Float64Array;
+  /** Extra per-bar columns a strategy can read by name, such as order-book readings from an imported file. NaN where unknown. */
+  x?: Record<string, Float64Array>;
+  /** For an imported file: its name and what the import found, in plain words. */
+  file?: string; note?: string[];
   requestedFrom: number; fetchedAt: number; gaps: number; hash: string;
+};
+
+/** Order-book readings from a file the person imported, kept by the minute and laid onto whatever bars are loaded for that symbol. */
+export type BookFile = {
+  key: string; kind: "book"; symbol: string; file: string; at: number; hash: string; from: number; to: number;
+  t: Float64Array; names: string[]; sum: Float64Array[]; cnt: Float64Array[]; levels: number; bandBps: number;
 };
 
 export type Market = { source: "binance" | "csv" | "twelvedata"; symbol: string; tf: string; since: number; until?: number };

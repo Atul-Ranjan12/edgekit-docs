@@ -1,5 +1,7 @@
 import { useMemo, useState, useSyncExternalStore } from "react";
-import { loadBinance, loadTwelve, parseCsv, PEERS, sealIndex, slice, STOCK_TFS, TIMEFRAMES } from "./data";
+import { bookFromImport, coverage, datasetFromImport, loadBinance, loadTwelve, PEERS, sealIndex, slice, STOCK_TFS, TIMEFRAMES, withBook } from "./data";
+import { importFile, sniffFile } from "./import";
+import { describe, joinBook, MIN_IMPORT_BARS, type Imported, type Plan } from "./importer";
 import { readUrl, research, type Brief, type Services } from "./research";
 import { cleanRules, simMany, simulate, simWords, sizing, type SimRules } from "./sim";
 import { calc } from "./calc";
@@ -17,7 +19,7 @@ import { TEMPLATES } from "./templates";
 import { monteCarlo } from "./mc";
 import { account, gateName, moneyLine, usd, verdictLine } from "./plain";
 import { excursion } from "./ta";
-import type { Backtest, Cost, Dataset, Experiment, Gate, Holdout, Indicator, IndResult, Market, Mission, Params, Run, Strategy, ToolCall, Trade, Turn, Version } from "./types";
+import type { Backtest, BookFile, Cost, Dataset, Experiment, Gate, Holdout, Indicator, IndResult, Market, Mission, Params, Run, Strategy, ToolCall, Trade, Turn, Version } from "./types";
 import { errText, fmt, hash, isAbort, uid } from "./util";
 
 export const COSTS: Record<string, { label: string; cost: Cost; note: string }> = {
@@ -106,6 +108,8 @@ export type State = {
   missions: Mission[];
   skills: Skill[]; // procedures saved by the person or the assistant, kept beside the built-in ones
   buried: { symbol: string; key: string; sharpe: number }[]; // configurations tried by strategies since deleted
+  /** A file waiting in the import dialog: how it will be read, and how far the reading has got. */
+  importing: { file: File; plan: Plan | null; progress: number | null; error: string } | null;
 };
 
 const newChat = (): Chat => ({ id: uid(), at: Date.now(), title: "", turns: [], tokens: { input: 0, output: 0 } });
@@ -143,8 +147,10 @@ export class Lab {
     error: null, chats: [], chat: newChat(), live: null, liveCode: null, agentBusy: false, agentError: "",
     conn: null, models: [], focus: null, sel: null, replayAsk: 0, reportFor: null, layout: defaultLayout(), sweeps: [],
     fast: null, fastModels: [], dataKeys: {}, memory: [], log: [], research: [], practice: [], ask: null, researching: null, researchError: "", hub: null, usage: {}, shown: { id: "chat", n: 0 },
-    indicators: [], indOut: {}, books: [], bookView: null, missions: [], skills: [], buried: [],
+    indicators: [], indOut: {}, books: [], bookView: null, missions: [], skills: [], buried: [], importing: null,
   };
+  private raw: Dataset | null = null; // the market as loaded, before imported order-book columns are laid onto it
+  private bookFiles = new Map<string, BookFile>();
   private researchCtl: AbortController | null = null;
   private logTimer: ReturnType<typeof setTimeout> | undefined;
   private memSaw = "";
@@ -198,8 +204,10 @@ export class Lab {
     const shared = await this.fromLink();
     const cur = strategies.find((s) => s.id === settings.strategyId) ?? strategies[0];
     if (shared) { /* the linked strategy is already open */ } else if (cur) this.selectStrategy(cur.id); else await this.newStrategy("sma");
+    const kept = await db.all<Dataset | BookFile>("datasets");
+    for (const b of kept) if ("kind" in b && b.kind === "book") this.bookFiles.set(b.symbol, b);
     if (settings.market.source === "csv") {
-      const ds = (await db.all<Dataset>("datasets")).find((d) => d.source === "csv" && d.symbol === settings.market.symbol);
+      const mine = (kept as Dataset[]).filter((d) => d.source === "csv" && d.symbol === settings.market.symbol), ds = mine.find((d) => d.tf === settings.market.tf) ?? mine[0];
       if (ds) { try { this.useData(ds); } catch (e) { this.set({ loading: null, dataError: errText(e) }); } return; }
       this.saveSettings({ market: defaults().market });
     }
@@ -240,7 +248,7 @@ export class Lab {
     const old = this.state.settings.market, market = { ...old, ...p };
     this.saveSettings({ market });
     if (market.since === old.since && this.state.data) {
-      try { this.useData(this.state.data); return true; } catch (e) { this.saveSettings({ market: old }); this.set({ dataError: errText(e) }); return false; }
+      try { this.useData(this.raw ?? this.state.data); return true; } catch (e) { this.saveSettings({ market: old }); this.set({ dataError: errText(e) }); return false; }
     }
     if (old.source === "csv") return false;
     const ok = await this.loadMarket();
@@ -266,7 +274,9 @@ export class Lab {
     }
   }
 
-  private useData(ds: Dataset) {
+  private useData(loaded: Dataset) {
+    this.raw = loaded;
+    const ds = withBook(loaded, this.bookFiles.get(loaded.symbol));
     const i = sealIndex(ds, this.state.settings.sealDate), until = this.state.settings.market.until;
     let j = i; // an end date narrows the test window; it can never reach into the sealed stretch
     if (until) { j = 0; while (j < i && ds.t[j] <= until) j++; }
@@ -276,14 +286,73 @@ export class Lab {
     void this.refreshIndicators();
   }
 
+  /** Load a market file. A clean bar file goes straight in; anything that needs a choice opens the import dialog. */
   async loadCsv(file: File) {
     this.loadCtl?.abort();
+    const before = this.state.loading;
     try {
-      const ds = parseCsv(await file.text(), file.name);
-      await db.put("datasets", ds);
-      this.saveSettings({ market: { source: "csv", symbol: ds.symbol, tf: ds.tf, since: ds.t[0] } });
-      this.useData(ds);
-    } catch (e) { this.set({ loading: null, dataError: errText(e) }); }
+      const plan = await sniffFile(file);
+      if (!plan.sure) return this.set({ importing: { file, plan, progress: null, error: "" } });
+      this.set({ loading: 0, dataError: "" });
+      const imp = await importFile(file, plan, (p) => this.set({ loading: p }));
+      const bad = Object.values(imp.report.dropped).reduce((a, b) => a + b, 0), n = imp.bars?.t.length ?? 0;
+      if (n < MIN_IMPORT_BARS || bad > imp.report.rows * 0.02) {
+        const error = n < MIN_IMPORT_BARS ? `Only ${n} bars could be read. At least ${MIN_IMPORT_BARS} are needed. Check the columns and dates below.` : `${bad.toLocaleString("en-US")} of ${imp.report.rows.toLocaleString("en-US")} rows could not be read. Check the columns and dates below.`;
+        return this.set({ loading: before, importing: { file, plan, progress: null, error } });
+      }
+      await this.applyImport(imp, file.name, "new");
+    } catch (e) {
+      if (this.state.data) this.set({ loading: null, importing: { file, plan: null, progress: null, error: errText(e) } });
+      else this.set({ loading: null, dataError: errText(e) });
+    }
+  }
+
+  /** Read the file in the import dialog the way the person settled on, as a new market or as columns on the open one. */
+  async runImport(plan: Plan, target: "new" | "add") {
+    const cur = this.state.importing;
+    if (!cur) return;
+    this.set({ importing: { ...cur, plan, progress: 0, error: "" } });
+    try {
+      const imp = await importFile(cur.file, plan, (p) => { if (this.state.importing) this.set({ importing: { ...this.state.importing, progress: p } }); });
+      await this.applyImport(imp, cur.file.name, target);
+      this.set({ importing: null });
+    } catch (e) { this.set({ importing: { ...cur, plan, progress: null, error: errText(e) } }); }
+  }
+
+  private async applyImport(imp: Imported, fileName: string, target: "new" | "add") {
+    const int = (x: number) => x.toLocaleString("en-US");
+    if (target === "add") {
+      const d = this.raw, book = d && bookFromImport(imp, d.symbol, fileName);
+      if (!d || this.state.loading !== null) throw new Error("Wait for the market to finish loading, then add the file to it.");
+      if (!book) throw new Error("That file has no order book readings to add.");
+      const j = joinBook(book, d.t, d.stepMs);
+      if (!j.covered) throw new Error(`The file covers ${fmt.day(book.from)} to ${fmt.day(book.to)}, but the bars loaded for ${d.symbol} run from ${fmt.day(d.t[0])} to ${fmt.day(d.t[d.t.length - 1])}. Load dates that include the file first.`);
+      this.bookFiles.set(d.symbol, book);
+      await db.put("datasets", book);
+      this.useData(d);
+      this.logIt({ kind: "data", title: `Added order book columns to ${d.symbol}`, detail: `${book.names.join(", ")} on ${int(j.covered)} of ${int(d.t.length)} bars, ${fmt.day(j.from)} to ${fmt.day(j.to)}, from ${fileName}. Bars outside the file have empty cells.`, ok: true, by: "you" });
+      this.reveal("flow");
+      return;
+    }
+    const ds = datasetFromImport(imp, fileName), book = bookFromImport(imp, ds.symbol, fileName);
+    if (book) { this.bookFiles.set(ds.symbol, book); await db.put("datasets", book); }
+    else if (this.bookFiles.delete(ds.symbol)) await db.del("datasets", "book:" + ds.symbol); // a new file under an old name starts clean
+    await db.put("datasets", ds);
+    this.loadCtl?.abort();
+    this.saveSettings({ market: { source: "csv", symbol: ds.symbol, tf: ds.tf, since: ds.t[0] } });
+    this.useData(ds);
+    this.logIt({ kind: "data", title: `Imported ${ds.symbol} ${ds.tf}`, detail: describe(imp).join(" "), ok: true, by: "you" });
+    if (imp.book || ds.x) this.reveal("flow");
+  }
+
+  hasBookFile() { return !!this.raw && this.bookFiles.has(this.raw.symbol); }
+
+  /** Take imported order-book columns off the open market again. */
+  async removeBookFile() {
+    const d = this.raw;
+    if (!d || !this.bookFiles.delete(d.symbol)) return;
+    await db.del("datasets", "book:" + d.symbol);
+    this.useData(d);
   }
 
   // ---- strategies ----------------------------------------------------------
@@ -1051,7 +1120,8 @@ export class Lab {
     this.agentSaw = hash(code.trim());
     return [
       "<lab_state>",
-      `Market: ${d.symbol} ${d.tf}, ${d.t.length} development bars from ${fmt.day(d.t[0])} to ${fmt.day(d.t[d.t.length - 1])}. Sealed from ${fmt.day(sealAt)}.`,
+      `Market: ${d.symbol} ${d.tf}, ${d.t.length} development bars from ${fmt.day(d.t[0])} to ${fmt.day(d.t[d.t.length - 1])}. Sealed from ${fmt.day(sealAt)}.${d.source === "csv" ? ` It comes from the person's own file${d.file ? " " + d.file : ""}, so other markets cannot be fetched under this name.` : ""}`,
+      `Bar columns: open, high, low, close, volume${d.bv ? ", buy_volume, sell_volume, delta" : " (no buy volume, so no delta or CVD)"}${d.n ? ", trades" : ""}.${d.x ? " From the person's imported file: " + Object.keys(d.x).map((k) => { const c = coverage(d, k); return `${k} (${c ? c.n : 0} of ${d.t.length} bars have a value, NaN elsewhere)`; }).join(", ") + "." : ""}`,
       `Costs: ${this.costLabel}, ${(this.cost.spread_rt * 1e4).toFixed(1)} bps round trip plus ${(this.cost.swap_day * 1e4).toFixed(1)} bps a day.`,
       `Their account for money figures: ${usd(account(settings).size)}, risking ${account(settings).risk}% on each trade, so 1R = ${usd((account(settings).size * account(settings).risk) / 100)}.`,
       `Configurations already counted on ${d.symbol}: ${l.trials}. Budget: ${settings.budget} backtests per hypothesis.`,
@@ -1185,10 +1255,12 @@ export class Lab {
         const bars = barFlow(d);
         this.reveal("flow");
         const book = d.source === "binance" ? await bookSummary(d.symbol, this.agentCtl?.signal).catch((e) => ({ unavailable: errText(e) })) : { unavailable: "The live order book is available for crypto markets only." };
+        const cols = Object.keys(d.x ?? {}).map((name) => { const c = coverage(d, name); return c ? { column: name, bars_with_a_value: c.n, of_bars: d.t.length, from: fmt.day(c.from), to: fmt.day(c.to), average: Number(c.mean.toPrecision(4)) } : null; }).filter((c) => c);
         return JSON.stringify({
-          bar_flow: bars ?? { unavailable: "These bars carry no buy volume, so there is no delta or CVD for this market. Crypto markets have it; a CSV needs a buy_volume column." },
+          bar_flow: bars ?? { unavailable: "These bars carry no buy volume, so there is no delta or CVD for this market. Crypto markets have it; an imported file needs trades with a side, or a buy_volume column." },
           live_book_now: book,
-          note: "bar_flow is in every bar of the test data and can be backtested. live_book_now is a single moment and cannot.",
+          imported_book_columns: cols.length ? cols : { unavailable: "No order book file has been imported for this market. Historical order books are not free anywhere, so they come from a file the person recorded or bought (market menu, Load a file)." },
+          note: "bar_flow is in every bar of the test data and can be backtested. live_book_now is a single moment and cannot. imported_book_columns can be backtested, but only on the bars that have a value: the rest are NaN.",
         });
       }
       case "portfolio_fit": {
