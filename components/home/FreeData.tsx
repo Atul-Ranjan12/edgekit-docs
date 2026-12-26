@@ -29,7 +29,7 @@ const ROWS: Row[] = [
 
 export function FreeData() {
   return (
-    <section id="data" className="scroll-mt-16 border-t border-border">
+    <section id="data" className="scroll-mt-16">
       <div className="mx-auto w-full max-w-[84rem] px-5 py-24 sm:px-8 sm:py-32">
         <div className="flex flex-wrap items-end justify-between gap-x-12 gap-y-6">
           <div>

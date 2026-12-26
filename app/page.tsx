@@ -155,9 +155,10 @@ export default function Home() {
 
       <FreeData />
 
-      <CommunityTeaser />
+      <div className="border-t border-border"><CommunityTeaser /></div>
 
       {/* the library underneath */}
+      <div className="border-t border-border">
       <section className={`${wrap} py-24 sm:py-32`}>
         <div className="grid gap-x-16 gap-y-10 lg:grid-cols-[1fr_1.15fr]">
           <div>
@@ -179,15 +180,19 @@ export default function Home() {
         </div>
         <ul className="mt-16 grid border-t border-border sm:grid-cols-2 lg:grid-cols-3" data-reveal>
           {MODULES.map((m) => (
-            <li key={m.slug} className="border-b border-border">
+            <li key={m.slug} className="min-w-0 border-b border-border">
               <Link href={`/docs/api/${m.slug}`} className="group flex items-baseline gap-3 py-3 pr-4 transition-colors hover:text-accent">
                 <code className="w-28 shrink-0 font-mono text-[12.5px] text-fg group-hover:text-accent">{m.title}</code>
                 <span className="min-w-0 truncate text-[13.5px] text-muted">{m.blurb}</span>
               </Link>
             </li>
           ))}
+          {/* empty cells finish the last row, so its rule runs the full width */}
+          {MODULES.length % 3 !== 0 && Array.from({ length: 3 - (MODULES.length % 3) }, (_, i) => <li key={"fill" + i} aria-hidden className="hidden border-b border-border lg:block" />)}
+          {MODULES.length % 2 !== 0 && <li aria-hidden className="hidden border-b border-border sm:block lg:hidden" />}
         </ul>
       </section>
+      </div>
 
       <ClaudeCode />
 
