@@ -4,7 +4,9 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api, useSession } from "@/lib/community/client";
 import { tagLabel, tagPath, type PublicUser } from "@/lib/community/shared";
-import { Avatar, FollowButton, PersonRow, card, eyebrow, primary } from "./bits";
+import { AccountMenu } from "./AccountMenu";
+import { VerifyNotice } from "./Verify";
+import { FollowButton, PersonRow, card, eyebrow, primary } from "./bits";
 
 function Icon({ d }: { d: string }) { return <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>; }
 const I = {
@@ -63,10 +65,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
           {links.map((l) => <li key={l.href}><Link href={l.href} aria-current={l.on ? "page" : undefined} className={"flex items-center gap-3 rounded-lg px-3 py-2 text-[15px] transition hover:bg-surface " + (l.on ? "font-semibold text-fg" : "text-fg-soft")}>
             <Icon d={l.icon} />{l.label}{"badge" in l && !!l.badge && <span className="ml-auto rounded-full bg-accent px-1.5 text-[11px] font-semibold text-accent-fg">{l.badge > 99 ? "99+" : l.badge}</span>}</Link></li>)}
         </ul>
-        {me ? <Link href={"/community/u/" + me.username} className="mt-5 flex items-center gap-2.5 rounded-lg px-3 py-2 hover:bg-surface"><Avatar user={me} size={32} /><span className="min-w-0 leading-tight"><span className="block truncate text-[13px] font-semibold">{me.name}</span><span className="block truncate text-xs text-muted">@{me.username}</span></span></Link>
+        {me ? <div className="mt-5"><AccountMenu me={me} variant="rail" align="left" /></div>
           : loaded && <div className="mt-5 space-y-2 px-3"><Link href="/community/join" className={primary + " block text-center"}>Join</Link><Link href="/community/signin" className="block text-center text-[13px] text-fg-soft hover:text-fg">Sign in</Link></div>}
       </nav>
-      <main className="min-w-0 flex-1 lg:max-w-[40rem]">{children}</main>
+      <main className="min-w-0 flex-1 lg:max-w-[40rem]"><VerifyNotice />{children}</main>
       <Rail />
       {/* phones: the same places, along the bottom */}
       <nav aria-label="Community" className="fixed inset-x-0 bottom-0 z-30 flex border-t border-border bg-bg/95 backdrop-blur-md lg:hidden">

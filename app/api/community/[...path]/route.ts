@@ -40,10 +40,16 @@ async function handle(req: NextRequest, ctx: Ctx): Promise<Response> {
     case "GET me": return json({ me: viewer ? S.meOf(viewer) : null, ready: true, mail: mailReady() });
     case "POST forgot": await S.forgotPassword(await body(req), ipOf(req), req.nextUrl.origin); return json({ ok: true });
     case "POST reset": { const s = await S.resetPassword(await body(req), ipOf(req)); const v = await S.viewerOf(s); return json({ me: v ? S.meOf(v) : null }, { cookie: cookieLine(makeSession(s.uid, s.version)) }); }
-    case "POST email": return json({ me: await S.setEmail(me(), await body(req)) });
-    case "POST signup": { const b = await body(req), s = await S.signUp(b as never, ipOf(req)); const v = await S.viewerOf(s); return json({ me: v ? S.meOf(v) : null }, { cookie: cookieLine(makeSession(s.uid, s.version)) }); }
+    case "POST email": return json({ me: await S.setEmail(me(), await body(req), req.nextUrl.origin) });
+    case "POST verify/send": await S.resendVerify(me(), ipOf(req), req.nextUrl.origin); return json({ ok: true });
+    case "POST verify": { // works signed out too, and never signs anyone in: the link proves the address, not the person
+      const r = await S.confirmEmail(await body(req), ipOf(req)), v = r.uid && viewer?.id === r.uid ? await S.viewerOf(readSession(req.cookies.get(COOKIE)?.value)) : null;
+      return json({ state: r.state, verified: r.verified, ...(v ? { me: S.meOf(v) } : {}) });
+    }
+    case "POST signup": { const b = await body(req), s = await S.signUp(b as never, ipOf(req), req.nextUrl.origin); const v = await S.viewerOf(s); return json({ me: v ? S.meOf(v) : null }, { cookie: cookieLine(makeSession(s.uid, s.version)) }); }
     case "POST signin": { const b = await body(req), s = await S.signIn(b as never, ipOf(req)); const v = await S.viewerOf(s); return json({ me: v ? S.meOf(v) : null }, { cookie: cookieLine(makeSession(s.uid, s.version)) }); }
     case "POST signout": return json({ ok: true }, { cookie: cookieLine(null) });
+    case "POST signout/all": await S.signOutAll(me()); return json({ ok: true }, { cookie: cookieLine(null) });
     case "POST password": { const s = await S.changePassword(me(), (await body(req)) as never); return json({ ok: true }, { cookie: cookieLine(makeSession(s.uid, s.version)) }); }
     case "POST profile": return json({ me: await S.updateProfile(me(), await body(req)) });
     case "POST account/delete": await S.deleteAccount(me(), (await body(req)).password); return json({ ok: true }, { cookie: cookieLine(null) });

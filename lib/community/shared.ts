@@ -1,8 +1,13 @@
 // Shapes and text rules shared by the community's server and its pages.
 export type Author = { id: string; username: string; name: string; avatar: string | null };
 export type PublicUser = Author & { bio: string; interests: string[]; createdAt: number; followers: number; following: number; posts: number; isFollowing?: boolean; isMe?: boolean; followsYou?: boolean };
-export type Me = PublicUser & { unread: number; admin: boolean; sync: "on" | "off" | "ask"; email: string | null };
+export type Me = PublicUser & { unread: number; admin: boolean; sync: "on" | "off" | "ask"; email: string | null;
+  /** The address was confirmed through a link mailed to it. */ emailVerified: boolean;
+  /** The address was on the account before confirmation existed: a reset link still goes to it. */ emailLegacy: boolean };
+export type VerifyState = "confirmed" | "used" | "expired" | "invalid";
 export const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,24}$/;
+/** An address as it is shown on a screen somebody else might see: a***@example.com. */
+export const maskEmail = (e: string) => { const at = e.lastIndexOf("@"); return at < 1 ? "***" : e.slice(0, 1) + "***" + e.slice(at); };
 
 export type RunCard = {
   kind: "run"; title: string; market: string; tf: string; from: number; to: number; costName: string;

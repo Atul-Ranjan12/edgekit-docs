@@ -111,7 +111,10 @@ export const newId = () => randomBytes(10).toString("hex");
 // ---- mail --------------------------------------------------------------------
 const mailKey = () => env("EDGEKIT_RESEND_KEY") || env("RESEND_API_KEY");
 export const mailReady = () => !!(mailKey() && env("EDGEKIT_MAIL_FROM"));
+/** The domains set aside for examples and tests have no mailboxes: nothing is sent to them. */
+const nowhere = (to: string) => /@(example\.(com|org|net)|([^@]+\.)?(test|example|invalid|localhost))$/i.test(to);
 export async function sendMail(to: string, subject: string, text: string) {
+  if (nowhere(to)) return;
   const r = await fetch("https://api.resend.com/emails", { method: "POST", headers: { authorization: "Bearer " + mailKey(), "content-type": "application/json" }, body: JSON.stringify({ from: env("EDGEKIT_MAIL_FROM"), to: [to], subject, text }) });
   if (!r.ok) throw new Error("mail " + r.status);
 }

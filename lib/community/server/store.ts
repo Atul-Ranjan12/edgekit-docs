@@ -3,16 +3,17 @@ import { FieldPath, FieldValue, type DocumentData, type Query } from "firebase-a
 import { randomBytes } from "node:crypto";
 import { mailReady, plainHash, sendMail } from "./core";
 import { ApiError, burnTime, checkPassword, db, dropFile, fail, fileUrl, hashPassword, keyOfUrl, limit, newId, newestFirstId, oldestFirstId, ownKey, putFile, readFile } from "./core";
-import { EMAIL, FOLLOW_BOOST, LIMITS, RESERVED, USERNAME, cleanUsername, hotScore, mentionsIn, tagsIn, type Attachment, type Author, type Comment, type Feed, type Me, type Notice, type Post, type PublicUser } from "../shared";
+import { EMAIL, FOLLOW_BOOST, LIMITS, RESERVED, USERNAME, cleanUsername, hotScore, mentionsIn, tagsIn, type Attachment, type Author, type Comment, type Feed, type Me, type Notice, type Post, type PublicUser, type VerifyState } from "../shared";
 
 export type Viewer = { id: string; username: string; name: string; avatar: string | null; createdAt: number; admin: boolean; data: DocumentData };
 const GONE: Author = { id: "", username: "deleted", name: "Deleted account", avatar: null };
 const admins = () => (process.env.EDGEKIT_ADMINS ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
 
 const users = () => db().collection("users"), logins = () => db().collection("logins"), posts = () => db().collection("posts"), follows = () => db().collection("follows");
-const emails = () => db().collection("emails"), resets = () => db().collection("resets");
+const emails = () => db().collection("emails"), resets = () => db().collection("resets"), verifies = () => db().collection("verifies");
 const cleanEmail = (s: unknown) => String(s ?? "").trim().toLowerCase().slice(0, 254);
 const SITE_URL = "https://www.edgekit.pro";
+const siteOf = (origin: string) => (process.env.NODE_ENV === "production" ? SITE_URL : origin);
 function strong(password: string, username: string) {
   if (password.length < 8 || password.length > 200) fail(400, "A password needs at least 8 characters.");
   if (password.toLowerCase() === username || /^(.)\1+$/.test(password) || ["password", "12345678", "qwertyui", "123456789", "password1"].includes(password.toLowerCase())) fail(400, "Choose a password that is harder to guess.");
@@ -49,7 +50,8 @@ export async function viewerOf(session: { uid: string; version: number } | null)
   seen.set(session.uid, { at: Date.now(), d });
   return { id: session.uid, username: d.username, name: d.name || d.username, avatar: d.avatar ?? null, createdAt: d.createdAt, admin: admins().includes(d.username), data: d };
 }
-export const meOf = (v: Viewer): Me => ({ ...profile(v.id, v.data), isMe: true, unread: Math.max(0, v.data.unread ?? 0), admin: v.admin, sync: v.data.sync ?? "ask", email: v.data.email ?? null });
+export const meOf = (v: Viewer): Me => ({ ...profile(v.id, v.data), isMe: true, unread: Math.max(0, v.data.unread ?? 0), admin: v.admin, sync: v.data.sync ?? "ask", email: v.data.email ?? null,
+  emailVerified: !!v.data.email && v.data.emailVerified === true, emailLegacy: !!v.data.email && !v.data.emailAt });
 
 const following = new Map<string, { at: number; ids: Set<string> }>();
 async function followingOf(uid: string): Promise<Set<string>> {
@@ -62,7 +64,7 @@ async function followingOf(uid: string): Promise<Set<string>> {
   return ids;
 }
 
-export async function signUp(input: { username: unknown; password: unknown; name?: unknown; email?: unknown; trap?: unknown }, ip: string) {
+export async function signUp(input: { username: unknown; password: unknown; name?: unknown; email?: unknown; trap?: unknown }, ip: string, origin: string) {
   const username = cleanUsername(String(input.username ?? "")), password = String(input.password ?? "");
   if (input.trap) fail(400, "Could not create the account.");
   if (!USERNAME.test(username)) fail(400, "A username is 3 to 20 letters, numbers or underscores.");
@@ -73,13 +75,14 @@ export async function signUp(input: { username: unknown; password: unknown; name
   await limit("signup", ip, 6, 3600, "Too many new accounts from this network. Try again in an hour.");
   if (email && (await emails().doc(plainHash(email)).get()).exists) fail(409, "That email already has an account. Sign in, or reset the password.");
   const uid = newId(), hash = await hashPassword(password), now = Date.now();
-  const user = { username, name: line(input.name, LIMITS.name) || username, bio: "", interests: [], avatar: null, createdAt: now, followers: 0, following: 0, posts: 0, unread: 0, sv: 1, sync: "ask", ...(email ? { email } : {}) };
+  const user = { username, name: line(input.name, LIMITS.name) || username, bio: "", interests: [], avatar: null, createdAt: now, followers: 0, following: 0, posts: 0, unread: 0, sv: 1, sync: "ask", ...(email ? { email, emailAt: now } : {}) };
   try {
     await db().runTransaction(async (t) => { t.create(logins().doc(username), { uid, hash, at: now }); t.create(users().doc(uid), user); if (email) t.set(emails().doc(plainHash(email)), { uid, username }); });
   } catch (e) {
     if ((e as { code?: number }).code === 6) fail(409, "That username is taken.");
     throw e;
   }
+  if (email) await sendVerify(uid, username, email, origin).catch(() => {}); // the account exists either way: the link can be sent again
   return { uid, version: 1 };
 }
 
@@ -109,9 +112,58 @@ export async function changePassword(v: Viewer, input: { current: unknown; next:
   return { uid: v.id, version: sv }; // every other device is signed out
 }
 
-/** Add, change or remove the address a reset link is sent to. It is never shown to anyone else. */
-export async function setEmail(v: Viewer, input: { email?: unknown; password?: unknown }) {
-  const email = cleanEmail(input.email), old = (v.data.email as string | undefined) ?? "";
+/** Every device is signed out, this one included: sessions carry the account's version, and this moves it on. */
+export async function signOutAll(v: Viewer) {
+  await users().doc(v.id).update({ sv: (v.data.sv ?? 0) + 1 });
+  seen.delete(v.id);
+}
+
+// ---- confirming an email -----------------------------------------------------------
+const VERIFY_HOURS = 24;
+/** Mail a link that confirms the address on an account. Only a hash of the link's key is stored, and it is tied to
+ *  the address it was made for: once the address changes, the link no longer matches. */
+async function sendVerify(uid: string, username: string, email: string, origin: string) {
+  if (!mailReady()) return;
+  const token = randomBytes(32).toString("base64url");
+  await verifies().doc(plainHash(token)).set({ uid, eh: plainHash(email), exp: Date.now() + VERIFY_HOURS * 3600_000 });
+  const link = siteOf(origin) + "/community/verify?token=" + token;
+  await sendMail(email, "Confirm your email for edgekit", "This address was added to the account @" + username + " on edgekit.\n\nOpen this link within 24 hours and press the button to confirm it is yours:\n" + link + "\n\nIf that was not you, ignore this message. The address stays unconfirmed and is never used.").catch((e) => console.error("community mail", e instanceof Error ? e.message : e));
+  if (Math.random() < 0.1) void verifies().where("exp", "<", Date.now()).limit(50).get().then((q) => Promise.all(q.docs.map((d) => d.ref.delete()))).catch(() => {});
+}
+
+export async function resendVerify(v: Viewer, ip: string, origin: string) {
+  if (!mailReady()) fail(503, "Email is not switched on yet.");
+  await limit("verify-send-ip", ip, 10, 3600, "Too many requests. Try again in an hour.");
+  if (!v.data.email) fail(400, "There is no email on this account.");
+  if (v.data.emailVerified === true) fail(400, "This email is already confirmed.");
+  await limit("verify-send", v.id, 3, 3600, "A link was sent a short while ago. Check your inbox and spam folder, or try again in an hour.");
+  await sendVerify(v.id, v.username, v.data.email, origin);
+}
+
+/** A link confirms once. It says so when it is opened again, and stops working when it is a day old or the address has changed since. */
+export async function confirmEmail(input: { token?: unknown }, ip: string): Promise<{ state: VerifyState; verified?: boolean; uid?: string }> {
+  await limit("verify-ip", ip, 30, 3600, "Too many attempts. Try again later.");
+  const token = String(input.token ?? "");
+  if (!/^[A-Za-z0-9_-]{40,64}$/.test(token)) return { state: "invalid" };
+  const ref = verifies().doc(plainHash(token));
+  const out = await db().runTransaction(async (t): Promise<{ state: VerifyState; verified?: boolean; uid?: string }> => {
+    const r = (await t.get(ref)).data();
+    if (!r) return { state: "invalid" };
+    const uref = users().doc(r.uid as string), u = (await t.get(uref)).data();
+    if (!u || u.deleted) return { state: "invalid" };
+    const same = !!u.email && plainHash(u.email) === r.eh;
+    if (r.used) return { state: "used", verified: same && u.emailVerified === true };
+    if (r.exp < Date.now() || !same) return { state: "expired" };
+    t.update(ref, { used: true }); t.update(uref, { emailVerified: true });
+    return { state: "confirmed", uid: r.uid as string };
+  });
+  if (out.uid) seen.delete(out.uid);
+  return out;
+}
+
+/** Add, change or remove the address a reset link is sent to. It is never shown to anyone else. A new address starts out unconfirmed. */
+export async function setEmail(v: Viewer, input: { email?: unknown; password?: unknown }, origin: string) {
+  const email = cleanEmail(input.email), old = (v.data.email as string | undefined) ?? "", now = Date.now();
   if (email && !EMAIL.test(email)) fail(400, "That email address does not look right.");
   await limit("email", v.id, 8, 3600);
   const l = (await logins().doc(v.username).get()).data();
@@ -120,11 +172,13 @@ export async function setEmail(v: Viewer, input: { email?: unknown; password?: u
     await db().runTransaction(async (t) => {
       if (email) { const ref = emails().doc(plainHash(email)), cur = (await t.get(ref)).data(); if (cur && cur.uid !== v.id) fail(409, "That email is used by another account."); t.set(ref, { uid: v.id, username: v.username }); }
       if (old) t.delete(emails().doc(plainHash(old)));
-      t.update(users().doc(v.id), { email: email || FieldValue.delete() });
+      t.update(users().doc(v.id), { email: email || FieldValue.delete(), emailAt: email ? now : FieldValue.delete(), emailVerified: FieldValue.delete() });
     });
+    if (email) await sendVerify(v.id, v.username, email, origin).catch(() => {});
   }
   seen.delete(v.id);
-  const data = { ...v.data }; if (email) data.email = email; else delete data.email;
+  const data = { ...v.data };
+  if (email !== old) { delete data.emailVerified; if (email) { data.email = email; data.emailAt = now; } else { delete data.email; delete data.emailAt; } }
   return meOf({ ...v, data });
 }
 
@@ -138,10 +192,13 @@ export async function forgotPassword(input: { id?: unknown }, ip: string, origin
   else if (USERNAME.test(id)) uid = ((await logins().doc(id).get()).data()?.uid as string | undefined) ?? "";
   const u = uid ? (await users().doc(uid).get()).data() : undefined;
   if (!u || u.deleted || !u.email) return;
+  // a link is mailed only to an address its owner confirmed, so a mistyped one cannot hand the account to a stranger;
+  // addresses that were here before confirmation existed (no emailAt) keep working, so nobody is locked out by the change
+  if (u.emailAt && u.emailVerified !== true) return;
   try { await limit("forgot", uid, 3, 3600); } catch { return; }
   const token = randomBytes(32).toString("base64url");
   await resets().doc(plainHash(token)).set({ uid, exp: Date.now() + 3600_000 });
-  const link = (process.env.NODE_ENV === "production" ? SITE_URL : origin) + "/community/reset#t=" + token;
+  const link = siteOf(origin) + "/community/reset#t=" + token;
   await sendMail(u.email, "Reset your edgekit password", "Someone asked to reset the password for @" + u.username + " on edgekit.\n\nOpen this link within one hour to choose a new one:\n" + link + "\n\nIf that was not you, ignore this message. Nothing changes until the link is used.").catch((e) => console.error("community mail", e instanceof Error ? e.message : e));
   if (Math.random() < 0.1) void resets().where("exp", "<", Date.now()).limit(50).get().then((q) => Promise.all(q.docs.map((d) => d.ref.delete()))).catch(() => {});
 }
@@ -552,6 +609,7 @@ export async function deleteAccount(v: Viewer, password: unknown) {
   const avatar = v.data.avatar && keyOfUrl(v.data.avatar);
   if (avatar) await dropFile(avatar);
   if (v.data.email) await emails().doc(plainHash(v.data.email)).delete();
+  await verifies().where("uid", "==", v.id).limit(200).get().then((q) => Promise.all(q.docs.map((d) => d.ref.delete())));
   await db().recursiveDelete(users().doc(v.id).collection("notices"));
   await db().collection("labs").doc(v.id).delete();
   // the name stays taken, so nobody can pose as the person who left; comments they wrote show as from a deleted account

@@ -46,9 +46,9 @@ export function TopNav() {
           </svg>
         </button>
         <Logo />
-        <span className="ml-1 hidden rounded-full border border-border px-2 py-0.5 font-mono text-[11px] text-muted sm:inline">v0.5.1</span>
+        <span className="ml-1 hidden rounded-full border border-border px-2 py-0.5 font-mono text-[11px] text-muted sm:inline lg:hidden xl:inline">v0.5.1</span>
 
-        <nav className="ml-2 hidden items-center gap-0.5 whitespace-nowrap text-sm lg:flex [&>a]:px-2.5 xl:ml-4 xl:gap-1 xl:[&>a]:px-3">
+        <nav className="ml-2 hidden items-center gap-0.5 whitespace-nowrap text-sm lg:flex [&>a]:px-2 xl:ml-4 xl:gap-1 xl:[&>a]:px-3">
           <Link href="/playground" className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-medium hover:bg-surface ${pathname === "/playground" ? "text-accent" : "text-fg"}`}><span className="h-1.5 w-1.5 rounded-full bg-accent" />Playground</Link>
           <Link href="/community" className={`rounded-lg px-3 py-1.5 hover:bg-surface ${pathname.startsWith("/community") ? "font-medium text-accent" : "text-fg-soft"}`}>Community</Link>
           <Link href="/whitepaper" className={`rounded-lg px-3 py-1.5 hover:bg-surface ${pathname.startsWith("/whitepaper") ? "font-medium text-accent" : "text-fg-soft"}`}>White paper</Link>

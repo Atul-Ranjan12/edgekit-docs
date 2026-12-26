@@ -23,14 +23,14 @@ export function SearchButton() {
     <>
       <button
         onClick={() => setOpen(true)}
-        className="flex items-center gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-sm text-muted transition hover:border-border-strong sm:w-56"
+        className="flex items-center gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-sm text-muted transition hover:border-border-strong sm:w-56 lg:w-auto min-[1440px]:w-56"
       >
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
           <circle cx="11" cy="11" r="7" />
           <path d="M21 21l-4-4" strokeLinecap="round" />
         </svg>
-        <span className="hidden sm:inline">Search docs…</span>
-        <kbd className="ml-auto hidden rounded border border-border-strong px-1.5 font-mono text-[10px] sm:inline">⌘K</kbd>
+        <span className="hidden sm:inline lg:hidden min-[1440px]:inline">Search docs…</span>
+        <kbd className="ml-auto hidden rounded border border-border-strong px-1.5 font-mono text-[10px] sm:inline lg:hidden min-[1440px]:inline">⌘K</kbd>
       </button>
       {open && (
         <Portal>

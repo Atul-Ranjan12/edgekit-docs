@@ -8,14 +8,14 @@ export default function Page() {
     <article className="rounded-xl border border-border p-6 sm:p-8">
       <p className="eyebrow">Community</p>
       <h1 className="mt-2 text-2xl font-semibold tracking-tight">Privacy notice</h1>
-      <p className="mt-2 text-[13px] text-muted">Last updated 26 December 2026</p>
+      <p className="mt-2 text-[13px] text-muted">Last updated 27 December 2026</p>
       <P>This is everything edgekit keeps about you and why. The playground itself runs on your computer; this notice is about the optional account.</P>
       <H2>What is stored</H2>
       <Ul>
         <Li><Strong>Public profile:</Strong> username, display name, picture, bio, interests, and counts of followers and posts.</Li>
         <Li><Strong>What you publish:</Strong> posts, pictures, comments, likes, follows, and any report or code you choose to share.</Li>
         <Li><Strong>Password:</Strong> only a salted hash that cannot be turned back into the password.</Li>
-        <Li><Strong>Email, if you add one:</Strong> kept private and used only to send a password reset link. No newsletters.</Li>
+        <Li><Strong>Email, if you add one:</Strong> kept private and used only to send a link that confirms the address is yours, and a password reset link when you ask for one. No newsletters.</Li>
         <Li><Strong>Playground backup, if you switch it on:</Strong> conversations as text, strategies, notes and recent runs. Never API keys, never price data.</Li>
         <Li><Strong>Abuse limits:</Strong> short-lived counters keyed by a hash of your network address, to slow down spam and password guessing. The address itself is not stored.</Li>
       </Ul>

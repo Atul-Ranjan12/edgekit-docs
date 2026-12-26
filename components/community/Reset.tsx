@@ -16,13 +16,13 @@ export function ForgotForm() {
   return (
     <form onSubmit={submit} className={card + " space-y-4 p-6"}>
       <div><h1 className="text-xl font-semibold tracking-tight">Reset your password</h1>
-        <p className="mt-1 text-sm text-fg-soft">Enter your username or the email on your account. If the account has an email, a link is sent to it. The link works for one hour.</p></div>
-      {sent ? <Note tone="ok">If that account exists and has an email, the link is on its way. Check your spam folder too.</Note> : <>
+        <p className="mt-1 text-sm text-fg-soft">Enter your username or the email on your account. If the account has a confirmed email, a link is sent to it. The link works for one hour.</p></div>
+      {sent ? <Note tone="ok">If that account exists and has a confirmed email, the link is on its way. Check your spam folder too.</Note> : <>
         <input className={field} value={id} onChange={(e) => setId(e.target.value)} placeholder="Username or email" autoCapitalize="none" spellCheck={false} maxLength={254} autoComplete="username" required autoFocus />
         {err && <Note tone="danger">{err}</Note>}
         <button disabled={busy || !id.trim()} className={primary + " w-full py-2.5 text-sm"}>{busy ? "One moment…" : "Send the link"}</button>
       </>}
-      <p className="text-sm text-fg-soft">Accounts without an email cannot be reset. <Link href="/community/signin" className="text-accent hover:underline">Back to sign in</Link></p>
+      <p className="text-sm text-fg-soft">Accounts without a confirmed email cannot be reset. <Link href="/community/signin" className="text-accent hover:underline">Back to sign in</Link></p>
     </form>
   );
 }

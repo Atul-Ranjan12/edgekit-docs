@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { api, setMe, useSession } from "@/lib/community/client";
+import { api, setMe, tellTabs, useSession } from "@/lib/community/client";
 import { RESERVED, USERNAME, cleanUsername, type Me } from "@/lib/community/shared";
 import { Note, card, field, primary } from "./bits";
 
@@ -10,7 +10,7 @@ const safeNext = (n: string | null, fallback: string) => (n && /^\/(?!\/)[\w\-./
 
 export function AuthForm({ mode, onDone, embedded }: { mode: "join" | "signin"; onDone?: (me: Me) => void; embedded?: boolean }) {
   const [kind, setKind] = useState(mode), [username, setUsername] = useState(""), [name, setName] = useState(""), [email, setEmail] = useState(""), [password, setPassword] = useState(""), [show, setShow] = useState(false), [trap, setTrap] = useState(""), [busy, setBusy] = useState(false), [err, setErr] = useState("");
-  const { me, loaded, ready } = useSession();
+  const { me, loaded, ready, mail } = useSession();
   useEffect(() => { if (!embedded && loaded && me && !busy) location.replace(safeNext(new URLSearchParams(location.search).get("next"), "/community")); }, [embedded, loaded, me, busy]);
   const u = cleanUsername(username), join = kind === "join";
   const hint = !join || !u ? "" : !USERNAME.test(u) ? "3 to 20 letters, numbers or underscores." : RESERVED.includes(u) ? "That username is not available." : "";
@@ -21,7 +21,7 @@ export function AuthForm({ mode, onDone, embedded }: { mode: "join" | "signin"; 
     setBusy(true); setErr("");
     try {
       const r = await api<{ me: Me }>(join ? "signup" : "signin", { json: join ? { username: u, password, name, email: email.trim(), trap } : { username: u, password } });
-      setMe(r.me);
+      setMe(r.me); tellTabs();
       if (onDone) onDone(r.me); else location.assign(join ? "/community/settings?welcome=1" : safeNext(new URLSearchParams(location.search).get("next"), "/community"));
     } catch (e2) { setErr((e2 as Error).message); setBusy(false); }
   };
@@ -49,7 +49,7 @@ export function AuthForm({ mode, onDone, embedded }: { mode: "join" | "signin"; 
       <input tabIndex={-1} aria-hidden autoComplete="off" value={trap} onChange={(e) => setTrap(e.target.value)} name="website" className="absolute -left-[9999px] h-0 w-0 opacity-0" />
       {err && <Note tone="danger">{err}</Note>}
       <button disabled={busy || !!hint || weak || !u || !password || !ready} className={primary + " w-full py-2.5 text-sm"}>{busy ? "One moment…" : join ? "Create account" : "Sign in"}</button>
-      {join && <p className="text-xs leading-5 text-muted">Your email is never shown to anyone. Without one, a lost password cannot be reset. By joining you agree to the <Link href="/community/terms" target={embedded ? "_blank" : undefined} className="underline">terms</Link>, the <Link href="/community/privacy" target={embedded ? "_blank" : undefined} className="underline">privacy notice</Link> and the <Link href="/community/guidelines" target={embedded ? "_blank" : undefined} className="underline">community guidelines</Link>.</p>}
+      {join && <p className="text-xs leading-5 text-muted">Your email is never shown to anyone. Without one, a lost password cannot be reset.{mail ? " If you add one, we send a link to confirm it is yours." : ""} By joining you agree to the <Link href="/community/terms" target={embedded ? "_blank" : undefined} className="underline">terms</Link>, the <Link href="/community/privacy" target={embedded ? "_blank" : undefined} className="underline">privacy notice</Link> and the <Link href="/community/guidelines" target={embedded ? "_blank" : undefined} className="underline">community guidelines</Link>.</p>}
       <p className="text-sm text-fg-soft">{join ? "Already have an account? " : "New here? "}{swap(join ? "signin" : "join")}</p>
     </form>
   );

@@ -18,24 +18,35 @@ export async function api<T = unknown>(path: string, opts: { method?: string; js
 }
 
 // ---- who is signed in ----------------------------------------------------------
-type Session = { me: Me | null; loaded: boolean; ready: boolean };
-let session: Session = { me: null, loaded: false, ready: true };
+type Session = { me: Me | null; loaded: boolean; ready: boolean; /** the server can send mail */ mail: boolean };
+let session: Session = { me: null, loaded: false, ready: true, mail: false };
 const subs = new Set<() => void>();
 let asked: Promise<void> | null = null;
 function put(s: Partial<Session>) { session = { ...session, ...s }; subs.forEach((f) => f()); }
 export const setMe = (me: Me | null) => put({ me, loaded: true });
 export function loadMe(force = false) {
-  if (!asked || force) asked = api<{ me: Me | null; ready: boolean }>("me").then((r) => put({ me: r.me, ready: r.ready, loaded: true })).catch(() => put({ loaded: true }));
+  if (!asked || force) asked = api<{ me: Me | null; ready: boolean; mail?: boolean }>("me").then((r) => put({ me: r.me, ready: r.ready, mail: !!r.mail, loaded: true })).catch(() => put({ loaded: true }));
   return asked;
 }
 export const currentMe = () => session.me;
-const blank: Session = { me: null, loaded: false, ready: true };
+const blank: Session = { me: null, loaded: false, ready: true, mail: false };
+// other tabs of this browser hear about signing in, signing out and a confirmed email, and ask again who is signed in
+const tabs = typeof window !== "undefined" && typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("ek-session") : null;
+if (tabs) tabs.onmessage = () => { void loadMe(true); };
+export const tellTabs = () => { try { tabs?.postMessage(1); } catch { /* the channel is closed */ } };
 export function useSession(): Session {
   const s = useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => session, () => blank);
   useEffect(() => { void loadMe(); }, []);
   return s;
 }
-export async function signOut() { await api("signout", { method: "POST" }).catch(() => {}); setMe(null); }
+/** Pages that show nothing to a visitor who is not signed in. */
+const PRIVATE = /^\/community\/(settings|notifications)(\/|$)/;
+/** Sign out here, or on every device. Every component on the page hears it; the visitor stays where they are unless the page needs an account. */
+export async function signOut(everywhere = false) {
+  await api(everywhere ? "signout/all" : "signout", { method: "POST" }).catch(() => {});
+  setMe(null); tellTabs();
+  if (PRIVATE.test(location.pathname)) location.assign("/community");
+}
 
 // ---- pictures ------------------------------------------------------------------
 /** Redraw a picture smaller before it leaves the device. Redrawing also drops what cameras hide in a file: location, device, time. */
