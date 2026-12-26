@@ -55,6 +55,33 @@ const FILL: PanelId[] = ["chart", "chat", "code", "research", "indicators"]; // 
 const SLOT_NAME: Record<Slot, string> = { a: "top left", b: "bottom left", c: "top right", d: "bottom right" };
 const DRAG = "application/x-edgekit-panel";
 
+/** The + at the end of a group's tabs: open a closed panel here, or bring one over from another group. */
+function AddTab({ slot }: { slot: Slot }) {
+  const { layout } = useLab();
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("mousedown", away); document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", esc); };
+  }, [open]);
+  const all = Object.keys(PANELS) as PanelId[], here = layout.slots[slot];
+  const closed = all.filter((id) => lab.slotOf(id) === null), elsewhere = all.filter((id) => lab.slotOf(id) !== null && !here.includes(id));
+  const item = (id: PanelId) => <button key={id} role="menuitem" onClick={() => { lab.movePanel(id, slot); setOpen(false); }} className="block w-full cursor-pointer rounded px-2 py-1.5 text-left text-xs text-fg-soft hover:bg-surface-2">{PANELS[id].title}</button>;
+  return (
+    <div ref={box} className="relative flex shrink-0 items-stretch">
+      <button aria-label="Add a tab to this group" aria-haspopup="menu" aria-expanded={open} title="Add a tab here" onClick={() => setOpen(!open)} className="cursor-pointer px-2 text-sm leading-none text-muted transition hover:text-fg">+</button>
+      {open && <div role="menu" className="absolute right-0 top-full z-30 mt-1 max-h-[60vh] w-48 overflow-y-auto rounded-lg border border-border bg-bg p-1 shadow-lg">
+        {closed.length > 0 && <><p className="px-2 pb-0.5 pt-1.5 font-mono text-[10px] uppercase tracking-wider text-muted">Closed</p>{closed.map(item)}</>}
+        {elsewhere.length > 0 && <><p className="px-2 pb-0.5 pt-1.5 font-mono text-[10px] uppercase tracking-wider text-muted">Move here</p>{elsewhere.map(item)}</>}
+        {!closed.length && !elsewhere.length && <p className="px-2 py-1.5 text-xs text-muted">Every panel is already in this group.</p>}
+      </div>}
+    </div>
+  );
+}
+
 /** One group of panels: tabs you can click, drag elsewhere or close, and a body that can fill the workspace. */
 function Group({ slot, dragging, setDragging }: { slot: Slot; dragging: PanelId | null; setDragging: (p: PanelId | null) => void }) {
   const { layout } = useLab();
@@ -83,6 +110,7 @@ function Group({ slot, dragging, setDragging }: { slot: Slot; dragging: PanelId 
             </div>
           ))}
         </div>
+        <AddTab slot={slot} />
         <button aria-pressed={max} onClick={() => lab.maximize(slot)} title={max ? "Back to the workspace" : "Fill the workspace with this group"}
           className="shrink-0 px-2.5 font-mono text-[11px] text-muted transition hover:text-fg">{max ? "Restore" : "Maximise"}</button>
       </div>
