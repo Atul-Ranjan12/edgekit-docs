@@ -28,6 +28,16 @@
   --shadow: 0 1px 2px rgba(13, 22, 32, 0.04), 0 4px 16px rgba(13, 22, 32, 0.06);
 }
 
+/* the playground is a workspace, not a page to read: nearly white, with a hint of the same warmth */
+:root:not(.dark):has([data-playground]) {
+  --bg: #fefefd;
+  --surface: #f8f7f4;
+  --surface-2: #f0eeea;
+  --border: #e6e4dd;
+  --border-strong: #d2cec3;
+  --code-bg: #f8f7f4;
+}
+
 .dark {
   --bg: #0b0b0a;
   --surface: #121211;

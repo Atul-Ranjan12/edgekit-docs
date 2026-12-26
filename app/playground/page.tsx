@@ -7,5 +7,10 @@ export const metadata: Metadata = {
 };
 
 export default function Page() {
-  return <PlaygroundLoader />;
+  return (
+    <>
+      <span hidden data-playground /> {/* globals.css brightens the light theme on this page only */}
+      <PlaygroundLoader />
+    </>
+  );
 }
